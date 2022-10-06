@@ -1,0 +1,234 @@
+package me.mchdf.mcbot.ticket;
+
+import java.awt.Color;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.EnumSet;
+
+import me.mchdf.mcbot.counteronline.socket.SocketClient;
+import me.mchdf.mcbot.query.Ticket;
+import me.mchdf.mcbot.utils.Config;
+import me.mchdf.mcbot.utils.TicketType;
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.channel.concrete.Category;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.components.buttons.Button;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class TicketManagement extends ListenerAdapter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TicketManagement.class);
+    private static Button closeBtn;
+    public static String discord_info = "";
+
+    @Override
+    public void onMessageReceived(MessageReceivedEvent event) {
+
+        if (event.getAuthor().isBot() || event.isWebhookMessage() || !event.isFromGuild()) {
+            return;
+        }
+
+        if (event.isFromThread()) {
+            return;
+        }
+
+        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
+            return;
+        }
+
+        String message = event.getMessage().getContentDisplay();
+        MessageChannel channel = event.getChannel();
+
+        // 티켓 서비스 시작 명령어
+        if (message.equals(".ticket-start")) {
+            event.getMessage().delete().queue();
+            if(!event.getMember().hasPermission(Permission.ADMINISTRATOR)) {
+                return;
+            }
+            EmbedBuilder builder = new EmbedBuilder()
+                    .setTitle("CounterOnline Ticket Support")
+                    .setColor(Color.GREEN)
+                    .setDescription("디스코드 티켓 문의 채널에 오신것을 환영합니다!\n" +
+                            "티켓 서비스는 플레이어분의 문의를 다른 문의와 섞이지 않게 하여 좀 더 정확하고 빠른 확인 및 답변을 제공하고 있습니다.\n" +
+                            "서비스를 이용하시기 전에, 아래의 유의 사항을 확인 하시기 바랍니다!")
+                    .addField("[ 유의사항 ]", " - 서버와 관련되지 않는 문의를 하거나 서비스를 오남용 하는 경우, 게임정지 및 디스코드 인증 회수 처리합니다.\n" +
+                            " - 정지 해제를 위한 소명문 제출은 `소명문 관련 문의`를 이용해주시기 바랍니다.\n" +
+                            " - 채팅 정지로 인한 문제는 `채팅 정지 문의`를 이용해주시기 바랍니다.", false)
+                    .addField("[ 📩 ]", "일반 문의", true)
+                    .addField("[ 📝 ]", "소명문 관련 문의", true)
+                    .addField("[ 😶 ]", "채팅 정지 문의", true)
+                    .setFooter("Powered By MCBOT");
+            channel.sendMessageEmbeds(builder.build())
+                    .setActionRow(
+                        Button.secondary("ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
+                        Button.secondary("ticket-hansei", "소명문 관련 문의").withEmoji(Emoji.fromUnicode("📝")),
+                        Button.secondary("ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶"))
+                    ).queue();
+            
+        }
+    }
+
+    @Override
+    public void onButtonInteraction(ButtonInteractionEvent event) {
+        if (!event.isFromGuild()) {
+            return;
+        }
+        
+        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
+            return;
+        }
+
+        String button = event.getComponentId();
+        closeBtn = Button.secondary("ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
+        switch (button) {
+            case "ticket-support" -> defaultSupport(event);
+            case "ticket-hansei" -> hanseiSupport(event);
+            case "ticket-chat" -> gameChatSupport(event);
+            case "ticket-close" -> Ticket.closeByButton(event);
+        }
+    }
+
+    public ThreadChannel createTicketThread(ButtonInteractionEvent event, String threadName) {
+        TextChannel thCh = event.getGuild().getTextChannelById("934571351749054494");
+        return switch (event.getGuild().getBoostTier()) {
+            case TIER_1 ->
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_3_DAYS).complete();
+            case TIER_2, TIER_3 ->
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_1_WEEK).complete();
+            default ->
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_24_HOURS).complete();
+        };
+    }
+
+    public TextChannel createTicketChannel(ButtonInteractionEvent event, TicketType type) {
+        String name = switch (type) {
+            case SUPPORT -> "문의-" + event.getUser().getName();
+            case HANSEI -> "소명문-" + event.getUser().getName();
+            case GAME_CHAT -> "Chat-" + event.getUser().getName();
+        };
+        Category category = event.getGuild().getCategoryById(Config.TICKET_CATEGORY_ID);
+        return event.getGuild().createTextChannel(name)
+                .setParent(category)
+                .clearPermissionOverrides()
+                .syncPermissionOverrides()
+                .addRolePermissionOverride(event.getGuild().getRoleById("671990343780270090").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
+                .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
+                .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
+                .complete();
+    }
+
+
+    // 일반 티켓
+    public void defaultSupport(ButtonInteractionEvent event) {
+        if (Ticket.hasTicket(event.getUser(), TicketType.SUPPORT)) {
+            event.reply("이미 채널이 열려있어요!").setEphemeral(true).queue();
+            return;
+        }
+        String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        String ticketAuthor = event.getMember().getId();
+        String threadName = "일반-" + createAt + "-" + ticketAuthor;
+
+        ThreadChannel threadChannel = createTicketThread(event, threadName);
+        TextChannel channel = createTicketChannel(event, TicketType.SUPPORT);
+
+        Ticket.createTicket(channel, event.getUser(), TicketType.SUPPORT, threadChannel.getId());
+        
+        MessageEmbed builder = new EmbedBuilder()
+                .setTitle("문의 채널에 오신 것을 환영합니다!")
+                .setColor(Color.GREEN)
+                .setTimestamp(new Date().toInstant())
+                .setFooter("Powered By MCBOT")
+                .addField("[ 유의 사항 ]", " - 운영진도 플레이어분과 같은 한 명의 사람입니다. 서로 간의 상호존중을 부탁드립니다.\n" +
+                        " - 해당 채널은 일반 문의를 하는 채널입니다. 소명문이나. 채팅 불가 관련 문의는 해당 서비스를 이용해주세요.\n" +
+                        " - 운영진을 향한 일방적인 비난, 욕설 및 장난 섞인 발언은 즉시 영구 정지 조치합니다.\n" +
+                        " - 모든 문의는 티켓 서비스의 질 향상을 위해 기록되고 있음을 미리 알립니다.", false)
+                .setDescription("문의하시기 전에 아래의 유의 사항을 읽어주시기를 바랍니다.")
+                .build();
+        channel.sendMessage(event.getMember().getAsMention()).queue();
+        channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
+        LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsTag());
+        event.deferEdit().queue();
+
+    }
+
+    // 소명문 티켓
+    public void hanseiSupport(ButtonInteractionEvent event) {
+        if (Ticket.hasTicket(event.getUser(), TicketType.HANSEI)) {
+            event.reply("이미 채널이 열려있어요!").setEphemeral(true).queue();
+            return;
+        }
+
+        String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        String ticketAuthor = event.getMember().getId();
+        String threadName = "소명문-" + createAt + "-" + ticketAuthor;
+        
+        ThreadChannel threadChannel = createTicketThread(event, threadName);
+        TextChannel channel = createTicketChannel(event, TicketType.HANSEI);
+
+        Ticket.createTicket(channel, event.getUser(), TicketType.HANSEI, threadChannel.getId());
+        MessageEmbed builder = new EmbedBuilder()
+                .setTitle("소명문 문의 채널에 오신 것을 환영합니다!")
+                .setColor(Color.GREEN)
+                .setTimestamp(new Date().toInstant())
+                .setFooter("Powered By MCBOT")
+                .addField("[ 유의 사항 ]", " - 운영진도 플레이어분과 같은 한 명의 사람입니다. 서로 간의 상호존중을 부탁드립니다.\n" +
+                        " - 운영진을 향한 일방적인 비난, 욕설 및 장난 섞인 발언은 즉시 영구 정지 조치합니다.\n" +
+                        " - 모든 문의는 티켓 서비스의 질 향상을 위해 기록되고 있음을 미리 알립니다.\n" +
+                        "\n" +
+                        " - 소명문은 최소 600자 내외로 최대한 육하원칙에 맞게끔 작성해주시기를 바랍니다.\n" +
+                        " - 운영진의 확인이 조금 늦을 수 있습니다. 이 점, 양해 부탁드립니다.", false)
+                .setDescription("문의하시기 전에 아래의 유의 사항을 읽어주시기를 바랍니다.")
+                .build();
+        channel.sendMessage(event.getMember().getAsMention()).queue();
+        channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
+        LOGGER.info("'{}' 님이 '소명문' 티켓을 생성함", event.getUser().getAsTag());
+        event.deferEdit().queue();
+    }
+
+    public void gameChatSupport(ButtonInteractionEvent event) {
+        if (Ticket.hasTicket(event.getUser(), TicketType.GAME_CHAT)) {
+            event.reply("이미 채널이 열려있어요!").setEphemeral(true).queue();
+            return;
+        }
+
+        String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        String ticketAuthor = event.getMember().getId();
+        String threadName = "Chat-" + createAt + "-" + ticketAuthor;
+        
+        ThreadChannel threadChannel = createTicketThread(event, threadName);
+        TextChannel channel = createTicketChannel(event, TicketType.GAME_CHAT);
+
+        Ticket.createTicket(channel, event.getUser(), TicketType.GAME_CHAT, threadChannel.getId());
+        MessageEmbed builder = new EmbedBuilder()
+                .setTitle("채팅 정지 문의 채널에 오신 것을 환영합니다!")
+                .setColor(Color.GREEN)
+                .setTimestamp(new Date().toInstant())
+                .setFooter("Powered By MCBOT")
+                .addField("[ 유의 사항 ]",
+                        " - 채팅의 문맥상 고의로 의심되는 경우, 해명이 필요할 수 있습니다.\n" +
+                        " - 자신의 마지막 채팅을 기억한다면, 해당 채팅을 적어주시면 되겠습니다.\n" +
+                        " - 간혹, MCBOT의 단어 필터링으로 인해 디스코드 역할이 회수되는 경우도 있습니다. 저희 운영진이 상태 파악 후 다시 되돌려드리니 안심하시기 바랍니다.", 
+                        false)
+                .setDescription("문의하시기 전에 아래의 유의 사항을 읽어주시기를 바랍니다.")
+                .build();
+        channel.sendMessage(event.getMember().getAsMention()).queue();
+        channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
+        LOGGER.info("'{}' 님이 '채팅 정지' 티켓을 생성함", event.getUser().getAsTag());
+     discord_info = "MCTicket-" + event.getMember().getId() + "-" + channel.getId();
+        LOGGER.debug("사용자 디스코드 아이디 추출 완료 - " + discord_info);
+        Ticket.addGameChatSupport(channel.getId());
+        SocketClient.sendData = true;
+        LOGGER.debug("소켓 클라이언트에 전달 요청 요청완료" + SocketClient.sendData);
+        event.deferEdit().queue();
+    }
+}

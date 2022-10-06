@@ -1,0 +1,44 @@
+package me.mchdf.mcbot.guild;
+
+import java.awt.Color;
+import java.time.Instant;
+
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.User;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import net.dv8tion.jda.api.events.guild.member.GuildMemberRemoveEvent;
+import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class GuildMemberRemove extends ListenerAdapter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuildMemberRemove.class);
+
+    @Override
+    public void onGuildMemberRemove(@NotNull GuildMemberRemoveEvent event) {
+        GuildData guildData = GuildManager.getData().getGuildData(event.getGuild());
+        TextChannel logChannel = guildData.getLogChannel();
+        VoiceChannel countChannel = guildData.getCountChannel();
+        User user = event.getUser();
+        if (logChannel != null) {
+            MessageEmbed embed = new EmbedBuilder()
+                    .setTitle("안녕히가세요..")
+                    .setColor(Color.RED)
+                    .setTimestamp(Instant.now())
+                    .setThumbnail(user.getAvatarUrl()).setFooter(event.getGuild().getName())
+                    .addField("[ 이름 ]", user.getName(), true)
+                    .addField("[ 태그 ]", user.getAsMention(), true).build();
+            logChannel.sendMessageEmbeds(embed).queue();
+            guildData.removeMemberCount();
+        }
+
+        if (countChannel != null) {
+            countChannel.getManager().setName(guildData.getCountChannelTitle() + guildData.getMemberCount()).queue();
+            LOGGER.debug("'" + event.getGuild().getName() + "' 길드에 유저 제거 (" + guildData.getMemberCount() + ")");
+        }
+    }
+}
