@@ -131,14 +131,14 @@ public class MessageReceived extends ListenerAdapter {
         Date date = new Date();
         SimpleDateFormat format = new SimpleDateFormat("[HH:mm:ss.SSS]");
         String currDate = format.format(date);
-        String channel;
+        String channel = " [" + event.getGuild().getId() + "]";
 
         if (event.getChannelType().isThread()) {
-            channel = " [" + event.getGuild().getId() + "] [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
+            channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
         } else if (Ticket.isTicket(event.getChannel().asTextChannel())) {
-            channel = " [" + event.getGuild().getId() + "] Ticket[" + channel_id + "] [" + message_id + "] ";
+            channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
         } else {
-            channel = " [" + event.getGuild().getId() + "] [" + channel_id + "] [" + message_id + "] ";
+            channel = channel + " [" + channel_id + "] [" + message_id + "] ";
         }
 
         String logg = currDate + channel + author_name + ": ";
