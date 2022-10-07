@@ -13,6 +13,7 @@ import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.query.Attachments;
 import me.mchdf.mcbot.query.Messages;
+import me.mchdf.mcbot.query.Ticket;
 import me.mchdf.mcbot.user.UserData;
 import me.mchdf.mcbot.user.UserDataManager;
 import me.mchdf.mcbot.utils.Config;
@@ -134,6 +135,8 @@ public class MessageReceived extends ListenerAdapter {
 
         if (event.getChannelType().isThread()) {
             channel = " [" + event.getGuild().getId() + "] [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
+        } else if (Ticket.isTicket(event.getChannel().asTextChannel())) {
+            channel = " [" + event.getGuild().getId() + "] Ticket[" + channel_id + "] [" + message_id + "] ";
         } else {
             channel = " [" + event.getGuild().getId() + "] [" + channel_id + "] [" + message_id + "] ";
         }
