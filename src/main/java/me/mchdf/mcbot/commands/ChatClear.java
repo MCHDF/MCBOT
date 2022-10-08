@@ -1,6 +1,6 @@
 package me.mchdf.mcbot.commands;
 
-import me.mchdf.mcbot.Alert;
+import me.mchdf.mcbot.utils.Alert;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;

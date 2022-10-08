@@ -7,7 +7,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-import me.mchdf.mcbot.Alert;
+import me.mchdf.mcbot.utils.Alert;
 import me.mchdf.mcbot.Main;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.User;

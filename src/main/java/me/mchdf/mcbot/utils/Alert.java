@@ -1,4 +1,4 @@
-package me.mchdf.mcbot;
+package me.mchdf.mcbot.utils;
 
 public class Alert {
 

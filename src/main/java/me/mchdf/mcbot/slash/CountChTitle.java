@@ -3,7 +3,7 @@ package me.mchdf.mcbot.slash;
 import java.awt.Color;
 import java.time.Instant;
 
-import me.mchdf.mcbot.Alert;
+import me.mchdf.mcbot.utils.Alert;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
 import net.dv8tion.jda.api.EmbedBuilder;

@@ -34,7 +34,6 @@ import me.mchdf.mcbot.message.MessageUpdate;
 import me.mchdf.mcbot.slash.CountChTitle;
 import me.mchdf.mcbot.ticket.TicketMessageReceived;
 import me.mchdf.mcbot.ticket.TicketMessageUpdate;
-import me.mchdf.mcbot.utils.CacheAllUser;
 import me.mchdf.mcbot.utils.Config;
 import me.mchdf.mcbot.xp.XP;
 import net.dv8tion.jda.api.JDA;
@@ -132,7 +131,6 @@ public final class Main extends ListenerAdapter {
             owner = bot.retrieveApplicationInfo().complete().getOwner();
             LOGGER.info("Owner: " + owner);
             LOGGER.debug(bot.getEventManager().getRegisteredListeners().toString());
-            CacheAllUser.cacheStart();
             bot.awaitReady();
             SocketClient.run();
         } catch (Exception e) {
