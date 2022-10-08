@@ -21,6 +21,7 @@ import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -46,7 +47,6 @@ public class MessageReceived extends ListenerAdapter {
         String channel_id = event.getChannel().getId();
         String author_id = event.getAuthor().getId();
         String author_name = event.getAuthor().getAsTag();
-
 
         GuildData data = GuildManager.getData().getGuildData(event.getGuild());
 
@@ -135,7 +135,7 @@ public class MessageReceived extends ListenerAdapter {
 
         if (event.getChannelType().isThread()) {
             channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
-        } else if (Ticket.isTicket(event.getChannel().asTextChannel())) {
+        } else if (event.getChannelType().equals(ChannelType.TEXT) || Ticket.isTicket(event.getChannel().asTextChannel())) {
             channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
         } else {
             channel = channel + " [" + channel_id + "] [" + message_id + "] ";
