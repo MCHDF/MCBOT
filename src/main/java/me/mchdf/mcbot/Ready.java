@@ -14,12 +14,14 @@ import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.events.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
+import javax.annotation.Nonnull;
+
 public class Ready extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Ready.class);
 
     @Override
-    public void onReady(ReadyEvent event) {
+    public void onReady(@Nonnull ReadyEvent event) {
         LOGGER.info(event.getJDA().getSelfUser().getAsTag() + " 준비 완료");
         PiSQL.loadUsers();
         PiSQL.loadGuilds();

@@ -13,6 +13,7 @@ import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.query.Attachments;
 import me.mchdf.mcbot.query.Messages;
+import me.mchdf.mcbot.query.Ticket;
 import me.mchdf.mcbot.user.UserData;
 import me.mchdf.mcbot.user.UserDataManager;
 import me.mchdf.mcbot.utils.Config;
@@ -20,6 +21,7 @@ import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -45,7 +47,6 @@ public class MessageReceived extends ListenerAdapter {
         String channel_id = event.getChannel().getId();
         String author_id = event.getAuthor().getId();
         String author_name = event.getAuthor().getAsTag();
-
 
         GuildData data = GuildManager.getData().getGuildData(event.getGuild());
 
@@ -130,15 +131,23 @@ public class MessageReceived extends ListenerAdapter {
         Date date = new Date();
         SimpleDateFormat format = new SimpleDateFormat("[HH:mm:ss.SSS]");
         String currDate = format.format(date);
-        String channel;
+        String channel = " [" + event.getGuild().getId() + "]";
 
         if (event.getChannelType().isThread()) {
-            channel = " [" + event.getGuild().getId() + "] [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
+            channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
+        } else if (event.getChannelType().equals(ChannelType.TEXT) || Ticket.isTicket(event.getChannel().asTextChannel())) {
+            channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
         } else {
-            channel = " [" + event.getGuild().getId() + "] [" + channel_id + "] [" + message_id + "] ";
+            channel = channel + " [" + channel_id + "] [" + message_id + "] ";
         }
 
-        String logg = currDate + channel + author_name + ": ";
+        String logg;
+        if (event.getMember().getNickname() == null) {
+            logg = currDate + channel + author_name + ": ";
+        } else {
+            logg = currDate + channel + author_name + "(" + event.getMember().getNickname() + ")" + ": ";
+        }
+
         if (!event.getMessage().getContentDisplay().isEmpty()) {
             System.out.println(logg + event.getMessage().getContentDisplay());
             Messages.cacheMessage(message, message_id, author_id, channel_id, createdDate);

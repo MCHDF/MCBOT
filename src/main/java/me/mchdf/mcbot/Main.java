@@ -1,7 +1,16 @@
 package me.mchdf.mcbot;
 
-import lombok.extern.slf4j.Slf4j;
-import me.mchdf.mcbot.commands.*;
+import me.mchdf.mcbot.commands.About;
+import me.mchdf.mcbot.commands.ChatClear;
+import me.mchdf.mcbot.commands.CountCh;
+import me.mchdf.mcbot.commands.GuildInfo;
+import me.mchdf.mcbot.commands.Help;
+import me.mchdf.mcbot.commands.LogCh;
+import me.mchdf.mcbot.commands.Maintenance;
+import me.mchdf.mcbot.commands.MCServices;
+import me.mchdf.mcbot.commands.MessageLog;
+import me.mchdf.mcbot.commands.Ping;
+import me.mchdf.mcbot.commands.UserInfo;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.ReVerification;
@@ -10,14 +19,20 @@ import me.mchdf.mcbot.counteronline.GenericThread;
 import me.mchdf.mcbot.economy.Economy;
 import me.mchdf.mcbot.game.Love;
 import me.mchdf.mcbot.glances.Glances;
-import me.mchdf.mcbot.guild.*;
+import me.mchdf.mcbot.guild.GuildDataManualSave;
+import me.mchdf.mcbot.guild.GuildJoin;
+import me.mchdf.mcbot.guild.GuildExit;
+import me.mchdf.mcbot.guild.GuildMemberAdd;
+import me.mchdf.mcbot.guild.GuildMemberRemove;
+import me.mchdf.mcbot.guild.GuildMemberUpdate;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.database.PiSQL;
-import me.mchdf.mcbot.message.*;
+import me.mchdf.mcbot.message.MessageReceived;
+import me.mchdf.mcbot.message.MessageDelete;
+import me.mchdf.mcbot.message.MessageUpdate;
 import me.mchdf.mcbot.slash.CountChTitle;
 import me.mchdf.mcbot.ticket.TicketMessageReceived;
 import me.mchdf.mcbot.ticket.TicketMessageUpdate;
-import me.mchdf.mcbot.utils.CacheAllUser;
 import me.mchdf.mcbot.utils.Config;
 import me.mchdf.mcbot.xp.XP;
 import net.dv8tion.jda.api.JDA;
@@ -30,7 +45,6 @@ import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Slf4j
 public final class Main extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
@@ -115,7 +129,6 @@ public final class Main extends ListenerAdapter {
             owner = bot.retrieveApplicationInfo().complete().getOwner();
             LOGGER.info("Owner: " + owner);
             LOGGER.debug(bot.getEventManager().getRegisteredListeners().toString());
-            CacheAllUser.cacheStart();
             bot.awaitReady();
             SocketClient.run();
         } catch (Exception e) {

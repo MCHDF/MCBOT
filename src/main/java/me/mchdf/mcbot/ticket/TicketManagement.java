@@ -136,7 +136,7 @@ public class TicketManagement extends ListenerAdapter {
         }
         String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         String ticketAuthor = event.getMember().getId();
-        String threadName = "일반-" + createAt + "-" + ticketAuthor;
+        String threadName = "일반-" + event.getUser().getAsTag() + "-" + event.getUser().getAsTag() + "-" + createAt + "-" + ticketAuthor;
 
         ThreadChannel threadChannel = createTicketThread(event, threadName);
         TextChannel channel = createTicketChannel(event, TicketType.SUPPORT);
@@ -170,7 +170,7 @@ public class TicketManagement extends ListenerAdapter {
 
         String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         String ticketAuthor = event.getMember().getId();
-        String threadName = "소명문-" + createAt + "-" + ticketAuthor;
+        String threadName = "소명문-" + event.getUser().getAsTag() + "-" + createAt + "-" + ticketAuthor;
         
         ThreadChannel threadChannel = createTicketThread(event, threadName);
         TextChannel channel = createTicketChannel(event, TicketType.HANSEI);
@@ -203,7 +203,7 @@ public class TicketManagement extends ListenerAdapter {
 
         String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         String ticketAuthor = event.getMember().getId();
-        String threadName = "Chat-" + createAt + "-" + ticketAuthor;
+        String threadName = "Chat-" + event.getUser().getAsTag() + "-" + createAt + "-" + ticketAuthor;
         
         ThreadChannel threadChannel = createTicketThread(event, threadName);
         TextChannel channel = createTicketChannel(event, TicketType.GAME_CHAT);
