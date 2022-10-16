@@ -1,5 +1,6 @@
 package me.mchdf.mcbot;
 
+import lombok.extern.slf4j.Slf4j;
 import me.mchdf.mcbot.commands.About;
 import me.mchdf.mcbot.commands.ChatClear;
 import me.mchdf.mcbot.commands.CountCh;
@@ -45,6 +46,7 @@ import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+@Slf4j
 public final class Main extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
