@@ -7,6 +7,7 @@ import java.net.URL;
 import java.time.Instant;
 import java.util.concurrent.ThreadLocalRandom;
 
+import javax.annotation.Nonnull;
 import javax.imageio.ImageIO;
 
 import me.mchdf.mcbot.user.UserData;
@@ -61,7 +62,7 @@ public class XPManager {
         UserDataManager.getData().getUserData(user).setDenyXP();
     }
 
-    public static File getXPCard(User user) {
+    public static @Nonnull File getXPCard(User user) {
         String path = System.getProperty("user.dir") + "XP_Card.png";
 
         try {

@@ -141,7 +141,13 @@ public class MessageReceived extends ListenerAdapter {
             channel = channel + " [" + channel_id + "] [" + message_id + "] ";
         }
 
-        String logg = currDate + channel + author_name + ": ";
+        String logg;
+        if (event.getMember().getNickname() == null) {
+            logg = currDate + channel + author_name + ": ";
+        } else {
+            logg = currDate + channel + author_name + "(" + event.getMember().getNickname() + ")" + ": ";
+        }
+
         if (!event.getMessage().getContentDisplay().isEmpty()) {
             System.out.println(logg + event.getMessage().getContentDisplay());
             Messages.cacheMessage(message, message_id, author_id, channel_id, createdDate);

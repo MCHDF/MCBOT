@@ -3,6 +3,8 @@ package me.mchdf.mcbot.xp;
 import java.awt.*;
 import java.time.Instant;
 
+import javax.annotation.Nonnull;
+
 import me.mchdf.mcbot.query.MCUser;
 import me.mchdf.mcbot.user.UserData;
 import me.mchdf.mcbot.user.UserDataManager;
@@ -19,7 +21,7 @@ import net.dv8tion.jda.api.utils.FileUpload;
 public class XP extends ListenerAdapter {
 
     @Override
-    public void onMessageReceived(MessageReceivedEvent event) {
+    public void onMessageReceived(@Nonnull MessageReceivedEvent event) {
         if (!event.isFromGuild() || event.isWebhookMessage()) {
             return;
         }
@@ -78,7 +80,7 @@ public class XP extends ListenerAdapter {
     }
 
     @Override
-    public void onButtonInteraction(ButtonInteractionEvent event) {
+    public void onButtonInteraction(@Nonnull ButtonInteractionEvent event) {
         switch (event.getComponentId()) {
             case "xp_allow" -> xpAllow(event);
             case "xp_deny" -> xpDeny(event);
