@@ -96,7 +96,7 @@ public class ReVerification extends ListenerAdapter {
                         LOGGER.info("유저 '" + user.getAsTag() + "'(" + user.getId() + ") 의 서버측의 인증 거절 요청을 확인. (갱신 거부)");
                         embed
                         .setTitle("역할 갱신 거부")
-                        .setDescription("여러 가지 사유로 인하여 유저 데이터 또는 인증 정보를 신뢰할 수 없어 인증 정지 처리되어 있습니다.\n" +
+                        .setDescription("여러 사유로 인하여 유저 데이터 또는 인증 정보를 신뢰할 수 없어 인증 정지 처리되어 있습니다.\n" +
                         "역할 갱신 기능을 사용할 수 없습니다.")
                         .setColor(Color.RED);
                         event.deferReply(true).addEmbeds(embed.build()).queue();
@@ -134,7 +134,6 @@ public class ReVerification extends ListenerAdapter {
                     .setColor(Color.GREEN)
                     .setDescription("유저분의 인증이 정상적으로 진행되었음을 확인하였습니다!\n\n카운터온라인에서 즐거운 게임되세요!");
                     event.deferReply(true).addEmbeds(embed.build()).queue();
-                    return;
                 } else if (status == 0) {
                     LOGGER.info("유저 '" + user.getAsTag() + "'(" + user.getId() + ") 의 미인증을 확인. (인증 진행 요구) ");
                     embed
@@ -142,12 +141,10 @@ public class ReVerification extends ListenerAdapter {
                         .setColor(Color.YELLOW)
                         .setDescription("카운터온라인 데이터베이스에서 유저분의 인증 정보가 조회되지 않았습니다.\n" + "카운터온라인의 인증 절차를 먼저 진행하여주세요!");
                     event.deferReply(true).addEmbeds(embed.build()).queue();
-                    return;
                 }
             } catch (Exception e) {
                 e.printStackTrace();
             }
-            return;
         }
     }
 
