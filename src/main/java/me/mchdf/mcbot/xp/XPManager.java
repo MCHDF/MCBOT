@@ -18,12 +18,14 @@ import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import org.jetbrains.annotations.NotNull;
 
 public class XPManager {
 
     private static final int RPS_XP = 30;
 
     static Button cancel = Button.secondary("mc_service_cancel", "조금만 더 생각해볼게요...").withEmoji(Emoji.fromUnicode("🤔"));
+    static Button exit = Button.secondary("all_done", "완료된 작업").withDisabled(true);
     static String contact = "Contact - MCHDF#9999";
 
     public static void addMessageXP(User user) {
@@ -87,8 +89,8 @@ public class XPManager {
         .addField("[ 정보 수집 ]", " - 유저 고유 아이디\n - 유저 닉네임", false)
         .setFooter(contact)
         .build();
-        event.getChannel().asPrivateChannel().sendMessageEmbeds(embed).setActionRow(
-            agree, cancel
+        event.editMessageEmbeds(embed).setActionRow(
+                agree, cancel
         ).queue();
     }
 
@@ -103,40 +105,46 @@ public class XPManager {
         .setDescription("MCBOT XP 서비스를 가입해주셔서 감사합니다!\n앞으로도 자주 봐요!")
         .setFooter(contact)
         .build();
-        event.getChannel().asPrivateChannel().sendMessageEmbeds(embed).queue();
+        event.editMessageEmbeds(embed).setActionRow(
+                exit
+        ).queue();
+        setAllowXPService(user);
     }
 
     // 기존 정보를 저장할지, 삭제할지 고르는 메뉴도 필요할듯
     public static void denyXPService(ButtonInteractionEvent event) {
-        final User USER = event.getUser();
+        final User user = event.getUser();
         Button deny = Button.danger("xp_deny_confirm", "서비스 이용을 중단할게요!").withEmoji(Emoji.fromUnicode("❌"));
         MessageEmbed embed = new EmbedBuilder()
         .setTitle("MCBOT XP Service")
         .setDescription("정말 XP 서비스 이용을 중단하시는건가요?")
-        .setThumbnail(USER.getAvatarUrl())
+        .setThumbnail(user.getAvatarUrl())
         .setColor(Color.YELLOW)
         .setTimestamp(Instant.now())
-        .setAuthor(USER.getName())
-        .setFooter("(서비스 이용을 중단하면 개인정보 수집을 중단합니다. 다만, Economy 서비스 이용중일시, 서비스 이용을 위해 개인정보 수집이 계속됩니다.)\n"+contact)
+        .setAuthor(user.getName())
+        .setFooter("(서비스 이용을 중단하면 개인정보 수집을 중단합니다. 다만, Economy 서비스를 이용하고있다면 서비스 이용을 유지하기 위해 개인정보 수집이 계속됩니다.)\n"+contact)
         .build();
-        event.getChannel().asPrivateChannel().sendMessageEmbeds(embed).setActionRow(
-            deny, cancel
+        event.editMessageEmbeds(embed).setActionRow(
+                deny, cancel
         ).queue();
     }
 
     public static void denyXPServiceConfirm(ButtonInteractionEvent event) {
-        final User USER = event.getUser();
-        UserData data = UserDataManager.getData().getUserData(USER);
+        final User user = event.getUser();
+        UserData data = UserDataManager.getData().getUserData(user);
         data.setDenyXP();
         MessageEmbed embed = new EmbedBuilder()
-        .setTitle("MCBOT XP Service")
-        .setDescription("MCBOT XP 서비스 이용이 중단되었습니다. 언제든 돌아와주세요!")
-        .setThumbnail(USER.getAvatarUrl())
-        .setColor(Color.RED)
-        .setTimestamp(Instant.now())
-        .setAuthor(USER.getName())
-        .setFooter(contact)
-        .build();
-        event.getChannel().asPrivateChannel().sendMessageEmbeds(embed).queue();
+                .setTitle("MCBOT XP Service")
+                .setDescription("MCBOT XP 서비스 이용이 중단되었습니다. 언제든 돌아와주세요!")
+                .setThumbnail(user.getAvatarUrl())
+                .setColor(Color.RED)
+                .setTimestamp(Instant.now())
+                .setAuthor(user.getName())
+                .setFooter(contact)
+                .build();
+        event.editMessageEmbeds(embed).setActionRow(
+                exit
+        ).queue();
+        setDenyXPService(user);
     }
 }

@@ -25,13 +25,15 @@ public class SlashCommandBot {
                                 .setRequired(true)
                                 .setRequiredRange(1, 100)),
                 Commands.slash("countname", "멤버 수 카운트 채널의 이름을 커스터마이징해요! (카운트 채널을 먼저 지정해야합니다.)").setGuildOnly(true),
-                Commands.slash("status", "MCBOT Server Status"),
+                Commands.slash("status", "MCBOT Server Status").setGuildOnly(true),
                 Commands.slash("love", "두구두구두구").setGuildOnly(true),
-                Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
+                Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.").setGuildOnly(true)
                         .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")).setGuildOnly(true),
                 Commands.slash("set-log","각종 로그 채널을 관리합니다.")
                         .setGuildOnly(true)
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
+                Commands.slash("서비스", "간단히 즐길 수 있는 XP와 Economy(지원 예정) 서비스를 이용여부를 관리합니다.")
+                        .setGuildOnly(true)
         ).queue();
         LOGGER.info("Initialize Done!");
     }
