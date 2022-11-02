@@ -31,7 +31,12 @@ public class SlashCommandBot {
                         .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")).setGuildOnly(true),
                 Commands.slash("set-log","각종 로그 채널을 관리합니다.")
                         .setGuildOnly(true)
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
+                Commands.slash("xp", "자신의 XP 서비스 기록을 확인합니다.")
+                        .setGuildOnly(true)
+                        .addOptions(
+                                
+                        )
         ).queue();
         LOGGER.info("Initialize Done!");
     }
