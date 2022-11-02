@@ -47,7 +47,6 @@ public class UserDataSaveTask {
                             user_config.setBoolean(2, data.isAllowedEconomy());
                             user_config.setString(3, data.getID());
                             user_config.executeUpdate();
-                            // SQLQuery.st.executeUpdate("UPDATE users SET name = '" + data.getName() + "', level = " + data.getLevel() + ", xp = " + data.getXP() + ", money = " + data.getMoney() + ", bank = " + data.getBank() + ", daily_next = '" + data.getNextDaily() + "' WHERE id = '" + data.getID() + "'");
                         } catch (SQLException e) {
                             e.printStackTrace();
                         }
