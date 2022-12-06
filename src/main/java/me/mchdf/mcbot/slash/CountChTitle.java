@@ -3,6 +3,8 @@ package me.mchdf.mcbot.slash;
 import java.awt.Color;
 import java.time.Instant;
 
+import org.jetbrains.annotations.NotNull;
+
 import me.mchdf.mcbot.utils.Alert;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
@@ -16,15 +18,15 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.Modal;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.text.TextInput;
 import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
+import net.dv8tion.jda.api.interactions.modals.Modal;
 
 public class CountChTitle extends ListenerAdapter {
 
     @Override
-    public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
+    public void onSlashCommandInteraction(@NotNull SlashCommandInteractionEvent event) {
         if (event.getName().equals("countname")) {
             GuildData data = GuildManager.getData().getGuildData(event.getGuild());
 
@@ -53,7 +55,7 @@ public class CountChTitle extends ListenerAdapter {
     }
 
     @Override
-    public void onButtonInteraction(ButtonInteractionEvent event) {
+    public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
         if (event.getComponentId().equals("count_title")) {
             event.getMessage().delete().queue();
             TextInput title = TextInput.create("count_title", "Count Channel Title", TextInputStyle.SHORT)
@@ -75,7 +77,7 @@ public class CountChTitle extends ListenerAdapter {
     }
 
     @Override
-    public void onModalInteraction(ModalInteractionEvent event) {
+    public void onModalInteraction(@NotNull ModalInteractionEvent event) {
         if(!event.getModalId().equals("count_title_modal")) {
             return;
         }

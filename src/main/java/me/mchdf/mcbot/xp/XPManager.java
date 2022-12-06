@@ -7,7 +7,6 @@ import java.net.URL;
 import java.time.Instant;
 import java.util.concurrent.ThreadLocalRandom;
 
-import javax.annotation.Nonnull;
 import javax.imageio.ImageIO;
 
 import me.mchdf.mcbot.user.UserData;
@@ -18,7 +17,6 @@ import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
-import org.jetbrains.annotations.NotNull;
 
 public class XPManager {
 
@@ -64,7 +62,7 @@ public class XPManager {
         UserDataManager.getData().getUserData(user).setDenyXP();
     }
 
-    public static @Nonnull File getXPCard(User user) {
+    public static File getXPCard(User user) {
         String path = System.getProperty("user.dir") + "XP_Card.png";
 
         try {
@@ -85,8 +83,8 @@ public class XPManager {
         .setColor(Color.YELLOW)
         .setTimestamp(Instant.now())
         .setAuthor(user.getName())
-        .setDescription("MCBOT의 XP 서비스는 아래의 정보 수집을 동의해야 이용이 가능합니다.")
-        .addField("[ 정보 수집 ]", " - 유저 고유 아이디\n - 유저 닉네임", false)
+        .setDescription("MCBOT의 XP 서비스 이용을 위해서 일부 개인정보를 수집해야합니다.")
+        .addField("[ 정보 수집 ]", " - 유저 고유 아이디", false)
         .setFooter(contact)
         .build();
         event.editMessageEmbeds(embed).setActionRow(

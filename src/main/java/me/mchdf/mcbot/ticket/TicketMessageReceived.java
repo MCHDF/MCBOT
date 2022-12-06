@@ -14,10 +14,12 @@ import net.dv8tion.jda.api.utils.FileUpload;
 
 import java.io.File;
 
+import org.jetbrains.annotations.NotNull;
+
 public class TicketMessageReceived extends ListenerAdapter {
 
     @Override
-    public void onMessageReceived(MessageReceivedEvent event) {
+    public void onMessageReceived(@NotNull MessageReceivedEvent event) {
         if (event.getAuthor().isBot() || event.isWebhookMessage() || !event.isFromGuild() || event.isFromThread()) {
             return;
         }

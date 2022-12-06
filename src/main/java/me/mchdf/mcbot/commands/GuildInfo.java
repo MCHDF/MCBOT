@@ -15,6 +15,9 @@ import org.jetbrains.annotations.NotNull;
 
 public class GuildInfo extends ListenerAdapter {
 
+    /* Todo
+     * Slash 전환
+     */
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
         if (!event.isFromGuild() || event.isWebhookMessage()) {

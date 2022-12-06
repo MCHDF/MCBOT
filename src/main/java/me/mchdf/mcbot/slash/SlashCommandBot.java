@@ -23,17 +23,21 @@ public class SlashCommandBot {
                 Commands.slash("clear", "입력한 숫자만큼 채팅을 지워요! (14일이 지난 메시지는 지워지지 않습니다.)")
                         .addOptions(new OptionData(OptionType.INTEGER, "number", "1~100")
                                 .setRequired(true)
-                                .setRequiredRange(1, 100)),
+                                .setRequiredRange(1, 100))
+                                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("countname", "멤버 수 카운트 채널의 이름을 커스터마이징해요! (카운트 채널을 먼저 지정해야합니다.)").setGuildOnly(true),
-                Commands.slash("status", "MCBOT Server Status").setGuildOnly(true),
+                Commands.slash("status", "MCBOT Server Status"),
                 Commands.slash("love", "두구두구두구").setGuildOnly(true),
-                Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.").setGuildOnly(true)
+                Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
                         .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")).setGuildOnly(true),
                 Commands.slash("set-log","각종 로그 채널을 관리합니다.")
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
-                Commands.slash("서비스", "간단히 즐길 수 있는 XP와 Economy(지원 예정) 서비스를 이용여부를 관리합니다.")
+                Commands.slash("xp", "자신의 XP 서비스 기록을 확인합니다.")
                         .setGuildOnly(true)
+                        .addOptions(
+                                
+                        )
         ).queue();
         LOGGER.info("Initialize Done!");
     }

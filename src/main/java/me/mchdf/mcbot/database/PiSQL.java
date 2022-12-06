@@ -130,7 +130,6 @@ public class PiSQL {
             LOGGER.debug("Found " + count + " User Objects and All Loaded!");
             rs.close();
             statement.close();
-            connection.close();
         } catch (SQLException e) {
             e.printStackTrace();
         }

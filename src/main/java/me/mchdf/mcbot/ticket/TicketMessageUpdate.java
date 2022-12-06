@@ -13,10 +13,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import org.jetbrains.annotations.NotNull;
+
 public class TicketMessageUpdate extends ListenerAdapter {
 
     @Override
-    public void onMessageUpdate(MessageUpdateEvent event) {
+    public void onMessageUpdate(@NotNull MessageUpdateEvent event) {
 
         if (event.getAuthor().isBot() || event.getMessage().isWebhookMessage() || !event.isFromType(ChannelType.TEXT)) {
             return;

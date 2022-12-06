@@ -13,6 +13,11 @@ import net.dv8tion.jda.api.interactions.components.buttons.Button;
 
 public class Help extends ListenerAdapter {
 
+    /*
+     * Slash 전환
+     * 간략화?
+     */
+
     private static final String HELP_PRIMARY = "HELP_PRIMARY";
     private static final String HELP_FUN = "HELP_FUN";
     private static final String HELP_UTIL = "HELP_UTIL";

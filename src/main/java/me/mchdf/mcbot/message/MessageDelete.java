@@ -29,14 +29,14 @@ public class MessageDelete extends ListenerAdapter {
 
     @Override
     public void onMessageDelete(@NotNull MessageDeleteEvent event) {
-        LOGGER.debug("메시지 삭제");
+        LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
         if (!event.isFromGuild()) {
             return;
         }
 
         GuildData data = GuildManager.getData().getGuildData(event.getGuild());
         if (!data.hasMessageDeleteLogChannel()) {
-            LOGGER.debug("메시지 삭제 로그 채널 없음");
+            LOGGER.debug("메시지 삭제 로그 채널 없음 (" + event.getGuild().getId() + ")");
             return;
         }
 
@@ -53,7 +53,7 @@ public class MessageDelete extends ListenerAdapter {
         if (message.isEmpty()) {
             message = "None";
             if (attachName.isEmpty()) {
-                LOGGER.debug("메시지, 파일 존재하지 않음");
+                LOGGER.debug("메시지, 파일 존재하지 않음 (" + messageId + ")");
                 return;
             }
         }
@@ -67,8 +67,8 @@ public class MessageDelete extends ListenerAdapter {
                 .setAuthor(user.getName(), user.getAvatarUrl(), user.getAvatarUrl())
                 .setTimestamp(Instant.now())
                 .build();
-        logCh.sendMessageEmbeds(embed).queue();
-        LOGGER.debug("로그 업로드 완료");
+        Message log = logCh.sendMessageEmbeds(embed).complete();
+        LOGGER.debug("로그 업로드 완료 (" + log.getId() + ")");
 
         Messages.removeMessage(messageId);
         LOGGER.debug("DB에서 해당 메시지 삭제함");

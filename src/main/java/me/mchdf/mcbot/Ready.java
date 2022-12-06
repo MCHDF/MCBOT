@@ -2,6 +2,7 @@ package me.mchdf.mcbot;
 
 import me.mchdf.mcbot.database.PiSQL;
 
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,17 +12,15 @@ import me.mchdf.mcbot.task.UserDataSaveTask;
 import me.mchdf.mcbot.utils.Initializer;
 import me.mchdf.mcbot.utils.SwearFilter;
 import net.dv8tion.jda.api.OnlineStatus;
-import net.dv8tion.jda.api.events.ReadyEvent;
+import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-
-import javax.annotation.Nonnull;
 
 public class Ready extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Ready.class);
 
     @Override
-    public void onReady(@Nonnull ReadyEvent event) {
+    public void onReady(@NotNull ReadyEvent event) {
         LOGGER.info(event.getJDA().getSelfUser().getAsTag() + " 준비 완료");
         PiSQL.loadUsers();
         PiSQL.loadGuilds();

@@ -13,10 +13,12 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import java.awt.*;
 import java.time.Instant;
 
+import org.jetbrains.annotations.NotNull;
+
 public class MessageUpdate extends ListenerAdapter {
 
     @Override
-    public void onMessageUpdate(MessageUpdateEvent event) {
+    public void onMessageUpdate(@NotNull MessageUpdateEvent event) {
 
         if (event.getAuthor().isBot() || event.getMessage().isWebhookMessage()) {
             return;
