@@ -1,6 +1,7 @@
 plugins {
     id "java"
     id "com.github.johnrengelman.shadow" version "7.1.2"
+    id "org.hidetake.ssh" version "2.10.1"
 }
 
 jar {
@@ -45,6 +46,6 @@ test {
 
 compileJava.options.encoding = 'UTF-8'
 
-tasks.withType(JavaCompile){
+tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
