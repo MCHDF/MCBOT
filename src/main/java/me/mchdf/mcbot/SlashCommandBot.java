@@ -1,11 +1,10 @@
-package me.mchdf.mcbot.slash;
+package me.mchdf.mcbot;
 
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import me.mchdf.mcbot.Main;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
@@ -33,11 +32,17 @@ public class SlashCommandBot {
                 Commands.slash("set-log","각종 로그 채널을 관리합니다.")
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
-                Commands.slash("xp", "자신의 XP 서비스 기록을 확인합니다.")
-                        .setGuildOnly(true)
+                Commands.slash("카운트채널", "멤버 카운트 채널에 대한 설정을 진행합니다.")
                         .addOptions(
-                                
+                                new OptionData(OptionType.STRING, "countch_choice", "Select Job")
+                                        .addChoice("확인", "countch_check")
+                                        .addChoice("설정", "countch_config")
+                                        .addChoice("삭제", "countch_delete")
+                                        .addChoice("이름 변경", "countch_change_name")
+                                        .setRequired(true)
                         )
+                        .setGuildOnly(true)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
         ).queue();
         LOGGER.info("Initialize Done!");
     }
