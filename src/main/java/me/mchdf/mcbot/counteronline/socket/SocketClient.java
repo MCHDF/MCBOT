@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,7 +64,7 @@ public class SocketClient {
             }
             reopen();
             try {
-                Thread.sleep(10);
+                Thread.sleep(TimeUnit.MILLISECONDS.convert(30, TimeUnit.SECONDS));
             } catch (Exception e) {
                 e.printStackTrace();
             }

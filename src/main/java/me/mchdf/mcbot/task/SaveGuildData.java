@@ -18,7 +18,7 @@ import java.util.TimerTask;
 public class SaveGuildData {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SaveGuildData.class);
-    
+
     public void run() {
 
         Timer timer = new Timer(true);
@@ -28,50 +28,82 @@ public class SaveGuildData {
                 guildManager.getGuilds().forEach(id -> {
                     GuildData data = guildManager.getGuildData(id);
                     Guild guild = guildManager.getGuild(id);
-                    User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
-                    // TODO 개선
-                    try (
-                        final Connection connection = SQLDataSource.getConnection();
-                        PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET " +
-                                "logCh_id=?, " +
-                                "countCh_id=?, " +
-                                "countCh_title=?, " +
-                                "msg_delete=?, " +
-                                "msg_update=?, " +
-                                "exceptionCh_id=?, " +
-                                "collect_message=? " +
-                                "WHERE guild_id=?;");
-                        PreparedStatement guild_data = connection.prepareStatement("UPDATE guilds SET " +
-                            "name=?, " +
-                            "owner=?, " +
-                            "owner_name=?, " +
-                            "member_count=? " +
-                            "WHERE id=?");
-                    ) {
-                        guild_config.setString(1, data.getLogChannelID());
-                        guild_config.setString(2, data.getCountChannelID());
-                        guild_config.setString(3, data.getCountChannelTitle());
-                        guild_config.setString(4, data.getMessageDeleteLogChannelID());
-                        guild_config.setString(5, data.getMessageUpdateLogChannelID());
-                        guild_config.setString(6, data.getFilterExceptionChannelID());
-                        guild_config.setBoolean(7, data.isAllowedCollectMessage());
-                        guild_config.setString(8, data.getID());
-                        guild_config.executeUpdate();
-                        guild_data.setString(1, guild.getName());
-                        guild_data.setString(2, guild.getOwnerId());
-                        guild_data.setString(3, gOwner.getName());
-                        guild_data.setInt(4, guild.getMemberCount());
-                        guild_data.setString(5, guild.getId());
-                        guild_data.executeUpdate();
-                    } catch (SQLException e) {
-                        e.printStackTrace();
-                    }
+                    saveConfigPerGuild(data);
+                    saveGuildData(guild);
+                    saveCountConfig(data);
                 });
-                LOGGER.debug("Guild Config Backup is done.");
-                LOGGER.debug("Guild Information Backup is done.");
             }
         };
         timer.schedule(timerTask, 1000L, 60000L);
+    }
+
+    public void saveConfigPerGuild(GuildData data) {
+        try (
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET " +
+                        "logCh_id=?, " +
+                        "msg_delete=?, " +
+                        "msg_update=?, " +
+                        "exceptionCh_id=?, " +
+                        "collect_message=? " +
+                        "WHERE guild_id=?;");
+        ) {
+            guild_config.setString(1, data.getLogChannelID());
+            guild_config.setString(2, data.getMessageDeleteLogChannelID());
+            guild_config.setString(3, data.getMessageUpdateLogChannelID());
+            guild_config.setString(4, data.getFilterExceptionChannelID());
+            guild_config.setBoolean(5, data.isAllowedCollectMessage());
+            guild_config.setString(6, data.getID());
+            guild_config.executeUpdate();
+            LOGGER.debug("Guild Config Data Backup has done.");
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public void saveGuildData(Guild guild) {
+        User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement guild_data = connection.prepareStatement("UPDATE guilds SET " +
+                        "name=?, " +
+                        "owner=?, " +
+                        "owner_name=?, " +
+                        "member_count=? " +
+                        "WHERE id=?");
+        ) {
+
+            guild_data.setString(1, guild.getName());
+            guild_data.setString(2, guild.getOwnerId());
+            guild_data.setString(3, gOwner.getName());
+            guild_data.setInt(4, guild.getMemberCount());
+            guild_data.setString(5, guild.getId());
+            guild_data.executeUpdate();
+            LOGGER.debug("Guild Data Backup has done.");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void saveCountConfig(GuildData data) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement guild_count = connection.prepareStatement("UPDATE guild_count_member SET " +
+                        "channel_id=?, " +
+                        "channel_title=?, " +
+                        "activation=? " +
+                        "WHERE id=?")
+        ) {
+
+            guild_count.setString(1, data.getCountChannelID());
+            guild_count.setString(2, data.getCountChannelTitle());
+            guild_count.setBoolean(3, data.isMemberCountActivate());
+            guild_count.setString(4, data.getID());
+            guild_count.executeUpdate();
+            LOGGER.debug("Guild Member Count Data has done.");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }
 

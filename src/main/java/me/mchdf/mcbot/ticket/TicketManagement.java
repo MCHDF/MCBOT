@@ -117,7 +117,8 @@ public class TicketManagement extends ListenerAdapter {
             case HANSEI -> "소명문-" + event.getUser().getName();
             case GAME_CHAT -> "Chat-" + event.getUser().getName();
         };
-        Category category = event.getGuild().getCategoryById(Config.TICKET_CATEGORY_ID);
+        
+        Category category = event.getGuild().getCategoryById("848908054569418782");
         return event.getGuild().createTextChannel(name)
                 .setParent(category)
                 .clearPermissionOverrides()

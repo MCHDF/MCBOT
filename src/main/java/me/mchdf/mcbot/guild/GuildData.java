@@ -14,12 +14,13 @@ public class GuildData {
     private final String guildId;
     private Guild guild;
     private String logCh = null;
-    private String countCh = null;
     private String messageDeleteLogChannel = null;
     private String messageUpdateLogChannel = null;
-    private String countChTitle = null;
     private String filterExceptionCh = null;
+    private String countCh = null;
+    private String countChTitle = null;
     private int member_count;
+    private boolean member_count_activate = false;
 
     private boolean collect_msg = false;
 
@@ -57,6 +58,13 @@ public class GuildData {
         this.member_count = count;
     }
 
+    public void setMemberCountActivate(boolean activate) {
+        this.member_count_activate = activate;
+    }
+
+    public boolean isMemberCountActivate() {
+        return this.member_count_activate;
+    }
     public int getMemberCount() {
         return this.member_count;
     }

@@ -1,5 +1,6 @@
 package me.mchdf.mcbot;
 
+import me.mchdf.mcbot.counteronline.task.ZBCVoiceChannel;
 import me.mchdf.mcbot.database.PiSQL;
 
 import org.jetbrains.annotations.NotNull;
@@ -37,6 +38,8 @@ public class Ready extends ListenerAdapter {
         saveGuildData.run();
         UserDataSaveTask saveTask = new UserDataSaveTask();
         saveTask.run();
+        ZBCVoiceChannel vZbcVoiceChannel = new ZBCVoiceChannel();
+        vZbcVoiceChannel.run();
         event.getJDA().getPresence().setStatus(OnlineStatus.ONLINE);
     }
 }

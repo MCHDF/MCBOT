@@ -28,15 +28,6 @@ public class PiSQL {
             LOGGER.warn("데이터베이스 접속에 필요한 정보가 누락되었습니다. .env 파일을 다시 한번 확인하여 주세요.");
             Main.bot.shutdownNow();
         } else {
-//            try {
-//                LOGGER.info("데이터베이스 접속중...");
-//                con = DriverManager.getConnection("jdbc:mysql://" + host + "/" + schema + "?useSSL=false&allowPublicKeyRetrieval=true&autoReconnect=true&allowMultiQueries=true", user, pass);
-//                st = con.createStatement();
-//                LOGGER.info("데이터베이스 접속이 완료되었습니다.");
-//            } catch (SQLException e) {
-//                LOGGER.warn("MySQL 접속 도중 문제가 발생하였습니다.");
-//                e.printStackTrace();
-//            }
             long start = System.currentTimeMillis();
             LOGGER.info("Connect Database...");
             LOGGER.info("Hikari CP Register...");
@@ -57,23 +48,20 @@ public class PiSQL {
         try (
             final Connection connection = SQLDataSource.getConnection();
             PreparedStatement statement = connection.prepareStatement("SELECT * FROM guild_config;", ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE);
+            PreparedStatement countChState = connection.prepareStatement("SELECT * FROM guild_count_member");
             PreparedStatement guilds = connection.prepareStatement("SELECT * FROM guilds;");
         ) {
             ResultSet gRs = guilds.executeQuery();
             ResultSet rs = statement.executeQuery();
+            ResultSet countCh = countChState.executeQuery();
             int count = SQLDataSource.getRowCount(rs);
             LOGGER.debug("Loading Guild Data from Database...");
             while (rs.next()) {
                 GuildData guildData = new GuildData(rs.getString("guild_id"));
                 String guild_id = rs.getString("guild_id");
                 guildData.setLogChannel(rs.getString("logCh_id"));
-                guildData.setCountChannel(rs.getString("countCh_id"));
-                guildData.setCountChannelTitle(rs.getString("countCh_title"));
                 guildData.setMessageDeleteLogChannel(rs.getString("msg_delete"));
                 guildData.setMessageUpdateLogChannel(rs.getString("msg_update"));
-                // Public Ticket
-                // guildData.setTicketCategorylID(rs.getString("ticket_category"));
-                // guildData.setTicketThreadID(rs.getString("ticket_log_thread"));
                 if (rs.getBoolean("collect_message")) {
                     guildData.setAllowCollectMessage();
                 } else {
@@ -85,12 +73,13 @@ public class PiSQL {
                 GuildData data = GuildManager.getData().getGuildData(gRs.getString("id"));
                 data.setMemberCount(gRs.getInt("member_count"));
             }
+            while (countCh.next()) {
+                GuildData data = GuildManager.getData().getGuildData(countCh.getString("id"));
+                data.setCountChannel(countCh.getString("channel_id"));
+                data.setCountChannelTitle(countCh.getString("channel_title"));
+                data.setMemberCountActivate(countCh.getBoolean("activation"));
+            }
             LOGGER.debug("Found " + count + " Guild Objects and All Loaded!");
-            rs.close();
-            gRs.close();
-            statement.close();
-            guilds.close();
-            connection.close();
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -128,8 +117,6 @@ public class PiSQL {
                 userDataManager.addUser(rs.getString("id"), data);
             }
             LOGGER.debug("Found " + count + " User Objects and All Loaded!");
-            rs.close();
-            statement.close();
         } catch (SQLException e) {
             e.printStackTrace();
         }

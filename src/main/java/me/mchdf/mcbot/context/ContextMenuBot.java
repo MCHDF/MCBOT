@@ -19,6 +19,6 @@ public class ContextMenuBot extends ListenerAdapter {
             Commands.context(Command.Type.USER, "Show User Profile")
         ).queue();
         
-        LOGGER.info("Initialize Done!");
+        LOGGER.info("Context Menu Initialize Done!");
     }
 }
