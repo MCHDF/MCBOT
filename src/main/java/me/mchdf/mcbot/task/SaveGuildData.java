@@ -24,14 +24,19 @@ public class SaveGuildData {
         Timer timer = new Timer(true);
         TimerTask timerTask = new TimerTask() {
             public void run() {
-                GuildManager guildManager = GuildManager.getData();
-                guildManager.getGuilds().forEach(id -> {
-                    GuildData data = guildManager.getGuildData(id);
-                    Guild guild = guildManager.getGuild(id);
-                    saveConfigPerGuild(data);
-                    saveGuildData(guild);
-                    saveCountConfig(data);
-                });
+                try {
+                    GuildManager guildManager = GuildManager.getData();
+                    guildManager.getGuilds().forEach(id -> {
+                        GuildData data = guildManager.getGuildData(id);
+                        Guild guild = guildManager.getGuild(id);
+                        saveConfigPerGuild(data);
+                        saveGuildData(guild);
+                        saveCountConfig(data);
+                    });
+                    LOGGER.debug("Guild Config Data Backup has done.");
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
             }
         };
         timer.schedule(timerTask, 1000L, 60000L);
@@ -55,7 +60,7 @@ public class SaveGuildData {
             guild_config.setBoolean(5, data.isAllowedCollectMessage());
             guild_config.setString(6, data.getID());
             guild_config.executeUpdate();
-            LOGGER.debug("Guild Config Data Backup has done.");
+
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
@@ -79,7 +84,6 @@ public class SaveGuildData {
             guild_data.setInt(4, guild.getMemberCount());
             guild_data.setString(5, guild.getId());
             guild_data.executeUpdate();
-            LOGGER.debug("Guild Data Backup has done.");
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -100,7 +104,6 @@ public class SaveGuildData {
             guild_count.setBoolean(3, data.isMemberCountActivate());
             guild_count.setString(4, data.getID());
             guild_count.executeUpdate();
-            LOGGER.debug("Guild Member Count Data has done.");
         } catch (Exception e) {
             e.printStackTrace();
         }

@@ -29,10 +29,10 @@ public class MessageDelete extends ListenerAdapter {
 
     @Override
     public void onMessageDelete(@NotNull MessageDeleteEvent event) {
-        LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
         if (!event.isFromGuild()) {
             return;
         }
+        LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
 
         GuildData data = GuildManager.getData().getGuildData(event.getGuild());
         if (!data.hasMessageDeleteLogChannel()) {
