@@ -4,12 +4,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
 
 import me.mchdf.mcbot.utils.Alert;
 import me.mchdf.mcbot.Main;
-import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
@@ -153,36 +150,5 @@ public class SQLQuery {
             printQueryERROR(e);
         }
         return threadChannel;
-    }
-
-
-
-    public static void setMoney(String id, long money) {
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("UPDATE users SET money = " + money + " WHERE id = '" + id + "';");
-        ) {
-            statement.executeUpdate();
-        } catch (SQLException e) {
-            printQueryERROR(e);
-        }
-    }
-
-    public static long getMoney(String id) {
-        long money = 0;
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT * FROM users WHERE id = '" + id + "';");
-        ) {
-            ResultSet rs = statement.executeQuery();
-            if (rs.next()) {
-                money = rs.getLong("money");
-            }
-            rs.close();
-
-        } catch (SQLException e) {
-            printQueryERROR(e);
-        }
-        return money;
     }
 }
