@@ -1,17 +1,11 @@
 package me.mchdf.mcbot.database;
 
 import me.mchdf.mcbot.Main;
-import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.query.MCGuild;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.utils.Config;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 
 public class PiSQL {
 
@@ -35,51 +29,12 @@ public class PiSQL {
                     .setUsername(user)
                     .setPassword(pass)
             );
-
             long end = System.currentTimeMillis();
             LOGGER.info("Done! ({}ms)", (end - start));
         }
     }
 
-    public static void loadGuilds() {
-        GuildManager guildManager = GuildManager.getData();
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT * FROM guild_config;", ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE);
-            PreparedStatement countChState = connection.prepareStatement("SELECT * FROM guild_count_member");
-            PreparedStatement guilds = connection.prepareStatement("SELECT * FROM guilds;");
-        ) {
-            ResultSet gRs = guilds.executeQuery();
-            ResultSet rs = statement.executeQuery();
-            ResultSet countCh = countChState.executeQuery();
-            int count = SQLDataSource.getRowCount(rs);
-            LOGGER.debug("Loading Guild Data from Database...");
-            while (rs.next()) {
-                GuildData guildData = new GuildData(rs.getString("guild_id"));
-                String guild_id = rs.getString("guild_id");
-                guildData.setLogChannel(rs.getString("logCh_id"));
-                guildData.setMessageDeleteLogChannel(rs.getString("msg_delete"));
-                guildData.setMessageUpdateLogChannel(rs.getString("msg_update"));
-                if (rs.getBoolean("collect_message")) {
-                    guildData.setAllowCollectMessage();
-                } else {
-                    guildData.setDenyCollectMessage();
-                }
-                guildManager.addGuild(guild_id, guildData);
-            }
-            while (gRs.next()) {
-                GuildData data = GuildManager.getData().getGuildData(gRs.getString("id"));
-                data.setMemberCount(gRs.getInt("member_count"));
-            }
-            while (countCh.next()) {
-                GuildData data = GuildManager.getData().getGuildData(countCh.getString("id"));
-                data.setCountChannel(countCh.getString("channel_id"));
-                data.setCountChannelTitle(countCh.getString("channel_title"));
-                data.setMemberCountActivate(countCh.getBoolean("activation"));
-            }
-            LOGGER.debug("Found " + count + " Guild Objects and All Loaded!");
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
+    public static void loadData() {
+        MCGuild.initialize();
     }
 }
