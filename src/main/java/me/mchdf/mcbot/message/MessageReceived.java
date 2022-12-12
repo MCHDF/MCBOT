@@ -12,10 +12,7 @@ import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.query.Attachments;
 import me.mchdf.mcbot.query.Messages;
 import me.mchdf.mcbot.query.Ticket;
-import me.mchdf.mcbot.user.UserData;
-import me.mchdf.mcbot.user.UserDataManager;
 import me.mchdf.mcbot.utils.Config;
-import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -54,10 +51,6 @@ public class MessageReceived extends ListenerAdapter {
             SwearMessageFilter.execute(event, data, message);
         }
 
-        UserData userData = UserDataManager.getData().getUserData(event.getAuthor());
-        if (userData != null && userData.isAllowedXP()) {
-            XPManager.addMessageXP(event.getAuthor());
-        }
         Date date = new Date();
         SimpleDateFormat format = new SimpleDateFormat("[HH:mm:ss.SSS]");
         String currDate = format.format(date);
