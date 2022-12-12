@@ -38,7 +38,7 @@ public class GuildMemberRemove extends ListenerAdapter {
 
         if (countChannel != null) {
             countChannel.getManager().setName(guildData.getCountChannelTitle() + guildData.getMemberCount()).queue();
-            LOGGER.debug("'" + event.getGuild().getName() + "' 길드에 유저 제거 (" + guildData.getMemberCount() + ")");
+            LOGGER.debug("'" + event.getGuild().getName() + "' 길드에서 유저 제거 (" + guildData.getMemberCount() + ")");
         }
     }
 }
