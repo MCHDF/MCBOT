@@ -5,10 +5,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import me.mchdf.mcbot.counteronline.socket.SocketClient;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.database.SQLQuery;
-import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -64,16 +62,8 @@ public class Ticket {
                     thread.sendMessage(thread_close).queue();
                 }
                 Ticket.deleteTicket(event.getChannel().asTextChannel());
-            } else if (SQLQuery.isReportChannel(event.getChannel().asTextChannel())) {
-                ThreadChannel threadChannel = SQLQuery.getReportThreadChannel(channel.getId());
-                threadChannel.sendMessage(thread_close).queue();
-                SQLQuery.deleteReportChannel(event.getChannel().asTextChannel());
             } else {
                 return;
-            }
-            if (isGameChatSupport(event.getChannel().asTextChannel())) {
-                TicketManagement.discord_info = "MCTicketClose-" + channel.getId();
-                SocketClient.sendData = true;
             }
             event.getChannel().delete().queue();
             thread.getManager().setArchived(true);
@@ -233,36 +223,6 @@ public class Ticket {
             if (rs.next()) {
                 is = true;
             }
-        } catch (SQLException e) {
-            SQLQuery.printQueryERROR(e);
-        }
-        return is;
-    }
-
-    public static void addGameChatSupport(String ticket_id) {
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement chat = connection.prepareStatement("INSERT INTO zbc_chat_support VALUES(?,null)")
-        ) {
-            chat.setString(1, ticket_id);
-            chat.execute();
-        } catch (SQLException e) {
-            SQLQuery.printQueryERROR(e);
-        }
-    }
-
-    public static boolean isGameChatSupport(TextChannel channel) {
-        boolean is = false;
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement finder = connection.prepareStatement("SELECT * FROM zbc_chat_support WHERE ticket_id = ?")
-        ) {
-            finder.setString(1, channel.getId());
-            ResultSet rs = finder.executeQuery();
-            if (rs.next()) {
-                is = true;
-            }
-
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }

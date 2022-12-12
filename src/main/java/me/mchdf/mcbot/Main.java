@@ -13,7 +13,6 @@ import me.mchdf.mcbot.commands.UserInfo;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.ReVerification;
-import me.mchdf.mcbot.counteronline.socket.SocketClient;
 import me.mchdf.mcbot.counteronline.GenericThread;
 import me.mchdf.mcbot.game.Love;
 import me.mchdf.mcbot.glances.Glances;
@@ -118,7 +117,6 @@ public final class Main extends ListenerAdapter {
             owner = bot.retrieveApplicationInfo().complete().getOwner();
             LOGGER.debug(bot.getEventManager().getRegisteredListeners().toString());
             bot.awaitReady();
-            SocketClient.run();
         } catch (Exception e) {
             LOGGER.warn("봇을 빌드하는 도중에 문제가 발생하였습니다.");
             e.printStackTrace();

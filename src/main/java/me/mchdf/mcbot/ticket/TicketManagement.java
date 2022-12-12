@@ -5,7 +5,6 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.EnumSet;
 
-import me.mchdf.mcbot.counteronline.socket.SocketClient;
 import me.mchdf.mcbot.query.Ticket;
 import me.mchdf.mcbot.utils.Config;
 import me.mchdf.mcbot.utils.TicketType;
@@ -226,11 +225,7 @@ public class TicketManagement extends ListenerAdapter {
         channel.sendMessage(event.getMember().getAsMention()).queue();
         channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
         LOGGER.info("'{}' 님이 '채팅 정지' 티켓을 생성함", event.getUser().getAsTag());
-     discord_info = "MCTicket-" + event.getMember().getId() + "-" + channel.getId();
-        LOGGER.debug("사용자 디스코드 아이디 추출 완료 - " + discord_info);
-        Ticket.addGameChatSupport(channel.getId());
-        SocketClient.sendData = true;
-        LOGGER.debug("소켓 클라이언트에 전달 요청 요청완료" + SocketClient.sendData);
+        discord_info = "MCTicket-" + event.getMember().getId() + "-" + channel.getId();
         event.deferEdit().queue();
     }
 }
