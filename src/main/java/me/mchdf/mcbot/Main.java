@@ -7,7 +7,6 @@ import me.mchdf.mcbot.commands.GuildInfo;
 import me.mchdf.mcbot.commands.Help;
 import me.mchdf.mcbot.commands.LogCh;
 import me.mchdf.mcbot.commands.Maintenance;
-import me.mchdf.mcbot.commands.MCServices;
 import me.mchdf.mcbot.commands.MessageLog;
 import me.mchdf.mcbot.commands.Ping;
 import me.mchdf.mcbot.commands.UserInfo;
@@ -16,7 +15,6 @@ import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.ReVerification;
 import me.mchdf.mcbot.counteronline.socket.SocketClient;
 import me.mchdf.mcbot.counteronline.GenericThread;
-import me.mchdf.mcbot.economy.Economy;
 import me.mchdf.mcbot.game.Love;
 import me.mchdf.mcbot.glances.Glances;
 import me.mchdf.mcbot.guild.GuildDataManualSave;
@@ -24,7 +22,6 @@ import me.mchdf.mcbot.guild.GuildJoin;
 import me.mchdf.mcbot.guild.GuildExit;
 import me.mchdf.mcbot.guild.GuildMemberAdd;
 import me.mchdf.mcbot.guild.GuildMemberRemove;
-import me.mchdf.mcbot.guild.GuildMemberUpdate;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.database.PiSQL;
 import me.mchdf.mcbot.message.MessageReceived;
@@ -33,7 +30,6 @@ import me.mchdf.mcbot.message.MessageUpdate;
 import me.mchdf.mcbot.ticket.TicketMessageReceived;
 import me.mchdf.mcbot.ticket.TicketMessageUpdate;
 import me.mchdf.mcbot.utils.Config;
-import me.mchdf.mcbot.xp.XP;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.User;
@@ -71,8 +67,8 @@ public final class Main extends ListenerAdapter {
                         new GuildExit(),
 
                         new GuildMemberAdd(),
-                        new GuildMemberRemove(),
-                        new GuildMemberUpdate())
+                        new GuildMemberRemove()
+                )
 
                 // Util
                 .addEventListeners(
@@ -82,15 +78,12 @@ public final class Main extends ListenerAdapter {
                         new ChatClear(),
                         new ReVerification(),
                         new Help(),
-                        new MCServices(),
                         new Maintenance(),
                         new GuildInfo(),
                         new Glances())
 
                 // FUN
                 .addEventListeners(
-                        new XP(),
-                        new Economy(),
                         new Love()
                 )
 

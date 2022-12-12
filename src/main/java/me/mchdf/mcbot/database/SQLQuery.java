@@ -155,53 +155,7 @@ public class SQLQuery {
         return threadChannel;
     }
 
-    public static void cacheGuild(Guild guild) {
-        Guild g = Main.bot.getGuildById(guild.getId());
-        User gOwner = Main.bot.retrieveUserById(g.getOwnerId()).complete();
-        String gName = guild.getName().replace("'", "\\'").replace("\"", "\\\"");
-        String gOName = gOwner.getName().replace("'", "\\'").replace("\"", "\\\"");
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES ('" + guild.getId() + "','" + gName + "','" + gOwner.getId() + "','" + gOName + "', " + guild.getMemberCount() + ")");
-            PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE ('" + guild.getId() + "', null, null, null, null, null, null,false);");
-        ) {
-            st1.executeUpdate();
-            st2.executeUpdate();
-        } catch (SQLException e) {
-            printQueryERROR(e);
-        }
-    }
 
-    public static List<Guild> getGuilds() {
-        List<Guild> list = new ArrayList<>();
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT * FROM guilds;");
-        ) {
-            ResultSet rs = statement.executeQuery();
-            while (rs.next()) {
-                list.add(Main.bot.getGuildById(rs.getString("id")));
-            }
-            rs.close();
-
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return list;
-    }
-
-    public static void deleteGuild(Guild guild) {
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement st1 = connection.prepareStatement("DELETE FROM guilds WHERE id = '" + guild.getId() + "';");
-            PreparedStatement st2 = connection.prepareStatement("DELETE FROM guild_config WHERE guild_id = '" + guild.getId() + "';");
-        ) {
-            st1.executeUpdate();
-            st2.executeUpdate();
-        } catch (SQLException e) {
-            printQueryERROR(e);
-        }
-    }
 
     public static void setMoney(String id, long money) {
         try (

@@ -2,7 +2,6 @@ package me.mchdf.mcbot;
 
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
-import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +35,7 @@ public class SlashCommandBot {
                 Commands.slash("카운트채널", "멤버 카운트 채널에 대한 설정을 진행합니다.")
                         .addOptions(
                                 new OptionData(OptionType.STRING, "countch_choice", "Select Job")
+                                        .addChoice("지정", "countch_set")
                                         .addChoice("확인", "countch_check")
                                         .addChoice("삭제", "countch_delete")
                                         .addChoice("이름 변경", "countch_change_name")

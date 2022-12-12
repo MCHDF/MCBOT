@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 
 import me.mchdf.mcbot.Main;
-import me.mchdf.mcbot.database.SQLQuery;
+import me.mchdf.mcbot.query.MCGuild;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.ApplicationInfo;
 import net.dv8tion.jda.api.entities.MessageEmbed;
@@ -26,7 +26,7 @@ public class About extends ListenerAdapter {
         String guilds = String.valueOf(Main.bot.getGuilds().size());
             channels = 0;
             users = 0;
-            SQLQuery.getGuilds().forEach(guild -> {
+            MCGuild.getGuilds().forEach(guild -> {
                 channels += guild.getChannels().size();
                 users += guild.getMemberCount();
             });

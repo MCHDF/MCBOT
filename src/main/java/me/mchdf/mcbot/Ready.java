@@ -9,7 +9,6 @@ import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.task.SaveGuildData;
-import me.mchdf.mcbot.task.UserDataSaveTask;
 import me.mchdf.mcbot.utils.Initializer;
 import me.mchdf.mcbot.utils.SwearFilter;
 import net.dv8tion.jda.api.OnlineStatus;
@@ -23,7 +22,6 @@ public class Ready extends ListenerAdapter {
     @Override
     public void onReady(@NotNull ReadyEvent event) {
         LOGGER.info(event.getJDA().getSelfUser().getAsTag() + " 준비 완료");
-        PiSQL.loadUsers();
         PiSQL.loadGuilds();
         Initializer.on();
         GuildManager.getData().getGuilds().forEach(id -> {
@@ -36,8 +34,6 @@ public class Ready extends ListenerAdapter {
         });
         SaveGuildData saveGuildData = new SaveGuildData();
         saveGuildData.run();
-        UserDataSaveTask saveTask = new UserDataSaveTask();
-        saveTask.run();
         ZBCVoiceChannel vZbcVoiceChannel = new ZBCVoiceChannel();
         vZbcVoiceChannel.run();
         event.getJDA().getPresence().setStatus(OnlineStatus.ONLINE);

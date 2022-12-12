@@ -4,10 +4,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
+import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.User;
 
 public class MCGuild {
 
@@ -26,5 +30,53 @@ public class MCGuild {
             e.printStackTrace();
         }
         return member;
+    }
+
+    public static void cacheGuild(Guild guild) {
+        Guild g = Main.bot.getGuildById(guild.getId());
+        User gOwner = Main.bot.retrieveUserById(g.getOwnerId()).complete();
+        String gName = guild.getName().replace("'", "\\'").replace("\"", "\\\"");
+        String gOName = gOwner.getName().replace("'", "\\'").replace("\"", "\\\"");
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES ('" + guild.getId() + "','" + gName + "','" + gOwner.getId() + "','" + gOName + "', " + guild.getMemberCount() + ")");
+                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE ('" + guild.getId() + "', null, null, null, null, null, null,false);");
+        ) {
+            st1.executeUpdate();
+            st2.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static List<Guild> getGuilds() {
+        List<Guild> list = new ArrayList<>();
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("SELECT * FROM guilds;");
+        ) {
+            ResultSet rs = statement.executeQuery();
+            while (rs.next()) {
+                list.add(Main.bot.getGuildById(rs.getString("id")));
+            }
+            rs.close();
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    public static void deleteGuild(Guild guild) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement st1 = connection.prepareStatement("DELETE FROM guilds WHERE id = '" + guild.getId() + "';");
+                PreparedStatement st2 = connection.prepareStatement("DELETE FROM guild_config WHERE guild_id = '" + guild.getId() + "';");
+        ) {
+            st1.executeUpdate();
+            st2.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
     }
 }

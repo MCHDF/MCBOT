@@ -3,8 +3,6 @@ package me.mchdf.mcbot.database;
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
-import me.mchdf.mcbot.user.UserData;
-import me.mchdf.mcbot.user.UserDataManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -80,43 +78,6 @@ public class PiSQL {
                 data.setMemberCountActivate(countCh.getBoolean("activation"));
             }
             LOGGER.debug("Found " + count + " Guild Objects and All Loaded!");
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    // WIP
-    public static void loadUsers() {
-        // user_tos
-        UserDataManager userDataManager = UserDataManager.getData();
-        String query = "SELECT users.id, name, level, xp, money, daily_next, allow_xp, allow_economy FROM users JOIN user_config on users.id = user_config.id;";
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement(query, ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE);
-        ) {
-            ResultSet rs = statement.executeQuery();
-            int count = SQLDataSource.getRowCount(rs);
-            LOGGER.debug("Loading User Data from Database...");
-            while (rs.next()) {
-                UserData data = new UserData(rs.getString("id"));
-                data.setName(rs.getString("name"));
-                data.setLevel(rs.getInt("level"));
-                data.setXP(rs.getInt("xp"));
-                data.setMoney(rs.getInt("money"));
-                data.setNextDaily(rs.getString("daily_next"));
-                if (rs.getBoolean("allow_xp")) {
-                    data.setAllowXP();
-                } else {
-                    data.setDenyXP();
-                }
-                if (rs.getBoolean("allow_economy")) {
-                    data.setAllowEconomy();
-                } else {
-                    data.setDenyEconomy();
-                }
-                userDataManager.addUser(rs.getString("id"), data);
-            }
-            LOGGER.debug("Found " + count + " User Objects and All Loaded!");
         } catch (SQLException e) {
             e.printStackTrace();
         }
