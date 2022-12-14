@@ -3,6 +3,7 @@ package me.mchdf.mcbot;
 import me.mchdf.mcbot.counteronline.task.ZBCVoiceChannel;
 import me.mchdf.mcbot.database.PiSQL;
 
+import me.mchdf.mcbot.task.TicketThreadLife;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +37,8 @@ public class Ready extends ListenerAdapter {
         saveGuildData.run();
         ZBCVoiceChannel vZbcVoiceChannel = new ZBCVoiceChannel();
         vZbcVoiceChannel.run();
+        TicketThreadLife threadLife = new TicketThreadLife();
+        threadLife.run();
         event.getJDA().getPresence().setStatus(OnlineStatus.ONLINE);
     }
 }
