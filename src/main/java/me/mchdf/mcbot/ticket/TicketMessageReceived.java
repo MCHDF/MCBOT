@@ -15,8 +15,12 @@ import net.dv8tion.jda.api.utils.FileUpload;
 import java.io.File;
 
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class TicketMessageReceived extends ListenerAdapter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TicketMessageReceived.class);
 
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
@@ -36,13 +40,13 @@ public class TicketMessageReceived extends ListenerAdapter {
 
         if (Ticket.isTicket(textChannel) && Ticket.hasTicketThread(textChannel.getId())) {
             event.getGuild()
-                .getThreadChannelById(Ticket.getTickeThreadIdByChannelId(event.getChannel().getId()))
-                .getManager()
-                .setArchived(false)
-                .setLocked(false)
-                .queue();
+                    .getThreadChannelById(Ticket.getTickeThreadIdByChannelId(event.getChannel().getId()))
+                    .getManager()
+                    .setArchived(false)
+                    .setLocked(false)
+                    .queue();
             ThreadChannel threadChannel = event.getGuild().getThreadChannelById(Ticket.getTickeThreadIdByChannelId(event.getChannel().getId()));
-            threadChannel.getManager().setArchived(false).setLocked(false).queue();;
+            threadChannel.getManager().setArchived(false).setLocked(false).queue();
 
             String nickname;
             if (event.getMember().getNickname() != null) {
@@ -57,7 +61,7 @@ public class TicketMessageReceived extends ListenerAdapter {
             if (!event.getMessage().getAttachments().isEmpty()) {
                 event.getMessage().getAttachments().forEach(attach -> {
                     Attachment attachment = attach;
-                    String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
+                    String dir = "/home/mchdf/discord/ticket/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
                     try {
                         File file = attachment.getProxy().downloadToFile(new File(dir + attachment.getFileName())).get();
                         if (file.length() > Main.bot.getSelfUser().getAllowedFileSize()) {
@@ -65,7 +69,12 @@ public class TicketMessageReceived extends ListenerAdapter {
                         } else {
                             threadChannel.sendFiles(FileUpload.fromData(file)).queue();
                         }
-                        file.delete();
+
+                        if (file.delete()) {
+                            LOGGER.debug("티켓 디렉터리 삭제 완료");
+                        } else {
+                            LOGGER.debug("티켓 디렉터리 삭제 불가 (" + dir + ")");
+                        }
                     } catch (Exception e) {
                         e.printStackTrace();
                     }
