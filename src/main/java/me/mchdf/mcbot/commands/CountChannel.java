@@ -8,6 +8,7 @@ import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu;
 import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu.SelectTarget;
@@ -27,13 +28,10 @@ import java.time.Instant;
 public class CountChannel extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CountChannel.class);
-    
-    final String MODAL_CHANGE_ID = "modal:count_change_channel";
-    final String MODAL_CHANGE_TITLE = "modal:count_change_title";
-    final String MODAL_SET_CHANNEL = "modal:count_set_channel";
 
-    final String INPUT_CHANNEL_ID = "input:count_channel_id";
+    final String MODAL_CHANGE_TITLE = "modal:count_change_title";
     final String INPUT_CHANNEL_TITLE = "input:count_channel_title";
+    EntitySelectMenu menu = EntitySelectMenu.create("etmenu:count_channel_select", SelectTarget.CHANNEL).setChannelTypes(ChannelType.VOICE).setPlaceholder("Select VoiceChannel").setMaxValues(1).build();
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
@@ -54,24 +52,52 @@ public class CountChannel extends ListenerAdapter {
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
         switch (event.getComponent().getId()) {
-            case "btn:count_change_yes":
-                
-                break;
-            case "btn:count_change_no":
+            case "btn:count_change_yes" -> {
+
                 event.editMessageEmbeds(
-                    new EmbedBuilder()
-                        .setTitle("실행 취소")
-                        .setDescription("채널 설정을 취소하였습니다.")
-                        .setColor(Color.RED)
-                        .build()
+                        new EmbedBuilder()
+                                .setTitle("카운트 채널 변경")
+                                .setDescription("아래의 목록에서 채널을 지정해주세요!")
+                                .setColor(Color.YELLOW)
+                                .setTimestamp(Instant.now())
+                                .build()
+                ).setActionRow(menu).queue();
+            }
+            case "btn:count_change_no" -> {
+                event.editMessageEmbeds(
+                        new EmbedBuilder()
+                                .setTitle("실행 취소")
+                                .setDescription("채널 설정을 취소하였습니다.")
+                                .setColor(Color.RED)
+                                .build()
                 ).queue();
-                break;
+            }
+        }
+    }
+
+    @Override
+    public void onEntitySelectInteraction(EntitySelectInteractionEvent event) {
+        if (event.getComponentId().equals("etmenu:count_channel_select")) {
+            //  값을 가져오는 방법을 알아야함
+            LOGGER.info(event.getValues().get(0).getId());
+            VoiceChannel channel = event.getGuild().getVoiceChannelById(event.getValues().get(0).getId());
+            GuildData data = GuildManager.getData().getGuildData(event.getGuild().getId());
+            data.setCountChannel(channel);
+            channel.getManager().setName(data.getCountChannelTitle() + " " + data.getMemberCount()).queue();
+            event.editMessageEmbeds(
+                    new EmbedBuilder()
+                            .setTitle("채널 변경 완료")
+                            .setDescription("카운트 채널 변경이 완료되었습니다.")
+                            .setColor(Color.GREEN)
+                            .setTimestamp(Instant.now())
+                            .addField("[ Channel ]", "<#" + channel.getId() + "> (" + channel.getId() + ")", true)
+                            .build()
+            ).queue();
         }
     }
 
     public void onCountChannelSetting(SlashCommandInteractionEvent event) {
         GuildData data = GuildManager.getData().getGuildData(event.getGuild());
-        EntitySelectMenu menu = EntitySelectMenu.create("etmenu:count_channel_select", SelectTarget.CHANNEL).setChannelTypes(ChannelType.VOICE).setPlaceholder("Select VoiceChannel").setMaxValues(1).build();
         MessageEmbed embed = new EmbedBuilder()
                 .setTitle("멤버 카운트 채널 설정")
                 .setDescription("아래의 메뉴에서 멤버 카운트를 표시할 채널(음성)을 선택하거나, 새로 만들 수 있습니다.")
@@ -86,11 +112,13 @@ public class CountChannel extends ListenerAdapter {
                 .build();
         if (data.hasCountChannel()) {
             event.replyEmbeds(embed2).addActionRow(
-                    Button.success("btn:count_change_yes", "채널 변경").withEmoji(Emoji.fromUnicode("🔄")).withDisabled(true),
+                    Button.success("btn:count_change_yes", "채널 변경").withEmoji(Emoji.fromUnicode("🔄")),
                     Button.danger("btn:count_change_no", "취소")
             ).setEphemeral(true).queue();
         } else {
+            // event.reply("기능 구현중").queue();
             event.replyEmbeds(embed).addActionRow(menu).setEphemeral(true).queue();
+
         }
     }
 
@@ -133,18 +161,19 @@ public class CountChannel extends ListenerAdapter {
                     .setDescription("멤버 카운트 채널이 존재하지 않습니다.");
             event.replyEmbeds(embed.build()).setEphemeral(true).queue();
         }
-
     }
 
     public void onCountChannelChange(SlashCommandInteractionEvent event) {
         GuildData data = GuildManager.getData().getGuildData(event.getGuild());
-        TextInput input = TextInput.create(INPUT_CHANNEL_ID, "변경할 채널 ID", TextInputStyle.SHORT)
-                .setRequired(true)
-                .setPlaceholder("ex) 970000000000000902").build();
-        Modal.Builder builder = Modal.create(MODAL_CHANGE_ID, "멤버 카운트 채널 변경")
-                .addActionRow(input);
         if (data.hasCountChannel()) {
-            event.replyModal(builder.build()).queue();
+            event.replyEmbeds(
+                    new EmbedBuilder()
+                            .setTitle("카운트 채널 변경")
+                            .setDescription("아래의 목록에서 변경할 채널을 지정해주세요!")
+                            .setColor(Color.YELLOW)
+                            .setTimestamp(Instant.now())
+                            .build()
+            ).addActionRow(menu).setEphemeral(true).queue();
         } else {
             MessageEmbed embed = new EmbedBuilder()
                     .setTitle("오류")
@@ -163,7 +192,7 @@ public class CountChannel extends ListenerAdapter {
                 .setPlaceholder("ex) 유저 수 : ").build();
         Modal.Builder builder = Modal.create(MODAL_CHANGE_TITLE, "멤버 카운트 채널 이름 변경")
                 .addActionRow(input);
-        if(data.hasCountChannel()) {
+        if (data.hasCountChannel()) {
             event.replyModal(builder.build()).queue();
         } else {
             MessageEmbed embed = new EmbedBuilder()
@@ -179,47 +208,20 @@ public class CountChannel extends ListenerAdapter {
 
     @Override
     public void onModalInteraction(ModalInteractionEvent event) {
-        switch (event.getModalId()) {
-            case "modal:count_change_channel":
-                String channel_id = event.getValue(INPUT_CHANNEL_ID).getAsString();
-                boolean hasChannel = event.getGuild().getVoiceChannelById(channel_id) != null;
-                VoiceChannel channel = event.getGuild().getVoiceChannelById(channel_id);
-                if (hasChannel) {
-                    MessageEmbed embed = new EmbedBuilder()
-                            .setTitle("멤버 카운트 채널변경 완료!")
-                            .setDescription("채널 변경이 완료되었습니다.")
-                            .setColor(Color.GREEN)
-                            .setTimestamp(Instant.now())
-                            .addField("[ Channel ]", "<#" + channel.getId() + ">", true)
-                            .build();
-                    event.replyEmbeds(embed).setEphemeral(true).queue();
-                    LOGGER.info("'" + event.getGuild().getName() + "' 의 멤버 카운트 표시 채널이 변경됨");
-                } else {
-                    MessageEmbed embed = new EmbedBuilder()
-                            .setTitle("멤버 카운트 채널변경 실패")
-                            .setDescription("채널 변경에 실패하였습니다.\n해당 채널이 존재하는지 다시 한번 확인해주시기 바랍니다.")
-                            .setColor(Color.RED)
-                            .setTimestamp(Instant.now())
-                            .build();
-                    event.replyEmbeds(embed).setEphemeral(true).queue();
-                    LOGGER.debug("멤버 카운트 채널 변경이 실패함. G:" + event.getGuild().getId() + ", V:" + event.getValue(INPUT_CHANNEL_ID));
-                }
-                break;
-            case "modal:count_change_title":
-                String title = event.getValue(INPUT_CHANNEL_TITLE).getAsString().replace("'", "\\'").replace("\"", "\\\"");
-                GuildData data = GuildManager.getData().getGuildData(event.getGuild());
-                data.setCountChannelTitle(title);
-                VoiceChannel vChannel = data.getCountChannel();
-                MessageEmbed embed = new EmbedBuilder()
-                        .setTitle("멤버 카운트 채널 이름 변경")
-                        .setDescription("채널 이름이 성공적으로 변경되었습니다.")
-                        .addField("[ Channel ]", "<#" + vChannel.getId() + ">", true)
-                        .setTimestamp(Instant.now())
-                        .setColor(Color.GREEN)
-                        .build();
-                event.replyEmbeds(embed).setEphemeral(true).queue();
-                LOGGER.debug("멤버 카운트 채널 이름 변경됨. G:" + event.getGuild().getId() + ", V:" + vChannel.getId() + ", T:\'" + title + "\'");
-                break;
+        if (event.getModalId().equals("modal:count_change_title")) {
+            String title = event.getValue(INPUT_CHANNEL_TITLE).getAsString().replace("'", "\\'").replace("\"", "\\\"");
+            GuildData data = GuildManager.getData().getGuildData(event.getGuild());
+            data.setCountChannelTitle(title);
+            VoiceChannel vChannel = data.getCountChannel();
+            MessageEmbed embed = new EmbedBuilder()
+                    .setTitle("멤버 카운트 채널 이름 변경")
+                    .setDescription("채널 이름이 성공적으로 변경되었습니다.")
+                    .addField("[ Channel ]", "<#" + vChannel.getId() + ">", true)
+                    .setTimestamp(Instant.now())
+                    .setColor(Color.GREEN)
+                    .build();
+            event.replyEmbeds(embed).setEphemeral(true).queue();
+            LOGGER.debug("멤버 카운트 채널 이름 변경됨. G:" + event.getGuild().getId() + ", V:" + vChannel.getId() + ", T:\'" + title + "\'");
         }
     }
 }
