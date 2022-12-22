@@ -18,7 +18,7 @@ public class SQLQuery {
     private static final Logger LOGGER = LoggerFactory.getLogger(SQLQuery.class);
 
     public static void printQueryERROR(SQLException e) {
-        LOGGER.warn(Alert.ERORR_SQL_QUERY);
+        LOGGER.warn(Alert.ERROR_SQL_QUERY);
         e.printStackTrace();
     }
 
