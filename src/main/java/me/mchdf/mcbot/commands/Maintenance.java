@@ -28,7 +28,6 @@ public class Maintenance extends ListenerAdapter {
                     .setFooter("MCHDF#9999")
                     .build();
             event.getChannel().sendMessageEmbeds(embed).queue();
-            return;
         }
     }
 }

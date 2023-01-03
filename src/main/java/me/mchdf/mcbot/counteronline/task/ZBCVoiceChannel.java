@@ -1,5 +1,6 @@
 package me.mchdf.mcbot.counteronline.task;
 
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Timer;
@@ -11,7 +12,6 @@ import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.utils.Config;
-import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
@@ -41,15 +41,18 @@ public class ZBCVoiceChannel {
         TimerTask task = new TimerTask() {
             @Override
             public void run() {
-                Calendar calendar = Calendar.getInstance();
+                Date now = new Date();
+                SimpleDateFormat dateFormat = new SimpleDateFormat("u");
+                String dayOfWeek = dateFormat.format(now);
                 Guild guild = Main.bot.getGuildById(Config.ZBC_GUILD_ID);
                 VoiceChannel vChannel = guild.getVoiceChannelById("1034729185412915232");
                 Role verification_Role = guild.getRoleById("702154112808124440");
-                LOGGER.info(String.valueOf(calendar.DAY_OF_WEEK));
-                if(calendar.DAY_OF_WEEK == 1 || calendar.DAY_OF_WEEK == 7) {
-                    LOGGER.info("음성채널 권한 조정 완료 (주말 접속 허용)" + calendar.DAY_OF_WEEK);
+                LOGGER.info(dateFormat.format(date));
+                LOGGER.info(now.toString());
+                if(dayOfWeek.equals("6") || dayOfWeek.equals("7")) {
+                    LOGGER.info("음성채널 권한 조정 완료 (주말 접속 허용)" + dayOfWeek);
                 } else {
-                    LOGGER.info("음성채널 권한 조정 완료 (주말 접속 불가)" + calendar.DAY_OF_WEEK);
+                    LOGGER.info("음성채널 권한 조정 완료 (주말 접속 불가)" + dayOfWeek);
                 }
             }
         };

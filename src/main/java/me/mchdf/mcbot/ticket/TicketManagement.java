@@ -2,6 +2,7 @@ package me.mchdf.mcbot.ticket;
 
 import java.awt.Color;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.util.Date;
 import java.util.EnumSet;
 
@@ -80,25 +81,47 @@ public class TicketManagement extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
-        if (!event.isFromGuild()) {
-            return;
-        }
-        
-        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
-            return;
-        }
-
         String button = event.getComponentId();
         closeBtn = Button.secondary("ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
+        MessageEmbed checker = new EmbedBuilder()
+            .setTitle("티켓 사용 확인")
+            .setDescription("정말 티켓을 생성하시겠습니까?")
+            .setColor(Color.YELLOW)
+            .setTimestamp(Instant.now())
+        .build();
+        Button ticketNo = Button.danger("btn:ticket_create_no", "아니오").withEmoji(Emoji.fromUnicode("❎"));
+
         switch (button) {
-            case "ticket-support" -> defaultSupport(event);
-            case "ticket-hansei" -> hanseiSupport(event);
-            case "ticket-chat" -> gameChatSupport(event);
-            case "ticket-close" -> Ticket.closeByButton(event);
+            case "ticket-support":
+                event.replyEmbeds(checker).addActionRow(
+                        Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                        ticketNo)
+                        .setEphemeral(true)
+                        .queue();
+                break;
+            case "ticket-hansei":
+                event.replyEmbeds(checker).addActionRow(
+                        Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                        ticketNo)
+                        .setEphemeral(true)
+                        .queue();
+                break;
+            case "ticket-chat":
+                event.replyEmbeds(checker).addActionRow(
+                        Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                        ticketNo)
+                        .setEphemeral(true)
+                        .queue();
+                break;
+            case "ticket-close":
+                Ticket.closeByButton(event);
+                break;
+            default:
+                break;
         }
     }
 
-    public ThreadChannel createTicketThread(ButtonInteractionEvent event, String threadName) {
+    public static ThreadChannel createTicketThread(ButtonInteractionEvent event, String threadName) {
         TextChannel thCh = event.getGuild().getTextChannelById("934571351749054494");
         return switch (event.getGuild().getBoostTier()) {
             case TIER_1 ->
@@ -110,7 +133,7 @@ public class TicketManagement extends ListenerAdapter {
         };
     }
 
-    public TextChannel createTicketChannel(ButtonInteractionEvent event, TicketType type) {
+    public static TextChannel createTicketChannel(ButtonInteractionEvent event, TicketType type) {
         String name = switch (type) {
             case SUPPORT -> "문의-" + event.getUser().getName();
             case HANSEI -> "소명문-" + event.getUser().getName();
@@ -128,9 +151,8 @@ public class TicketManagement extends ListenerAdapter {
                 .complete();
     }
 
-
     // 일반 티켓
-    public void defaultSupport(ButtonInteractionEvent event) {
+    public static void defaultSupport(ButtonInteractionEvent event) {
         if (Ticket.hasTicket(event.getUser(), TicketType.SUPPORT)) {
             event.reply("이미 채널이 열려있어요!").setEphemeral(true).queue();
             return;
@@ -158,12 +180,10 @@ public class TicketManagement extends ListenerAdapter {
         channel.sendMessage(event.getMember().getAsMention()).queue();
         channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
         LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsTag());
-        event.deferEdit().queue();
-
     }
 
     // 소명문 티켓
-    public void hanseiSupport(ButtonInteractionEvent event) {
+    public static void hanseiSupport(ButtonInteractionEvent event) {
         if (Ticket.hasTicket(event.getUser(), TicketType.HANSEI)) {
             event.reply("이미 채널이 열려있어요!").setEphemeral(true).queue();
             return;
@@ -193,10 +213,9 @@ public class TicketManagement extends ListenerAdapter {
         channel.sendMessage(event.getMember().getAsMention()).queue();
         channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
         LOGGER.info("'{}' 님이 '소명문' 티켓을 생성함", event.getUser().getAsTag());
-        event.deferEdit().queue();
     }
 
-    public void gameChatSupport(ButtonInteractionEvent event) {
+    public static void gameChatSupport(ButtonInteractionEvent event) {
         if (Ticket.hasTicket(event.getUser(), TicketType.GAME_CHAT)) {
             event.reply("이미 채널이 열려있어요!").setEphemeral(true).queue();
             return;
@@ -226,6 +245,5 @@ public class TicketManagement extends ListenerAdapter {
         channel.sendMessageEmbeds(builder).setActionRow(closeBtn).queue();
         LOGGER.info("'{}' 님이 '채팅 정지' 티켓을 생성함", event.getUser().getAsTag());
         discord_info = "MCTicket-" + event.getMember().getId() + "-" + channel.getId();
-        event.deferEdit().queue();
     }
 }

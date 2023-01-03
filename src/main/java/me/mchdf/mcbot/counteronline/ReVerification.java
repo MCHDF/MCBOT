@@ -106,7 +106,7 @@ public class ReVerification extends ListenerAdapter {
                         LOGGER.info("유저 '" + user.getAsTag() + "'(" + user.getId() + ") 의 서버 퇴장을 확인. (갱신 거부)");
                         embed
                         .setTitle("역할 갱신 거부")
-                        .setDescription("유저분은 인증 이후, 디스코드 서버를 퇴장하셨던 것으로 확인되었습니다.\n" +
+                        .setDescription("인증 이후, 디스코드 서버를 퇴장하신 것으로 확인되었습니다.\n" +
                         "서버 퇴장 시, 영구적인 인증 불가 상태로 전환됩니다.")
                         .setColor(Color.RED);
                         event.deferReply(true).addEmbeds(embed.build()).queue();
@@ -118,8 +118,8 @@ public class ReVerification extends ListenerAdapter {
                         embed
                         .setTitle("인증 진행")
                         .setDescription("유저분은 현재 인증 도중임을 확인 하였습니다.\n" + 
-                        "아래의 핀을 확인하시고, 인증 채널에 적힌대로 인증을 마저 진행해주시기 바랍니다.")
-                        .addField("[ PIN ]",String.valueOf(PIN),true)
+                        "아래의 핀을 확인하시고, 인증 채널의 설명을 확인하여 인증을 마저 진행해주시기 바랍니다.")
+                        .addField("[ PIN ]", String.valueOf(PIN),true)
                         .setColor(Color.YELLOW);
                         event.deferReply(true).addEmbeds(embed.build()).queue();
                         return;
@@ -139,7 +139,8 @@ public class ReVerification extends ListenerAdapter {
                     embed
                         .setTitle("역할 갱신 거부")
                         .setColor(Color.YELLOW)
-                        .setDescription("카운터온라인 데이터베이스에서 유저분의 인증 정보가 조회되지 않았습니다.\n" + "카운터온라인의 인증 절차를 먼저 진행하여주세요!");
+                        .setDescription("카운터온라인 데이터베이스에서 유저분의 인증 정보가 조회되지 않았습니다.\n" + "카운터온라인의 인증 절차를 먼저 진행하여주세요!")
+                            .addField("[ Ch ]", "<#815526191138078720>", true);
                     event.deferReply(true).addEmbeds(embed.build()).queue();
                 }
             } catch (Exception e) {

@@ -8,7 +8,10 @@ import me.mchdf.mcbot.commands.Help;
 import me.mchdf.mcbot.commands.LogCh;
 import me.mchdf.mcbot.commands.Maintenance;
 import me.mchdf.mcbot.commands.MessageLog;
+import me.mchdf.mcbot.commands.OneShot;
 import me.mchdf.mcbot.commands.Ping;
+import me.mchdf.mcbot.commands.Test;
+import me.mchdf.mcbot.commands.TicketSlash;
 import me.mchdf.mcbot.commands.UserInfo;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
@@ -16,6 +19,7 @@ import me.mchdf.mcbot.counteronline.ReVerification;
 import me.mchdf.mcbot.counteronline.GenericThread;
 import me.mchdf.mcbot.game.Love;
 import me.mchdf.mcbot.glances.Glances;
+
 import me.mchdf.mcbot.guild.GuildDataManualSave;
 import me.mchdf.mcbot.guild.GuildJoin;
 import me.mchdf.mcbot.guild.GuildExit;
@@ -79,7 +83,11 @@ public final class Main extends ListenerAdapter {
                         new Help(),
                         new Maintenance(),
                         new GuildInfo(),
-                        new Glances())
+                        new Glances(),
+                        new OneShot(),
+                        new Test(),
+                        new TicketSlash()
+                )
 
                 // FUN
                 .addEventListeners(

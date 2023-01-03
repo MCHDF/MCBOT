@@ -5,9 +5,11 @@ import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 
 public class SlashCommandBot {
@@ -24,7 +26,9 @@ public class SlashCommandBot {
                                 .setRequired(true)
                                 .setRequiredRange(1, 100))
                                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
-                Commands.slash("countname", "멤버 수 카운트 채널의 이름을 커스터마이징해요! (카운트 채널을 먼저 지정해야합니다.)").setGuildOnly(true),
+                Commands.slash("countname", "멤버 수 카운트 채널의 이름을 커스터마이징해요! (카운트 채널을 먼저 지정해야합니다.)")
+                        .setGuildOnly(true)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("status", "MCBOT Server Status"),
                 Commands.slash("love", "두구두구두구").setGuildOnly(true),
                 Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
@@ -43,8 +47,31 @@ public class SlashCommandBot {
                                         .setRequired(true)
                         )
                         .setGuildOnly(true)
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
+                Commands.slash("ping", "Check Ping")
+
         ).queue();
+
+        Main.bot.getGuildById(Config.TEST_GUILD_ID).updateCommands().addCommands(
+                Commands.slash("test", "only test")
+        ).queue();
+         
+        Main.bot.getGuildById(Config.ZBC_GUILD_ID).updateCommands().addCommands(
+                Commands.slash("oneshot", "OneShot")
+                .addSubcommands(
+                        new SubcommandData("info", "Check OneShot User Info")
+                        .addOption(OptionType.USER, "user", "Please select the user's nickname you want to check.")
+                ),
+                Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
+                .addOptions(
+                        new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
+                        .addChoice("일반", "ticket:normal")
+                        .addChoice("소명문", "ticket:hansei")
+                        .addChoice("채팅 정지", "ticket:chat")
+                        .setRequired(true)
+                )
+        ).queue();
+        
         LOGGER.info("Slash Command Initialize Done!");
     }
 

@@ -1,7 +1,5 @@
 package me.mchdf.mcbot.utils;
 
-import com.google.gson.Gson;
-
 import io.github.cdimascio.dotenv.Dotenv;
 
 public class Config {
@@ -10,6 +8,7 @@ public class Config {
     public static final String CLIENT_TOKEN = dotenv.get("CLIENT_TOKEN");
 
     public static final String ZBC_GUILD_ID = dotenv.get("ZBC_GUILD_ID");
+    public static final String TEST_GUILD_ID = dotenv.get("TEST_GUILD_ID");
 
     public static final String DB_HOST = dotenv.get("DATABASE_HOST");
     public static final String DB_USER = dotenv.get("DATABASE_USER");

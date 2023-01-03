@@ -70,7 +70,7 @@ public class CountChannel extends ListenerAdapter {
                                 .setDescription("채널 설정을 취소하였습니다.")
                                 .setColor(Color.RED)
                                 .build()
-                ).queue();
+                ).setComponents().queue();
             }
         }
     }

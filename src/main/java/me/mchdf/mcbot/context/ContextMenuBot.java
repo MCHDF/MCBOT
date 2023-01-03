@@ -16,7 +16,8 @@ public class ContextMenuBot extends ListenerAdapter {
         Main.bot.updateCommands().addCommands(
             Commands.context(Command.Type.USER, "Get User Avartar"),
             Commands.context(Command.Type.MESSAGE, "Count Words"),
-            Commands.context(Command.Type.USER, "Show User Profile")
+            Commands.context(Command.Type.USER, "Show User Profile"),
+            Commands.context(Command.Type.USER, "OneShot Information")
         ).queue();
         
         LOGGER.info("Context Menu Initialize Done!");
