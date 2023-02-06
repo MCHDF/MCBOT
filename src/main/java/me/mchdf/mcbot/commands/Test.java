@@ -20,12 +20,8 @@ public class Test extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
-        switch (event.getComponent().getId()) {
-            case "btn:test1":
-                event.editMessage("확인 완료").setComponents().queue();
-                break;
-            default:
-                break;
+        if (event.getComponent().getId().equals("btn:test1")) {
+            event.editMessage("확인 완료").setComponents().queue();
         }
     }
     

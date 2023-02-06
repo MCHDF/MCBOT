@@ -1,10 +1,16 @@
 package me.mchdf.mcbot.message;
 
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.guild.GuildData;
@@ -13,11 +19,14 @@ import me.mchdf.mcbot.query.Attachments;
 import me.mchdf.mcbot.query.Messages;
 import me.mchdf.mcbot.query.Ticket;
 import me.mchdf.mcbot.utils.Config;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 public class MessageReceived extends ListenerAdapter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(MessageReceived.class);
 
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
@@ -45,12 +54,7 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
-            SwearMessageFilter.onZBC(event, data, message);
-        } else if (data.hasLogChannel() && data.hasFilterExceptionChannel()) {
-            SwearMessageFilter.execute(event, data, message);
-        }
-
+        
         Date date = new Date();
         SimpleDateFormat format = new SimpleDateFormat("[HH:mm:ss.SSS]");
         String currDate = format.format(date);
@@ -64,6 +68,25 @@ public class MessageReceived extends ListenerAdapter {
             channel = channel + " [" + channel_id + "] [" + message_id + "] ";
         }
 
+        if (event.getMessage().getContentDisplay().length() == Message.MAX_CONTENT_LENGTH) {
+            LOGGER.info("메시지 내용이 너무 길어요! (1024자 이상)");
+            if (event.getChannelType().isThread()) {
+                channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
+            } else if (Ticket.isTicket(event.getChannel().getType().equals(ChannelType.TEXT) ? event.getChannel().asTextChannel() : null)) {
+                channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
+            } else {
+                channel = channel + " [" + channel_id + "] [" + message_id + "] ";
+            }
+            LOGGER.info(channel);
+            return;
+        }
+
+        if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
+            SwearMessageFilter.onZBC(event, data, message);
+        } else if (data.hasLogChannel() && data.hasFilterExceptionChannel()) {
+            SwearMessageFilter.execute(event, data, message);
+        }
+
         String logg;
         if (event.getMember().getNickname() == null) {
             logg = currDate + channel + author_name + ": ";
@@ -75,20 +98,19 @@ public class MessageReceived extends ListenerAdapter {
             System.out.println(logg + event.getMessage().getContentDisplay());
             Messages.cacheMessage(message, message_id, author_id, channel_id, createdDate);
         }
-
+        
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
-                Attachments.cacheSticker(stic, message_id, channel_id);
+                
+                Attachments.cacheSticker(stic, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
                 System.out.println(logg + stic.getIconUrl());
             });
         }
         if (!event.getMessage().getAttachments().isEmpty()) {
             event.getMessage().getAttachments().forEach(attach -> {
-                Attachments.cacheAttachment(attach, message_id, channel_id);
+                Attachments.cacheAttachment(attach, message_id, channel_id, attach.getTimeCreated().toEpochSecond());
                 String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
-
                 try {
-
                     Files.createDirectories(Path.of(dir));
                     File file = attach.getProxy().downloadToFile(new File(dir + attach.getFileName())).get();
 

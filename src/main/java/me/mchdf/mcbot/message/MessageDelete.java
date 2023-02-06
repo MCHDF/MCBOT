@@ -81,6 +81,7 @@ public class MessageDelete extends ListenerAdapter {
             File guild_folder = new File(guild_dir);
             File channel_folder = new File(channel_dir);
             File msg_folder = new File(msg_dir);
+            Attachments.deleteAttachmentsCache(messageId);
 
             attachName.forEach(attach -> {
                 try {

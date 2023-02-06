@@ -41,23 +41,17 @@ public class TicketSlash extends ListenerAdapter {
         Button ticketNo = Button.danger("btn:ticket_create_no", "아니오").withEmoji(Emoji.fromUnicode("❎"));
 
         switch (type) {
-            case "ticket:normal":
-                event.replyEmbeds(checker).addActionRow(
-                        Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo).setEphemeral(true).queue();
-                break;
-            case "ticket:hansei":
-                event.replyEmbeds(checker).addActionRow(
-                        Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo).setEphemeral(true).queue();
-                break;
-            case "ticket:chat":
-                event.replyEmbeds(checker).addActionRow(
-                        Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo).setEphemeral(true).queue();
-                break;
-            default:
-                break;
+            case "ticket:normal" -> event.replyEmbeds(checker).addActionRow(
+                    Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                    ticketNo).setEphemeral(true).queue();
+            case "ticket:hansei" -> event.replyEmbeds(checker).addActionRow(
+                    Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                    ticketNo).setEphemeral(true).queue();
+            case "ticket:chat" -> event.replyEmbeds(checker).addActionRow(
+                    Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                    ticketNo).setEphemeral(true).queue();
+            default -> {
+            }
         }
     }
 

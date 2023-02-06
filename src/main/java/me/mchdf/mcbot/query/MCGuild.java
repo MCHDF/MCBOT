@@ -27,7 +27,7 @@ public class MCGuild {
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement("SELECT * FROM guild_config;", ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE);
                 PreparedStatement countChState = connection.prepareStatement("SELECT * FROM guild_count_member");
-                PreparedStatement guilds = connection.prepareStatement("SELECT * FROM guilds;");
+                PreparedStatement guilds = connection.prepareStatement("SELECT * FROM guilds;")
         ) {
             ResultSet gRs = guilds.executeQuery();
             ResultSet rs = statement.executeQuery();
@@ -67,7 +67,7 @@ public class MCGuild {
         Member member = null;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT author FROM message WHERE id = '" + messageId + "';");
+            PreparedStatement statement = connection.prepareStatement("SELECT author FROM message WHERE id = '" + messageId + "';")
         ) {
             ResultSet rs = statement.executeQuery();
             rs.next();
@@ -88,7 +88,7 @@ public class MCGuild {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES ('" + guild.getId() + "','" + gName + "','" + gOwner.getId() + "','" + gOName + "', " + guild.getMemberCount() + ")");
-                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE ('" + guild.getId() + "', null, null, null, null, null, null,false);");
+                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE ('" + guild.getId() + "', null, null, null, null, null, null,false);")
         ) {
             st1.executeUpdate();
             st2.executeUpdate();
@@ -101,7 +101,7 @@ public class MCGuild {
         List<Guild> list = new ArrayList<>();
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("SELECT * FROM guilds;");
+                PreparedStatement statement = connection.prepareStatement("SELECT * FROM guilds;")
         ) {
             ResultSet rs = statement.executeQuery();
             while (rs.next()) {
@@ -119,7 +119,7 @@ public class MCGuild {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement st1 = connection.prepareStatement("DELETE FROM guilds WHERE id = '" + guild.getId() + "';");
-                PreparedStatement st2 = connection.prepareStatement("DELETE FROM guild_config WHERE guild_id = '" + guild.getId() + "';");
+                PreparedStatement st2 = connection.prepareStatement("DELETE FROM guild_config WHERE guild_id = '" + guild.getId() + "';")
         ) {
             st1.executeUpdate();
             st2.executeUpdate();

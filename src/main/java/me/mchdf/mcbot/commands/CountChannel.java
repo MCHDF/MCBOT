@@ -45,33 +45,27 @@ public class CountChannel extends ListenerAdapter {
             case "countch_delete" -> onCountChannelDelete(event);
             case "countch_change_channel" -> onCountChannelChange(event);
             case "countch_change_name" -> onCountChannelChangeName(event);
-            default -> onCountChannelCheck(event);
         }
     }
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
         switch (event.getComponent().getId()) {
-            case "btn:count_change_yes" -> {
-
-                event.editMessageEmbeds(
-                        new EmbedBuilder()
-                                .setTitle("카운트 채널 변경")
-                                .setDescription("아래의 목록에서 채널을 지정해주세요!")
-                                .setColor(Color.YELLOW)
-                                .setTimestamp(Instant.now())
-                                .build()
-                ).setActionRow(menu).queue();
-            }
-            case "btn:count_change_no" -> {
-                event.editMessageEmbeds(
-                        new EmbedBuilder()
-                                .setTitle("실행 취소")
-                                .setDescription("채널 설정을 취소하였습니다.")
-                                .setColor(Color.RED)
-                                .build()
-                ).setComponents().queue();
-            }
+            case "btn:count_change_yes" -> event.editMessageEmbeds(
+                    new EmbedBuilder()
+                            .setTitle("카운트 채널 변경")
+                            .setDescription("아래의 목록에서 채널을 지정해주세요!")
+                            .setColor(Color.YELLOW)
+                            .setTimestamp(Instant.now())
+                            .build()
+            ).setActionRow(menu).queue();
+            case "btn:count_change_no" -> event.editMessageEmbeds(
+                    new EmbedBuilder()
+                            .setTitle("실행 취소")
+                            .setDescription("채널 설정을 취소하였습니다.")
+                            .setColor(Color.RED)
+                            .build()
+            ).setComponents().queue();
         }
     }
 
@@ -221,7 +215,7 @@ public class CountChannel extends ListenerAdapter {
                     .setColor(Color.GREEN)
                     .build();
             event.replyEmbeds(embed).setEphemeral(true).queue();
-            LOGGER.debug("멤버 카운트 채널 이름 변경됨. G:" + event.getGuild().getId() + ", V:" + vChannel.getId() + ", T:\'" + title + "\'");
+            LOGGER.debug("멤버 카운트 채널 이름 변경됨. G:" + event.getGuild().getId() + ", V:" + vChannel.getId() + ", T:'" + title + "'");
         }
     }
 }

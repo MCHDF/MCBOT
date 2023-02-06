@@ -270,11 +270,7 @@ public class GuildData {
     }
 
     public boolean hasFilterExceptionChannel() {
-        if (this.filterExceptionCh != null) {
-            return true;
-        } else {
-            return false;
-        }
+        return this.filterExceptionCh != null;
     }
 
     public void setSwearWords(List<String> list) {
@@ -301,20 +297,20 @@ public class GuildData {
     }
 
     public String getSwearWord(String message) {
-        String words = "";
+        StringBuilder words = new StringBuilder();
         for (String swear : this.swearWords) {
             Pattern pattern = Pattern.compile(swear);
             Matcher matcher = pattern.matcher(message);
 
             while (matcher.find()) {
-                words = words + "\n" + matcher.group();
+                words.append("\n").append(matcher.group());
 
                 if (matcher.group() == null) {
                     break;
                 }
             }
         }
-        return words;
+        return words.toString();
     }
 
     public boolean hasSwearList() {
@@ -334,12 +330,12 @@ public class GuildData {
         this.spamWords = list;
     }
 
-    public void addSpamWords() {
-
+    public void addSpamWords(String word) {
+        this.spamWords.add(word);
     }
 
     public void removeSpamWords() {
-
+        // TOdo
     }
 
     public List<String> getSpamList() {

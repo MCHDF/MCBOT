@@ -8,13 +8,17 @@ import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.task.SaveGuildData;
+import me.mchdf.mcbot.utils.Config;
 import me.mchdf.mcbot.utils.Initializer;
 import me.mchdf.mcbot.utils.SwearFilter;
 import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+
+import java.util.Objects;
 
 public class Ready extends ListenerAdapter {
 
@@ -26,19 +30,26 @@ public class Ready extends ListenerAdapter {
         PiSQL.loadData();
         Initializer.on();
         GuildManager.getData().getGuilds().forEach(id -> {
-            GuildManager.getData().getGuildData(id).setSwearWords(SwearFilter.getSwearList());
-            GuildManager.getData().getGuildData(id).setSpamWords(SwearFilter.getSpamList());
-            if(GuildManager.getData().getGuildData(id).getCountChannelID() != null) {
-                int memberCount = GuildManager.getData().getGuildData(id).getMemberCount();
-                GuildManager.getData().getGuildData(id).getCountChannel().getManager().setName("멤버 수 : " + memberCount).queue();
+            GuildData guildData = GuildManager.getData().getGuildData(id);
+            guildData.setSwearWords(SwearFilter.getSwearList());
+            guildData.setSpamWords(SwearFilter.getSpamList());
+            if (Objects.equals(id, Config.ZBC_GUILD_ID)) {
+                guildData.addSpamWords("@everyone");
+            }
+            if (guildData.getCountChannelID() != null) {
+                int memberCount = guildData.getMemberCount();
+                guildData.getCountChannel().getManager().setName("멤버 수 : " + memberCount).queue();
             }
         });
+
         SaveGuildData saveGuildData = new SaveGuildData();
-        saveGuildData.run();
         ZBCVoiceChannel vZbcVoiceChannel = new ZBCVoiceChannel();
-        vZbcVoiceChannel.run();
         TicketThreadLife threadLife = new TicketThreadLife();
+
+        saveGuildData.run();
+        vZbcVoiceChannel.run();
         threadLife.run();
+        
         event.getJDA().getPresence().setStatus(OnlineStatus.ONLINE);
     }
 }

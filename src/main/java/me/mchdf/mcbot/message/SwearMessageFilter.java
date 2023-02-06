@@ -42,6 +42,9 @@ public class SwearMessageFilter {
     }
 
     public static void onZBC(@NotNull MessageReceivedEvent event, GuildData data, String message) {
+        if (event.getMember().getRoles().contains(event.getGuild().getRoleById("671989651484966912")) || event.getMember().getRoles().contains(event.getGuild().getRoleById("671990343780270090"))) {
+            return;
+        }
         TextChannel channel = Main.bot.getTextChannelById("931551653998510100");
         if (data.getSwearList() != null && data.containSwearWord(message)) {
             MessageEmbed embed = new EmbedBuilder()

@@ -33,8 +33,7 @@ public class ZBCVerification {
     private static final Gson GSON = new GsonBuilder().registerTypeAdapter(Date.class, new DateSerializer()).create();
 
     public static MainClass getMainData(HttpResponse<String> info) {
-        MainClass data = GSON.fromJson(info.body(), MainClass.class);
-        return data;
+        return GSON.fromJson(info.body(), MainClass.class);
     }
 
     public static HttpResponse<String> getInformation(String id) {

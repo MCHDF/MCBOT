@@ -23,7 +23,7 @@ public class DiscordVerificationData {
         }
     }
 
-    public class DataClass {
+    public static class DataClass {
         private String id, uuid, name;
         private DiscordData discord_data;
 

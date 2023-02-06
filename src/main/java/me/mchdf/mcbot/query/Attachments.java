@@ -12,51 +12,76 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class Attachments {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(Attachments.class);
+
     public static List<String> getAttachments(String messageId) {
+        LOGGER.debug("첨부파일 정보 가져오는 중...");
         List<String> attachList = new ArrayList<>();
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement getter = connection.prepareStatement("SELECT name FROM attachments WHERE id = ?;");
+            PreparedStatement getter = connection.prepareStatement("SELECT name FROM attachments WHERE id = ?;")
         ) {
             getter.setString(1, messageId);
             ResultSet rs = getter.executeQuery();
             while (rs.next()) {
                 attachList.add(rs.getString("name"));
             }
+            LOGGER.debug("첨부파일 정보 가져오기 완료.");
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
         return attachList;
     }
 
-    public static void cacheAttachment(Message.Attachment attachment, String message_Id, String channel_id) {
+    public static void deleteAttachmentsCache(String messageId) {
+        LOGGER.debug("첨부파일 캐시 삭제 중...");
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, channel, attachId, name) VALUES(?,?,?,?);");
+            PreparedStatement deletter = connection.prepareStatement("DELETE FROM attachments WHERE id = ?")
         ) {
-            insert.setString(1, message_Id);
-            insert.setString(2, channel_id);
-            insert.setLong(3, attachment.getIdLong());
-            insert.setString(4, attachment.getFileName());
-            insert.executeUpdate();
+            deletter.setString(1, messageId);
+            deletter.execute();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
     }
 
-    public static void cacheSticker(Sticker sticker, String message_Id, String channel_id) {
+    public static void cacheAttachment(Message.Attachment attachment, String message_Id, String channel_id, long date) {
+        LOGGER.debug("첨부파일 캐싱 중...");
+        try (
+            final Connection connection = SQLDataSource.getConnection();
+            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, channel, attachId, name, date) VALUES(?,?,?,?,?);")
+        ) {
+            
+            insert.setString(1, message_Id);
+            insert.setString(2, channel_id);
+            insert.setLong(3, attachment.getIdLong());
+            insert.setString(4, attachment.getFileName());
+            insert.setLong(5, date);
+            insert.executeUpdate();
+            LOGGER.debug("첨부파일 캐싱 완료");
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+    }
+
+    public static void cacheSticker(Sticker sticker, String message_Id, String channel_id, long date) {
         System.out.println(sticker.getIconUrl());
         long stickerId = sticker.getIdLong();
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, channel, attachId, name) VALUES(?,?,?,?);");
+            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, channel, attachId, name, date) VALUES(?,?,?,?,?);")
         ) {
             insert.setString(1, message_Id);
             insert.setString(2, channel_id);
             insert.setLong(3, stickerId);
             insert.setString(4, sticker.getIconUrl());
+            insert.setLong(5, date);
             insert.executeUpdate();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);

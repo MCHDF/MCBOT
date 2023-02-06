@@ -7,6 +7,8 @@ public class Initializer {
     public static void on() {
         SwearFilter.initializeSwearFilterList();
         SwearFilter.InitializeSpamFilterList();
+        SwearFilter.initializeZBCSwear();
+        SwearFilter.InitializeZBCSpam();
         ContextMenuBot.initialize();
         SlashCommandBot.initialize();
     }

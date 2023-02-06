@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.utils.Config;
+import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
@@ -19,7 +20,6 @@ import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 public class ZBCVoiceChannel {
 
     // ID: 1034729185412915232
-    // DAY_OF_WEEK 1,7
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ZBCVoiceChannel.class);
 
@@ -36,7 +36,7 @@ public class ZBCVoiceChannel {
         cal.add(Calendar.DATE, 1);
 
         LOGGER.info("Starting Voice Channel Connect Manager!");
-        LOGGER.info("첫 실행 스케쥴 일시: " + date.from(cal.toInstant()));
+        LOGGER.info("첫 실행 스케쥴 일시: " + Date.from(cal.toInstant()));
 
         TimerTask task = new TimerTask() {
             @Override
@@ -49,14 +49,44 @@ public class ZBCVoiceChannel {
                 Role verification_Role = guild.getRoleById("702154112808124440");
                 LOGGER.info(dateFormat.format(date));
                 LOGGER.info(now.toString());
-                if(dayOfWeek.equals("6") || dayOfWeek.equals("7")) {
-                    LOGGER.info("음성채널 권한 조정 완료 (주말 접속 허용)" + dayOfWeek);
+                String day = 
+                switch (dayOfWeek) {
+                    case "1" -> "월요일";
+                    case "2" -> "화요일";
+                    case "3" -> "수요일";
+                    case "4" -> "목요일";
+                    case "5" -> "금요일";
+                    case "6" -> "토요일";
+                    case "7" -> "일요일";
+                    default -> "";
+                };
+                if(dayOfWeek.equals("5") || dayOfWeek.equals("6") || dayOfWeek.equals("7")) {
+                    // vChannel.getManager().putRolePermissionOverride(verification_Role.getIdLong(), EnumSet.of(Permission.VOICE_CONNECT, Permission.VOICE_SPEAK), null);
+                    // vChannel.getManager().setUserLimit(0);
+                    Main.owner.openPrivateChannel().flatMap(ch -> ch.sendMessageEmbeds(
+                        new EmbedBuilder()
+                        .setTitle("CounterOnline VoiceChannel Opener")
+                        .setDescription("음성채널의 권한이 조정되었습니다.")
+                        .addField("[ OPEN ]", "⭕️", true)
+                        .addField("[ Date ]", now.toString(), true)
+                        .build()
+                    )).queue();
+                    LOGGER.info("음성채널 권한 조정 완료 (접속 허용)" + dayOfWeek + day);
                 } else {
-                    LOGGER.info("음성채널 권한 조정 완료 (주말 접속 불가)" + dayOfWeek);
+                    // vChannel.getManager().putRolePermissionOverride(verification_Role.getIdLong(), null, EnumSet.of(Permission.VOICE_CONNECT, Permission.VOICE_SPEAK));
+                    // vChannel.getManager().setUserLimit(1);
+                    Main.owner.openPrivateChannel().flatMap(ch -> ch.sendMessageEmbeds(
+                        new EmbedBuilder()
+                        .setTitle("CounterOnline VoiceChannel Opener")
+                        .setDescription("음성채널의 권한이 조정되었습니다.")
+                        .addField("[ OPEN ]", "❌", true)
+                        .addField("[ Date ]", now.toString(), true)
+                        .build()
+                    )).queue();
+                    LOGGER.info("음성채널 권한 조정 완료 (접속 불가)" + dayOfWeek + day);
                 }
             }
         };
-        timer.schedule(task, date.from(cal.toInstant()), TimeUnit.MICROSECONDS.convert(1, TimeUnit.DAYS));
+        timer.schedule(task, Date.from(cal.toInstant()), TimeUnit.MICROSECONDS.convert(1, TimeUnit.DAYS));
     }
-    
 }

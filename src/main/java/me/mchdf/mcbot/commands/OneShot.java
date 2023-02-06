@@ -6,6 +6,7 @@ import me.mchdf.mcbot.counteronline.DiscordVerificationData.DataClass;
 import me.mchdf.mcbot.counteronline.DiscordVerificationData.MainClass;
 import me.mchdf.mcbot.database.SQLDataSource;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.UserContextInteractionEvent;
@@ -18,13 +19,6 @@ import java.sql.ResultSet;
 import java.time.Instant;
 
 public class OneShot extends ListenerAdapter {
-
-    @Override
-    public void onUserContextInteraction(UserContextInteractionEvent event) {
-        if (!event.getName().equals("OneShot Information")) {
-            return;
-        }
-    }
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
@@ -40,8 +34,10 @@ public class OneShot extends ListenerAdapter {
             User target = event.getOption("user").getAsUser();
             MainClass data = ZBCVerification.getMainData(ZBCVerification.getInformation(target.getId()));
             if (data.getStatus() == 0) {
-                event.reply("카운터온라인 인증이 되어있지 않은 유저입니다.\n" +
-                        "데이터 확인이 불가능합니다.").setEphemeral(true).queue();
+                event.reply("""
+                        카운터온라인 인증이 되어있지 않은 유저입니다.
+                        데이터 확인이 불가능합니다.
+                        """).setEphemeral(true).queue();
             } else if (data.getStatus() == 1) {
                 DataClass dataClass = data.getDataClass().get(0);
                 String pUUID = dataClass.getUUID();

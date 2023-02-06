@@ -48,7 +48,9 @@ public class SlashCommandBot {
                         )
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
-                Commands.slash("ping", "Check Ping")
+                Commands.slash("ping", "Check Ping"),
+                Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다.")
+                        .setGuildOnly(true)
 
         ).queue();
 

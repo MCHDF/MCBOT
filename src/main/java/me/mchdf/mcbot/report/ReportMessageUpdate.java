@@ -35,7 +35,7 @@ public class ReportMessageUpdate extends ListenerAdapter {
         String updatedMessage = "**" + event.getAuthor().getName() + "**: " + event.getMessage().getContentDisplay();
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT thread_message from ticket_thread WHERE ticket_message = '" + event.getMessageId() + "';");
+            PreparedStatement statement = connection.prepareStatement("SELECT thread_message from ticket_thread WHERE ticket_message = '" + event.getMessageId() + "';")
         ) {
             ResultSet rs = statement.executeQuery();
             if (rs.next()) {

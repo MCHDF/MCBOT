@@ -20,7 +20,7 @@ public class MCUser {
     public static User getUserFromMessageId(String messageId) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement query = connection.prepareStatement("SELECT author FROM message WHERE id = ?;");
+            PreparedStatement query = connection.prepareStatement("SELECT author FROM message WHERE id = ?;")
         ) {
             LOGGER.debug(messageId);
             query.setString(1, messageId);

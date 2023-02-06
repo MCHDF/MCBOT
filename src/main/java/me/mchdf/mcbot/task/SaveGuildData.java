@@ -51,7 +51,7 @@ public class SaveGuildData {
                         "msg_update=?, " +
                         "exceptionCh_id=?, " +
                         "collect_message=? " +
-                        "WHERE guild_id=?;");
+                        "WHERE guild_id=?;")
         ) {
             guild_config.setString(1, data.getLogChannelID());
             guild_config.setString(2, data.getMessageDeleteLogChannelID());
@@ -75,7 +75,7 @@ public class SaveGuildData {
                         "owner=?, " +
                         "owner_name=?, " +
                         "member_count=? " +
-                        "WHERE id=?");
+                        "WHERE id=?")
         ) {
 
             guild_data.setString(1, guild.getName());

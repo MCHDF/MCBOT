@@ -24,7 +24,7 @@ public class TicketThreadLife {
             public void run() {
                 try (
                         Connection connection = SQLDataSource.getConnection();
-                        PreparedStatement statement = connection.prepareStatement("SELECT * FROM ticket_channel;");
+                        PreparedStatement statement = connection.prepareStatement("SELECT * FROM ticket_channel;")
                 ) {
                     ResultSet rs = statement.executeQuery();
                     if (rs.next()) {

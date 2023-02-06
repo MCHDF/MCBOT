@@ -3,6 +3,7 @@ steancommunity
 stearncomminuty
 steamcommunity
 ru.com
+cs: go
 cs:go
 CS:GO
 tradffer
@@ -10,3 +11,5 @@ STEAM
 dlscord.app
 discorcd.gift
 discocrd.gift
+free gift
+free gift discord nitro

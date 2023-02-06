@@ -12,7 +12,7 @@ public class Messages {
     public static void cacheMessage(String message, String message_id, String author_id, String channel_id, long createdDate) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("INSERT INTO message(author, channel, id, message, date) VALUES (?,?,?,?,?);");
+            PreparedStatement statement = connection.prepareStatement("INSERT INTO message(author, channel, id, message, date) VALUES (?,?,?,?,?);")
         ) {
             statement.setString(1, author_id);
             statement.setString(2, channel_id);
@@ -28,7 +28,7 @@ public class Messages {
     public static String getMessage(String messageId) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT message FROM message WHERE id = ?;");
+            PreparedStatement statement = connection.prepareStatement("SELECT message FROM message WHERE id = ?;")
         ) {
             statement.setString(1, messageId);
             ResultSet rs = statement.executeQuery();
@@ -46,11 +46,10 @@ public class Messages {
     public static boolean hasMessage(String messageId) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT message FROM message WHERE id = ?;");
+            PreparedStatement statement = connection.prepareStatement("SELECT message FROM message WHERE id = ?;")
         ) {
             statement.setString(1, messageId);
-            boolean has = statement.executeQuery().next();
-            return has;
+            return statement.executeQuery().next();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
@@ -61,7 +60,7 @@ public class Messages {
     public static void removeMessage(String messageId) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement delete = connection.prepareStatement("DELETE FROM message WHERE id = ?");
+            PreparedStatement delete = connection.prepareStatement("DELETE FROM message WHERE id = ?")
         ) {
             delete.setString(1, messageId);
             delete.execute();
@@ -73,7 +72,7 @@ public class Messages {
     public static void updateMessage(String message_id, String updatedMessage, String date) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement update = connection.prepareStatement("UPDATE message SET message=?,updateDate=? WHERE id = ?;");
+            PreparedStatement update = connection.prepareStatement("UPDATE message SET message=?,updateDate=? WHERE id = ?;")
         ) {
             String message = getMessage(message_id);
             if (message == null || message.isEmpty()) return; // 메시지가 없으면 오류로 간주해도 되지만, MCBOT이 가동되기 이전에 작성된 메시지가 수정된다면?

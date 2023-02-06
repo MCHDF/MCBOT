@@ -66,7 +66,7 @@ public class Ticket {
                 return;
             }
             event.getChannel().delete().queue();
-            thread.getManager().setArchived(true);
+            thread.getManager().setArchived(true).queue();
             LOGGER.info("'{}' 님이 '{}' 티켓을 닫음", event.getMember().getUser().getAsTag(), channel.getName());
         } else {
             event.reply("사용할 수 없습니다.").setEphemeral(true).queue();
@@ -76,7 +76,7 @@ public class Ticket {
     public static void createTicket(TextChannel channel, User user, TicketType type, String thread_id) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement create = connection.prepareStatement("INSERT INTO ticket_channel VALUES(?,?,?,?,?);");
+                PreparedStatement create = connection.prepareStatement("INSERT INTO ticket_channel VALUES(?,?,?,?,?);")
         ) {
             create.setString(1, channel.getName());
             create.setString(2, channel.getId());
@@ -94,7 +94,7 @@ public class Ticket {
     public static void cacheTicketMessage(String channel_id, String thread_id, String ticket_message, String thread_message) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement cache = connection.prepareStatement("INSERT INTO ticket_thread VALUES (?,?,?,?);");
+                PreparedStatement cache = connection.prepareStatement("INSERT INTO ticket_thread VALUES (?,?,?,?);")
         ) {
             cache.setString(1, channel_id);
             cache.setString(2, thread_id);
@@ -112,7 +112,7 @@ public class Ticket {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement del_channel = connection.prepareStatement("DELETE FROM ticket_channel WHERE channel_id = ?;");
-                PreparedStatement del_thread = connection.prepareStatement("DELETE FROM ticket_thread WHERE channel_id = ?;");
+                PreparedStatement del_thread = connection.prepareStatement("DELETE FROM ticket_thread WHERE channel_id = ?;")
         ) {
             del_channel.setString(1, channel.getId());
             del_thread.setString(1, channel.getId());
@@ -128,11 +128,10 @@ public class Ticket {
     public static boolean isTicket(TextChannel channel) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement check = connection.prepareStatement("SELECT channel_id from ticket_channel WHERE channel_id = ?;");
+                PreparedStatement check = connection.prepareStatement("SELECT channel_id from ticket_channel WHERE channel_id = ?;")
         ) {
             check.setString(1, channel.getId());
-            boolean is = check.executeQuery().next();
-            return is;
+            return check.executeQuery().next();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
@@ -142,16 +141,12 @@ public class Ticket {
     public static boolean hasTicket(User user, TicketType type) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement find = connection.prepareStatement("SELECT * FROM ticket_channel WHERE member_id = ? AND type = ?;");
+                PreparedStatement find = connection.prepareStatement("SELECT * FROM ticket_channel WHERE member_id = ? AND type = ?;")
         ) {
             find.setString(1, user.getId());
             find.setString(2, type.toString());
             ResultSet rs = find.executeQuery();
-            if (rs.next()) {
-                return true;
-            } else {
-                return false;
-            }
+            return rs.next();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
@@ -161,17 +156,13 @@ public class Ticket {
     public static boolean hasTicketThread(String channel_id) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement find = connection.prepareStatement("SELECT thread_id from ticket_channel WHERE channel_id = ?;");
+                PreparedStatement find = connection.prepareStatement("SELECT thread_id from ticket_channel WHERE channel_id = ?;")
         ) {
             find.setString(1, channel_id);
 
             ResultSet rs = find.executeQuery();
 
-            if (rs.next() && !rs.getString("thread_id").isEmpty()) {
-                return true;
-            } else {
-                return false;
-            }
+            return rs.next() && !rs.getString("thread_id").isEmpty();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
@@ -182,7 +173,7 @@ public class Ticket {
         String channel = null;
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE channel_id = ?;");
+                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE channel_id = ?;")
         ) {
             thread.setString(1, channel_id);
             ResultSet rs = thread.executeQuery();
@@ -198,7 +189,7 @@ public class Ticket {
         String id = null;
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE thread_id = ?;");
+                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE thread_id = ?;")
         ) {
             thread.setString(1, thread_id);
             ResultSet rs = thread.executeQuery();
@@ -216,7 +207,7 @@ public class Ticket {
         boolean is = false;
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE thread_id = ?;");
+                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE thread_id = ?;")
         ) {
             thread.setString(1, thread_id);
             ResultSet rs = thread.executeQuery();

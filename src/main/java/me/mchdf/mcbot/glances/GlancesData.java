@@ -4,7 +4,7 @@ import java.text.DecimalFormat;
 
 public class GlancesData {
 
-    public class CPU {
+    public static class CPU {
         private int cpucore = 0;
         private double idle = 0;
         private double total = 0;
@@ -27,7 +27,7 @@ public class GlancesData {
         }
     }
 
-    public class Memory {
+    public static class Memory {
 
         private long total, used, free;
         private double percent;

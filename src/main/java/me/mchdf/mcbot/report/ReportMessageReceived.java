@@ -27,14 +27,12 @@ public class ReportMessageReceived extends ListenerAdapter {
                     .queue();
             if (!event.getMessage().getStickers().isEmpty()) {
                 event.getMessage().getStickers().forEach(stic -> {
-                    Sticker sticker = stic;
-                    threadChannel.sendMessage(sticker.getIconUrl()).queue();
+                    threadChannel.sendMessage(stic.getIconUrl()).queue();
                 });
             }
             if (!event.getMessage().getAttachments().isEmpty()) {
                 event.getMessage().getAttachments().forEach(attach -> {
-                    Message.Attachment attachment = attach;
-                    threadChannel.sendMessage(attachment.getUrl()).queue();
+                    threadChannel.sendMessage(attach.getUrl()).queue();
                 });
             }
         }

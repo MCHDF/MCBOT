@@ -97,24 +97,24 @@ public class Help extends ListenerAdapter {
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
         switch (event.getComponentId()) {
-            case HELP_PRIMARY:
+            case HELP_PRIMARY -> {
                 event.getMessage().delete().queue();
                 this.showHelpPrimary(event);
-                break;
-            case HELP_FUN:
+            }
+            case HELP_FUN -> {
                 event.getMessage().delete().queue();
                 this.showHelpFun(event);
-                break;
-            case HELP_UTIL:
+            }
+            case HELP_UTIL -> {
                 event.getMessage().delete().queue();
                 this.showHelpUtil(event);
-                break;
-            case HELP_MAIN:
+            }
+            case HELP_MAIN -> {
                 event.getMessage().delete().queue();
                 this.showHelpMain(event);
-                break;
-            default:
-                break;
+            }
+            default -> {
+            }
         }
     }
 

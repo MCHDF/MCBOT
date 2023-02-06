@@ -17,7 +17,6 @@ public class FilterExceptionChannel extends ListenerAdapter {
             // 데이터베이스 저장 - 리스트를 문자열로 변환 ex) "1234, 5678, 12468, 438657"
             // 객체를 생성할때 ',' 를 제거하면서 아이디를 리스트에 저장
             // 디스코드 자체 콘텐츠 필터링 기능이 베타 출시됨으로 인해, 해당 기능 보류
-            return;
         }
     }
 }

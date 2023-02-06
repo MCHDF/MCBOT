@@ -2,8 +2,6 @@ package me.mchdf.mcbot.ticket;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.query.Ticket;
-import me.mchdf.mcbot.utils.Config;
-import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
@@ -13,6 +11,8 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.utils.FileUpload;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -25,14 +25,6 @@ public class TicketMessageReceived extends ListenerAdapter {
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
         if (event.getAuthor().isBot() || event.isWebhookMessage() || !event.isFromGuild() || event.isFromThread()) {
-            return;
-        }
-
-        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
-            return;
-        }
-
-        if (!event.isFromType(ChannelType.TEXT)) {
             return;
         }
 
@@ -60,10 +52,10 @@ public class TicketMessageReceived extends ListenerAdapter {
             Ticket.cacheTicketMessage(textChannel.getId(), threadChannel.getId(), event.getMessageId(), thread.getId());
             if (!event.getMessage().getAttachments().isEmpty()) {
                 event.getMessage().getAttachments().forEach(attach -> {
-                    Attachment attachment = attach;
                     String dir = "/home/mchdf/discord/ticket/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
                     try {
-                        File file = attachment.getProxy().downloadToFile(new File(dir + attachment.getFileName())).get();
+                        Files.createDirectories(Path.of(dir));
+                        File file = attach.getProxy().downloadToFile(new File(dir + attach.getFileName())).get();
                         if (file.length() > Main.bot.getSelfUser().getAllowedFileSize()) {
                             threadChannel.sendMessage("용량이 너무 커요! (최대 8MB)").queue();
                         } else {
