@@ -31,18 +31,8 @@ public class ReportMessageUpdate extends ListenerAdapter {
         }
 
         ThreadChannel threadChannel = SQLQuery.getReportThreadChannel(event.getChannel().asTextChannel().getId());
-
+        threadChannel.getManager().setArchived(false).setLocked(false).queue();
         String updatedMessage = "**" + event.getAuthor().getName() + "**: " + event.getMessage().getContentDisplay();
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT thread_message from ticket_thread WHERE ticket_message = '" + event.getMessageId() + "';")
-        ) {
-            ResultSet rs = statement.executeQuery();
-            if (rs.next()) {
-                threadChannel.editMessageById(rs.getString("thread_message"), updatedMessage).queue();
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
+        Ticket.updateTicketMessage(updatedMessage, event.getMessageId(), threadChannel);
     }
 }

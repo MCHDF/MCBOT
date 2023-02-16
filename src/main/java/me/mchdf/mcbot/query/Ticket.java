@@ -108,6 +108,21 @@ public class Ticket {
         }
     }
 
+    public static void updateTicketMessage(String updatedMessage, String messageId, ThreadChannel threadChannel) {
+
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("SELECT thread_message from ticket_thread WHERE ticket_message = '" + messageId + "';")
+        ) {
+            ResultSet rs = statement.executeQuery();
+            if (rs.next()) {
+                threadChannel.editMessageById(rs.getString("thread_message"), updatedMessage).queue();
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
     public static void deleteTicket(TextChannel channel) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
