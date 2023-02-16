@@ -2,9 +2,7 @@ package me.mchdf.mcbot.report;
 
 import me.mchdf.mcbot.database.SQLQuery;
 import me.mchdf.mcbot.utils.Config;
-import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
-import net.dv8tion.jda.api.entities.sticker.Sticker;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
