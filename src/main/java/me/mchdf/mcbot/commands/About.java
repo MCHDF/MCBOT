@@ -45,7 +45,7 @@ public class About extends ListenerAdapter {
                     .addField("[ 생일 ]", createdAt, true)
                     .setFooter("Contact - " + info.getOwner().getAsTag())
                     .setTimestamp(Instant.now())
-                    .setColor(Color.PINK)
+                    .setColor(new Color(255,192,235))
                     .setThumbnail(bot.getAvatarUrl())
                     .build();
             event.replyEmbeds(embed).setEphemeral(true).queue();
