@@ -1,17 +1,11 @@
 package me.mchdf.mcbot.ticket;
 
-import me.mchdf.mcbot.database.SQLDataSource;
-import me.mchdf.mcbot.query.Ticket;
+import me.mchdf.mcbot.database.query.Ticket;
 import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 
 import org.jetbrains.annotations.NotNull;
 

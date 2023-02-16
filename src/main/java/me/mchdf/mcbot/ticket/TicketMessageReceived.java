@@ -1,7 +1,7 @@
 package me.mchdf.mcbot.ticket;
 
 import me.mchdf.mcbot.Main;
-import me.mchdf.mcbot.query.Ticket;
+import me.mchdf.mcbot.database.query.Ticket;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;

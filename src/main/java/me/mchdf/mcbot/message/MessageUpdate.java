@@ -2,7 +2,7 @@ package me.mchdf.mcbot.message;
 
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
-import me.mchdf.mcbot.query.Messages;
+import me.mchdf.mcbot.database.query.Messages;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;

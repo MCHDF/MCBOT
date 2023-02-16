@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 
 import me.mchdf.mcbot.Main;
-import me.mchdf.mcbot.query.MCGuild;
+import me.mchdf.mcbot.database.query.MCGuild;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.ApplicationInfo;
 import net.dv8tion.jda.api.entities.MessageEmbed;

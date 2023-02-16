@@ -20,7 +20,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.EnumSet;
 
-public class ReportTicket extends ListenerAdapter {
+public class ReportManagement extends ListenerAdapter {
 
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
@@ -50,6 +50,7 @@ public class ReportTicket extends ListenerAdapter {
                                      - 서버와 관련되지 않는 문의를 하시는 경우, 게임정지 및 디스코드 인증 회수 처리합니다.
                                      - 서비스를 오남용하는 경우에도 마찬가지로 처리합니다.
                                      - 신고와 동시에 증거 또는 증언 확보를 위해 모든 대화 및 첨부파일 등은 기록됩니다.
+                                     - 서비스가 완벽한 상태가 아닙니다. 버그가 발견되면 즉각 버그 신고 부탁드립니다.
                                     """,
                             false)
                     .setFooter("Powered By MCBOT");
@@ -79,13 +80,9 @@ public class ReportTicket extends ListenerAdapter {
             Category category = event.getGuild().getCategoryById("927920555699601429");
             TextChannel channel = event.getGuild().createTextChannel("신고-" + event.getUser().getName())
                     .setParent(category).clearPermissionOverrides().syncPermissionOverrides()
-                    .addRolePermissionOverride(event.getGuild().getRoleById("671990343780270090").getIdLong(),
-                            EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND,
-                                    Permission.MESSAGE_ATTACH_FILES), null)
-                    .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null,
-                            EnumSet.of(Permission.VIEW_CHANNEL))
-                    .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL,
-                            Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
+                    .addRolePermissionOverride(event.getGuild().getRoleById("671990343780270090").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
+                    .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
+                    .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
                     .complete();
             String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
             String reportAuthor = event.getMember().getId();
@@ -105,8 +102,8 @@ public class ReportTicket extends ListenerAdapter {
                                      - 운영진을 향한 일방적인 비난, 욕설 및 장난섞인 발언이 발각될 경우 즉시 영구정지 조치합니다.
                                      - 서버에 관한 신고를 하는 채널입니다. 이외의 문의는 문의 티켓 서비스를 이용해주세요!
                                      - 정확한 처리를 위해 증거 사진, 파일 등을 첨부하여주세요.
-                                     - 모든 증거, 증언을 확보하기 위해 모든 대화는 기록됩니다.
-                                     - 모든 기록은 티켓 서비스의 질 향상 및 운영진의 신고 처리 향상을 위해 기록되고 있음을 미리 알립니다.\
+                                     - 모든 증거, 증언을 확보하기 위해 모든 대화 및 첨부파일은 기록됩니다.
+                                     - 모든 대화 및 첨부파일은 티켓 서비스의 질 향상 및 운영진의 신고 처리 향상을 위해 기록되고 있음을 미리 알립니다.
                                     """,
                             false)
                     .setDescription("신고하시기 전에 아래의 유의사항을 읽어주시기 바랍니다.").build();

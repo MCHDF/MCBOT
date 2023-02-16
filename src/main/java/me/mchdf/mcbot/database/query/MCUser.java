@@ -1,4 +1,4 @@
-package me.mchdf.mcbot.query;
+package me.mchdf.mcbot.database.query;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

@@ -1,6 +1,6 @@
 package me.mchdf.mcbot.guild;
 
-import me.mchdf.mcbot.query.MCGuild;
+import me.mchdf.mcbot.database.query.MCGuild;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

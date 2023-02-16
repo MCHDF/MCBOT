@@ -1,4 +1,4 @@
-package me.mchdf.mcbot.query;
+package me.mchdf.mcbot.database.query;
 
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.database.SQLQuery;

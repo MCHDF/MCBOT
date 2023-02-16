@@ -3,7 +3,7 @@ package me.mchdf.mcbot.counteronline;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import me.mchdf.mcbot.query.Ticket;
+import me.mchdf.mcbot.database.query.Ticket;
 import net.dv8tion.jda.api.events.thread.GenericThreadEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 

@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.EnumSet;
 
-import me.mchdf.mcbot.query.Ticket;
+import me.mchdf.mcbot.database.query.Ticket;
 import me.mchdf.mcbot.utils.Config;
 import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.EmbedBuilder;
