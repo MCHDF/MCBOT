@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.ticket.TicketManagement;
 import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
@@ -32,24 +31,32 @@ public class TicketSlash extends ListenerAdapter {
 
         String type = event.getOption("type").getAsString();
 
-        MessageEmbed checker = new EmbedBuilder()
+        EmbedBuilder checker = new EmbedBuilder()
             .setTitle("티켓 사용 확인")
             .setDescription("정말 티켓을 생성하시겠습니까?")
             .setColor(Color.YELLOW)
-            .setTimestamp(Instant.now())
-        .build();
+            .setTimestamp(Instant.now());
         Button ticketNo = Button.danger("btn:ticket_create_no", "아니오").withEmoji(Emoji.fromUnicode("❎"));
 
         switch (type) {
-            case "ticket:normal" -> event.replyEmbeds(checker).addActionRow(
-                    Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                    ticketNo).setEphemeral(true).queue();
-            case "ticket:hansei" -> event.replyEmbeds(checker).addActionRow(
-                    Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                    ticketNo).setEphemeral(true).queue();
-            case "ticket:chat" -> event.replyEmbeds(checker).addActionRow(
-                    Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                    ticketNo).setEphemeral(true).queue();
+            case "slash:type:ticket:normal" -> {
+                checker.addField("[ 생성할 티켓 ]", "일반 문의", true);
+                event.replyEmbeds(checker.build()).addActionRow(
+                        Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                        ticketNo).setEphemeral(true).queue();
+            }
+            case "slash:type:ticket:hansei" -> {
+                checker.addField("[ 생성할 티켓 ]", "소명문 작성 문의", true);
+                event.replyEmbeds(checker.build()).addActionRow(
+                        Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                        ticketNo).setEphemeral(true).queue();
+            }
+            case "slash:type:ticket:chat" -> {
+                checker.addField("[ 생성할 티켓 ]", "채팅 정지 문의", true);
+                event.replyEmbeds(checker.build()).addActionRow(
+                        Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                        ticketNo).setEphemeral(true).queue();
+            }
             default -> {
             }
         }
