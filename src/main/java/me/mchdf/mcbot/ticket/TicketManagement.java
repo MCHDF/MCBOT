@@ -74,9 +74,9 @@ public class TicketManagement extends ListenerAdapter {
                     .setFooter("Powered By MCBOT");
             channel.sendMessageEmbeds(builder.build())
                     .setActionRow(
-                        Button.secondary("ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
-                        Button.secondary("ticket-hansei", "소명문 관련 문의").withEmoji(Emoji.fromUnicode("📝")),
-                        Button.secondary("ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶"))
+                        Button.secondary("btn:manage:ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
+                        Button.secondary("btn:manage:ticket-hansei", "소명문 관련 문의").withEmoji(Emoji.fromUnicode("📝")),
+                        Button.secondary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶"))
                     ).queue();
             
         }
@@ -85,7 +85,7 @@ public class TicketManagement extends ListenerAdapter {
     @Override
     public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
         String button = event.getComponentId();
-        closeBtn = Button.secondary("ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
+        closeBtn = Button.secondary("btn:manage:ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
         MessageEmbed checker = new EmbedBuilder()
             .setTitle("티켓 사용 확인")
             .setDescription("정말 티켓을 생성하시겠습니까?")
@@ -95,22 +95,22 @@ public class TicketManagement extends ListenerAdapter {
         Button ticketNo = Button.danger("btn:ticket_create_no", "아니오").withEmoji(Emoji.fromUnicode("❎"));
 
         switch (button) {
-            case "ticket-support" -> event.replyEmbeds(checker).addActionRow(
+            case "btn:manage:ticket-support" -> event.replyEmbeds(checker).addActionRow(
                             Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
                             ticketNo)
                     .setEphemeral(true)
                     .queue();
-            case "ticket-hansei" -> event.replyEmbeds(checker).addActionRow(
+            case "btn:manage:ticket-hansei" -> event.replyEmbeds(checker).addActionRow(
                             Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
                             ticketNo)
                     .setEphemeral(true)
                     .queue();
-            case "ticket-chat" -> event.replyEmbeds(checker).addActionRow(
+            case "btn:manage:ticket-chat" -> event.replyEmbeds(checker).addActionRow(
                             Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
                             ticketNo)
                     .setEphemeral(true)
                     .queue();
-            case "ticket-close" -> Ticket.closeByButton(event);
+            case "btn:manage:ticket-close" -> Ticket.closeByButton(event);
             default -> {
             }
         }

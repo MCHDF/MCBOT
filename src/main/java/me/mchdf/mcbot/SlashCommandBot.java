@@ -50,7 +50,8 @@ public class SlashCommandBot {
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("ping", "Check Ping"),
                 Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다.")
-                        .setGuildOnly(true)
+                        .setGuildOnly(true),
+                Commands.slash("about", "about MCBOT")
 
         ).queue();
 
@@ -67,9 +68,9 @@ public class SlashCommandBot {
                 Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
                 .addOptions(
                         new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
-                        .addChoice("일반", "ticket:normal")
-                        .addChoice("소명문", "ticket:hansei")
-                        .addChoice("채팅 정지", "ticket:chat")
+                        .addChoice("일반", "slash:type:ticket:normal")
+                        .addChoice("소명문", "slash:type:ticket:hansei")
+                        .addChoice("채팅 정지", "slash:type:ticket:chat")
                         .setRequired(true)
                 )
         ).queue();
