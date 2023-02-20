@@ -98,13 +98,13 @@ public class MessageReceived extends ListenerAdapter {
         
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
-                
                 Attachments.cacheSticker(stic, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
                 System.out.println(logg + stic.getIconUrl());
             });
         }
         if (!event.getMessage().getAttachments().isEmpty()) {
             event.getMessage().getAttachments().forEach(attach -> {
+                Messages.cacheMessage(attach.getFileName(), message_id, author_id, channel_id, createdDate);
                 Attachments.cacheAttachment(attach, message_id, channel_id, attach.getTimeCreated().toEpochSecond());
                 String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
                 try {
