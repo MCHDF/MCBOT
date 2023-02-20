@@ -44,9 +44,11 @@ public class ZBCVoiceChannel {
                 Date now = new Date();
                 SimpleDateFormat dateFormat = new SimpleDateFormat("u");
                 String dayOfWeek = dateFormat.format(now);
+                /*
                 Guild guild = Main.bot.getGuildById(Config.ZBC_GUILD_ID);
                 VoiceChannel vChannel = guild.getVoiceChannelById("1034729185412915232");
                 Role verification_Role = guild.getRoleById("702154112808124440");
+                 */
                 LOGGER.info(dateFormat.format(date));
                 LOGGER.info(now.toString());
                 String day = 
