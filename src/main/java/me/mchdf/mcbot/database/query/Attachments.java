@@ -51,18 +51,19 @@ public class Attachments {
         }
     }
 
-    public static void cacheAttachment(Message.Attachment attachment, String message_Id, String channel_id, long date) {
+    public static void cacheAttachment(Message.Attachment attachment, String message_Id, String channel_id, String author_id, long date) {
         LOGGER.debug("첨부파일 캐싱 중...");
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, channel, attachId, name, date) VALUES(?,?,?,?,?);")
+            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, author, channel, attachId, name, date) VALUES(?,?,?,?,?,?);")
         ) {
             
             insert.setString(1, message_Id);
-            insert.setString(2, channel_id);
-            insert.setLong(3, attachment.getIdLong());
-            insert.setString(4, attachment.getFileName());
-            insert.setLong(5, date);
+            insert.setString(2, author_id);
+            insert.setString(3, channel_id);
+            insert.setLong(4, attachment.getIdLong());
+            insert.setString(5, attachment.getFileName());
+            insert.setLong(6, date);
             insert.executeUpdate();
             LOGGER.debug("첨부파일 캐싱 완료");
         } catch (SQLException e) {

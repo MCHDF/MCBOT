@@ -41,7 +41,7 @@ public class MessageDelete extends ListenerAdapter {
         }
 
         String messageId = event.getMessageId();
-        User user = MCUser.getUserFromMessageId(messageId);
+        User user = MCUser.getUserFromMessageId(messageId) == null ? MCUser.getUserFromAttachment(messageId) : MCUser.getUserFromMessageId(messageId);
         if (user == null || user.isBot() || user.isSystem()) {
             LOGGER.debug("유저 인식 불가 혹은 일반 유저가 아님 (봇, 시스템)");
             return;
@@ -50,7 +50,7 @@ public class MessageDelete extends ListenerAdapter {
         String message = Messages.getMessage(messageId);
         List<String> attachName = Attachments.getAttachments(messageId);
 
-        if (message.isEmpty()) {
+        if (message == null) {
             message = "None";
             if (attachName.isEmpty()) {
                 LOGGER.debug("메시지, 파일 존재하지 않음 (" + messageId + ")");

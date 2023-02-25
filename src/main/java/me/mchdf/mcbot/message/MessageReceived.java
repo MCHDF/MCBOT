@@ -104,8 +104,7 @@ public class MessageReceived extends ListenerAdapter {
         }
         if (!event.getMessage().getAttachments().isEmpty()) {
             event.getMessage().getAttachments().forEach(attach -> {
-                Messages.cacheMessage(attach.getFileName(), message_id, author_id, channel_id, createdDate);
-                Attachments.cacheAttachment(attach, message_id, channel_id, attach.getTimeCreated().toEpochSecond());
+                Attachments.cacheAttachment(attach, message_id, channel_id, author_id, attach.getTimeCreated().toEpochSecond());
                 String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
                 try {
                     Files.createDirectories(Path.of(dir));

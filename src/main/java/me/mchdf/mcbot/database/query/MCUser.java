@@ -35,4 +35,23 @@ public class MCUser {
         }
         return null;
     }
+
+    public static User getUserFromAttachment(String messageId) {
+        try (
+            final Connection connection = SQLDataSource.getConnection();
+            PreparedStatement query = connection.prepareStatement("SELECT author FROM attachments WHERE id = ?;")
+        ) {
+            LOGGER.debug(messageId);
+            query.setString(1, messageId);
+            LOGGER.debug(query.toString());
+            ResultSet rs = query.executeQuery();
+            if (rs.next()) {
+                LOGGER.debug(rs.getString("author"));
+                return Main.bot.retrieveUserById(rs.getString("author")).complete();
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+        return null;
+    }
 }
