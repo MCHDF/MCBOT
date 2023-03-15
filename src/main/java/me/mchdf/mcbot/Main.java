@@ -17,9 +17,9 @@ import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.ReVerification;
 import me.mchdf.mcbot.counteronline.GenericThread;
+import me.mchdf.mcbot.forums.ForumPostLog;
 import me.mchdf.mcbot.game.Love;
 import me.mchdf.mcbot.glances.Glances;
-
 import me.mchdf.mcbot.guild.GuildDataManualSave;
 import me.mchdf.mcbot.guild.GuildJoin;
 import me.mchdf.mcbot.guild.GuildExit;
@@ -33,6 +33,8 @@ import me.mchdf.mcbot.message.MessageUpdate;
 import me.mchdf.mcbot.ticket.TicketMessageReceived;
 import me.mchdf.mcbot.ticket.TicketMessageUpdate;
 import me.mchdf.mcbot.utils.Config;
+
+import me.mchdf.mcbot.utils.GenericEvents;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.User;
@@ -63,6 +65,8 @@ public final class Main extends ListenerAdapter {
                         new MessageReceived(),
                         new MessageDelete(),
                         new MessageUpdate(),
+                        new ForumPostLog(),
+                        
                         new TicketManagement(),
                         new TicketMessageReceived(),
                         new TicketMessageUpdate(),
