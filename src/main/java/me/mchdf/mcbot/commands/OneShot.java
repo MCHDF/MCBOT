@@ -6,10 +6,8 @@ import me.mchdf.mcbot.counteronline.DiscordVerificationData.DataClass;
 import me.mchdf.mcbot.counteronline.DiscordVerificationData.MainClass;
 import me.mchdf.mcbot.database.SQLDataSource;
 import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
-import net.dv8tion.jda.api.events.interaction.command.UserContextInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 import java.awt.*;
