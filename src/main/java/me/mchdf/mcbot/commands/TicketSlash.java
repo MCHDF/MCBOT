@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.ticket.TicketManagement;
+import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -73,15 +74,15 @@ public class TicketSlash extends ListenerAdapter {
         switch (event.getComponent().getId()) {
             case "btn:normal_ticket_yes":
                 event.editMessageEmbeds(builder.build()).setComponents().queue();
-                TicketManagement.defaultSupport(event);
+                TicketManagement.create(event, TicketType.SUPPORT);
                 break;
             case "btn:hansei_ticket_yes":
                 event.editMessageEmbeds(builder.build()).setComponents().queue();
-                TicketManagement.hanseiSupport(event);
+                TicketManagement.create(event, TicketType.HANSEI);
                 break;
             case "btn:chat_ticket_yes":
                 event.editMessageEmbeds(builder.build()).setComponents().queue();
-                TicketManagement.gameChatSupport(event);
+                TicketManagement.create(event, TicketType.GAME_CHAT);
                 break;
             case "btn:ticket_create_no":
                 event.editMessageEmbeds(
