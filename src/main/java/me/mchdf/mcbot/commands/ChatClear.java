@@ -16,7 +16,7 @@ public class ChatClear extends ListenerAdapter {
             List<Message> msg = event.getChannel().getHistory().retrievePast(size).complete();
 
             event.getChannel().purgeMessages(msg);
-            event.reply("🗑️ 메시지 `" + size + "` 개를 삭제하였습니다. 🗑").setEphemeral(true).queue();
+            event.reply("🗑️ 메시지 `" + size + "` 개를 삭제하였습니다. 🗑").setSuppressedNotifications(true).setEphemeral(true).queue();
         }
     }
 }
