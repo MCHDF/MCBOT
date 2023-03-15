@@ -1,7 +1,6 @@
 plugins {
     id "java"
     id "com.github.johnrengelman.shadow" version "7.1.2"
-    id "org.hidetake.ssh" version "2.11.0"
 }
 
 group 'me.mchdf'
@@ -14,33 +13,9 @@ jar {
     }
 }
 
-remotes {
-    mcbot {
-        host = 'mchdfpi.kro.kr'
-        user = 'mchdf'
-        password = 'tpgud1245!!'
-        knownHosts = allowAnyHosts
-    }
-}
-
 shadowJar {
     archiveFileName = "MCBOT-${project.version}.jar"
     println "Version : '${project.version}'"
-    doLast {
-        ssh.run {
-            println "connect ssh to MCServer..."
-            session(remotes.mcbot) {
-                println "open MCServer session & replace JAR"
-                copy {
-                    from "./build/libs/MCBOT-${project.version}.jar"
-                    into "/home/mchdf/JDA/"
-                }
-                println "replace JAR has done!"
-                println "close session..."
-            }
-        }
-        println "ssh disconnect"
-    }
 }
 
 repositories {
@@ -50,7 +25,7 @@ repositories {
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.9.0'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.9.0'
-    implementation "net.dv8tion:JDA:5.0.0-beta.4"
+    implementation "net.dv8tion:JDA:5.0.0-beta.5"
     implementation "io.github.cdimascio:java-dotenv:5.2.2"
     implementation "com.google.code.gson:gson:2.10"
     implementation "com.zaxxer:HikariCP:5.0.1"
@@ -68,8 +43,6 @@ dependencies {
     // https://mvnrepository.com/artifact/org.mariadb.jdbc/mariadb-java-client
     implementation("org.mariadb.jdbc:mariadb-java-client:3.0.8")
 }
-
-apply plugin: 'org.hidetake.ssh'
 
 test {
     useJUnitPlatform()
