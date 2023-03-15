@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.database.SQLQuery;
 import me.mchdf.mcbot.utils.TicketType;
@@ -216,6 +217,23 @@ public class Ticket {
             SQLQuery.printQueryERROR(e);
         }
         return id;
+    }
+
+    public static TextChannel getTicketChannel(User user, TicketType type) {
+        try (
+            final Connection connection = SQLDataSource.getConnection();
+            PreparedStatement query = connection.prepareStatement("SELECT * FROM ticket_channel WHERE member_id = ? AND type = ?")
+        ) {
+            query.setString(1, user.getId());
+            query.setString(2, type.name());
+            ResultSet rs = query.executeQuery();
+            if (rs.next()) {
+                return Main.bot.getTextChannelById(rs.getString("channel_id"));
+            }
+        } catch (Exception e) {
+            // TODO: handle exception
+        }
+        return null;
     }
 
     public static boolean hasTicketThreadByThreadId(String thread_id) {
