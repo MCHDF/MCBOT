@@ -51,7 +51,7 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        
+
         Date date = new Date();
         SimpleDateFormat format = new SimpleDateFormat("[HH:mm:ss.SSS]");
         String currDate = format.format(date);
@@ -86,16 +86,16 @@ public class MessageReceived extends ListenerAdapter {
 
         String logg;
         if (event.getMember().getNickname() == null) {
-            logg = currDate + channel + author_name + ": ";
+            logg = currDate + channel + author_name + "(" + event.getMember().getId() + "): ";
         } else {
-            logg = currDate + channel + author_name + "(" + event.getMember().getNickname() + ")" + ": ";
+            logg = currDate + channel + author_name + "(" + event.getMember().getNickname() + "=[id:" + event.getMember().getId() + "])" + ": ";
         }
 
         if (!event.getMessage().getContentDisplay().isEmpty()) {
             System.out.println(logg + event.getMessage().getContentDisplay());
             Messages.cacheMessage(message, message_id, author_id, channel_id, createdDate);
         }
-        
+
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
                 Attachments.cacheSticker(stic, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
@@ -109,12 +109,7 @@ public class MessageReceived extends ListenerAdapter {
                 try {
                     Files.createDirectories(Path.of(dir));
                     File file = attach.getProxy().downloadToFile(new File(dir + attach.getFileName())).get();
-
-                    if (file.length() > Main.bot.getSelfUser().getAllowedFileSize()) {
-                        System.out.println(logg + "파일 용량이 너무 커요!");
-                    } else {
-                        System.out.println(logg + attach.getFileName());
-                    }
+                    System.out.println(logg + file.getName());
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
