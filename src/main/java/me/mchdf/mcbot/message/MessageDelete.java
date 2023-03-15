@@ -5,7 +5,6 @@ import java.io.File;
 import java.time.Instant;
 import java.util.List;
 
-import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.database.query.Attachments;
@@ -29,99 +28,122 @@ public class MessageDelete extends ListenerAdapter {
 
     @Override
     public void onMessageDelete(@NotNull MessageDeleteEvent event) {
-        if (!event.isFromGuild()) {
-            return;
-        }
-        LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
-
-        GuildData data = GuildManager.getData().getGuildData(event.getGuild());
-        if (!data.hasMessageDeleteLogChannel()) {
-            LOGGER.debug("메시지 삭제 로그 채널 없음 (" + event.getGuild().getId() + ")");
-            return;
-        }
-
-        String messageId = event.getMessageId();
-        User user = MCUser.getUserFromMessageId(messageId) == null ? MCUser.getUserFromAttachment(messageId) : MCUser.getUserFromMessageId(messageId);
-        if (user == null || user.isBot() || user.isSystem()) {
-            LOGGER.debug("유저 인식 불가 혹은 일반 유저가 아님 (봇, 시스템)");
-            return;
-        }
-
-        String message = Messages.getMessage(messageId);
-        List<String> attachName = Attachments.getAttachments(messageId);
-
-        if (message == null) {
-            message = "None";
-            if (attachName.isEmpty()) {
-                LOGGER.debug("메시지, 파일 존재하지 않음 (" + messageId + ")");
+        try {
+            if (!event.isFromGuild()) {
                 return;
             }
-        }
+            LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
 
-        TextChannel logCh = data.getMessageDeleteLogChannel();
-        MessageEmbed embed = new EmbedBuilder()
-                .addField("삭제됨", message, false)
-                .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
-                .addField("[ 태그 ]", user.getAsMention(), true)
-                .setColor(Color.RED)
-                .setAuthor(user.getName(), user.getAvatarUrl(), user.getAvatarUrl())
-                .setTimestamp(Instant.now())
-                .build();
-        Message log = logCh.sendMessageEmbeds(embed).complete();
-        LOGGER.debug("로그 업로드 완료 (" + log.getId() + ")");
+            GuildData data = GuildManager.getData().getGuildData(event.getGuild());
+            if (!data.hasMessageDeleteLogChannel()) {
+                LOGGER.debug("메시지 삭제 로그 채널 없음 (" + event.getGuild().getId() + ")");
+                return;
+            }
 
-        Messages.removeMessage(messageId);
-        LOGGER.debug("DB에서 해당 메시지 삭제함");
+            String messageId = event.getMessageId();
+            User user = MCUser.getUserFromMessageId(messageId) == null ? MCUser.getUserFromAttachment(messageId) : MCUser.getUserFromMessageId(messageId);
+            if (user == null || user.isBot() || user.isSystem()) {
+                LOGGER.debug("유저 인식 불가 혹은 일반 유저가 아님 (봇, 시스템)");
+                return;
+            }
 
-        if (!attachName.isEmpty()) {
-            String guild_dir = "/home/mchdf/discord/" + event.getGuild().getId();
-            String channel_dir = guild_dir + "/" + event.getChannel().getId();
-            String msg_dir = channel_dir + "/" + event.getMessageId();
+            String message = Messages.getMessage(messageId);
+            List<String> attachName = Attachments.getAttachments(messageId);
 
-            File guild_folder = new File(guild_dir);
-            File channel_folder = new File(channel_dir);
-            File msg_folder = new File(msg_dir);
-            Attachments.deleteAttachmentsCache(messageId);
+            if (message == null) {
+                message = "None";
+                if (attachName.isEmpty()) {
+                    LOGGER.debug("메시지, 파일 존재하지 않음 (" + messageId + ")");
+                    return;
+                }
+            }
 
-            attachName.forEach(attach -> {
-                try {
-                    String dir = msg_dir + "/" + attach;
-                    File file = new File(dir);
-                    if(file.exists()) {
-                        if (file.length() > Main.bot.getSelfUser().getAllowedFileSize()) {
-                            logCh.sendMessage("Nitro 유저인것 같아요! (8MB 초과)").queue();
-                            LOGGER.debug("파일 용량 초과");
-                        } else {
-                            logCh.sendFiles(FileUpload.fromData(file)).queue();
-                            
+            TextChannel logCh = data.getMessageDeleteLogChannel();
+            MessageEmbed embed = new EmbedBuilder()
+                    .addField("삭제됨", message, false)
+                    .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
+                    .addField("[ 태그 ]", user.getAsMention(), true)
+                    .setColor(Color.RED)
+                    .setAuthor(user.getName(), user.getAvatarUrl(), user.getAvatarUrl())
+                    .setTimestamp(Instant.now())
+                    .build();
+            Message log = logCh.sendMessageEmbeds(embed).complete();
+            LOGGER.debug("로그 업로드 완료 (" + log.getId() + ")");
+
+            Messages.removeMessage(messageId);
+            LOGGER.debug("DB에서 해당 메시지 삭제함");
+
+            if (!attachName.isEmpty()) {
+                String guild_dir = "/home/mchdf/discord/" + event.getGuild().getId();
+                String channel_dir = guild_dir + "/" + event.getChannel().getId();
+                String msg_dir = channel_dir + "/" + event.getMessageId();
+
+                File guild_folder = new File(guild_dir);
+                File channel_folder = new File(channel_dir);
+                File msg_folder = new File(msg_dir);
+                Attachments.deleteAttachmentsCache(messageId);
+
+                attachName.forEach(attach -> {
+                    try {
+                        String dir = msg_dir + "/" + attach;
+                        File file = new File(dir);
+                        if (file.exists()) {
+                            switch (event.getGuild().getBoostTier()) {
+                                case TIER_2 -> {
+                                    // 50MB
+                                    if (file.length() > event.getGuild().getMaxFileSize()) {
+                                        LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>50MB)");
+                                    } else {
+                                        logCh.sendFiles(FileUpload.fromData(file)).queue();
+                                    }
+                                }
+                                case TIER_3 -> {
+                                    // 100MB
+                                    if (file.length() > event.getGuild().getMaxFileSize()) {
+                                        LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>100MB)");
+                                    } else {
+                                        logCh.sendFiles(FileUpload.fromData(file)).queue();
+                                    }
+                                }
+                                default -> {
+                                    // 8MB
+                                    if (file.length() > event.getGuild().getMaxFileSize()) {
+                                        LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>8MB)");
+                                    } else {
+                                        logCh.sendFiles(FileUpload.fromData(file)).queue();
+                                    }
+                                }
+                            }
+
+                            if (file.delete()) {
+                                LOGGER.debug("파일 삭제 완료");
+                            }
                         }
-    
-                        if (file.delete()) {
-                            LOGGER.debug("파일 삭제 완료");
-                        }
+                    } catch (Exception ignored) {
+
                     }
-                } catch (Exception ignored) {
-
+                });
+                if (msg_folder.delete()) {
+                    LOGGER.debug("메시지 폴더 삭제 완료 (" + event.getMessageId() + ")");
                 }
-            });
-            if (msg_folder.delete()) {
-                LOGGER.debug("메시지 폴더 삭제 완료 (" + event.getMessageId() + ")");
-            }
 
-            if(channel_folder.listFiles().length == 0 && channel_folder.isDirectory()) {
-                LOGGER.debug("채널 폴더가 비어있음을 확인.");
-                if(channel_folder.delete()) {
-                    LOGGER.debug("채널 폴더 삭제 완료");
+                if (channel_folder.listFiles().length == 0 && channel_folder.isDirectory()) {
+                    LOGGER.debug("채널 폴더가 비어있음을 확인.");
+                    if (channel_folder.delete()) {
+                        LOGGER.debug("채널 폴더 삭제 완료");
+                    }
                 }
-            }
 
-            if(guild_folder.listFiles().length == 0 && guild_folder.isAbsolute()) {
-                LOGGER.debug("길드 폴더가 비어있음을 확인.");
-                if(guild_folder.delete()) {
-                    LOGGER.debug("길드 폴더 삭제 완료");
+                if (guild_folder.listFiles().length == 0 && guild_folder.isAbsolute()) {
+                    LOGGER.debug("길드 폴더가 비어있음을 확인.");
+                    if (guild_folder.delete()) {
+                        LOGGER.debug("길드 폴더 삭제 완료");
+                    }
                 }
             }
+            LOGGER.debug(event.getMessageId());
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-        LOGGER.debug(event.getMessageId());
     }
 }
