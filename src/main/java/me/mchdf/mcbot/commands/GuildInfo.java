@@ -12,11 +12,6 @@ import java.time.Instant;
 
 public class GuildInfo extends ListenerAdapter {
 
-    /*
-     * Todo
-     * Slash 전환
-     */
-
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
         if (event.getName().equals("guild-info")) {
