@@ -8,7 +8,6 @@ import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
-import net.dv8tion.jda.api.entities.channel.forums.ForumPost;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.events.channel.ChannelCreateEvent;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
@@ -21,7 +20,7 @@ public class ForumPostLog extends ListenerAdapter {
 
     @Override
     public void onChannelCreate(ChannelCreateEvent event) {
-        if (!event.getGuild().getId().equals(Config.TEST_GUILD_ID)) {
+        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
             return;
         }
 
@@ -56,7 +55,7 @@ public class ForumPostLog extends ListenerAdapter {
 
     @Override
     public void onChannelDelete(ChannelDeleteEvent event) {
-        if (!event.getGuild().getId().equals(Config.TEST_GUILD_ID)) {
+        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
             return;
         }
 
