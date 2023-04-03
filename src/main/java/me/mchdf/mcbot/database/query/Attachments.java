@@ -71,18 +71,19 @@ public class Attachments {
         }
     }
 
-    public static void cacheSticker(Sticker sticker, String message_Id, String channel_id, long date) {
+    public static void cacheSticker(Sticker sticker, String message_Id, String channel_id, String author_id, long date) {
         System.out.println(sticker.getIconUrl());
         long stickerId = sticker.getIdLong();
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, channel, attachId, name, date) VALUES(?,?,?,?,?);")
+            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, author, channel, attachId, name, date) VALUES(?,?,?,?,?,?);")
         ) {
             insert.setString(1, message_Id);
-            insert.setString(2, channel_id);
-            insert.setLong(3, stickerId);
-            insert.setString(4, sticker.getIconUrl());
-            insert.setLong(5, date);
+            insert.setString(2, author_id);
+            insert.setString(3, channel_id);
+            insert.setLong(4, stickerId);
+            insert.setString(5, sticker.getIconUrl());
+            insert.setLong(6, date);
             insert.executeUpdate();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
