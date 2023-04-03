@@ -66,7 +66,7 @@ public class MessageReceived extends ListenerAdapter {
         }
 
         if (event.getMessage().getContentDisplay().length() == Message.MAX_CONTENT_LENGTH) {
-            LOGGER.info("메시지 내용이 너무 길어요! (1024자 이상)");
+            LOGGER.info("메시지 내용이 너무 길어요! (2000자 이상)");
             if (event.getChannelType().isThread()) {
                 channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
             } else if (Ticket.isTicket(event.getChannel().getType().equals(ChannelType.TEXT) ? event.getChannel().asTextChannel() : null)) {
@@ -86,9 +86,9 @@ public class MessageReceived extends ListenerAdapter {
 
         String logg;
         if (event.getMember().getNickname() == null) {
-            logg = currDate + channel + author_name + "(" + event.getMember().getId() + "): ";
+            logg = currDate + channel + author_name + "||" + event.getMember().getId() + ": ";
         } else {
-            logg = currDate + channel + author_name + "(" + event.getMember().getNickname() + "=[id:" + event.getMember().getId() + "])" + ": ";
+            logg = currDate + channel + author_name + "||" + event.getMember().getNickname() + "||" + event.getMember().getId() + ": ";
         }
 
         if (!event.getMessage().getContentDisplay().isEmpty()) {
@@ -98,13 +98,15 @@ public class MessageReceived extends ListenerAdapter {
 
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
-                Attachments.cacheSticker(stic, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
+                Attachments.cacheSticker(stic, author_id, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
+                Messages.cacheMessage(null, message_id, author_id, channel_id, createdDate);
                 System.out.println(logg + stic.getIconUrl());
             });
         }
         if (!event.getMessage().getAttachments().isEmpty()) {
             event.getMessage().getAttachments().forEach(attach -> {
                 Attachments.cacheAttachment(attach, message_id, channel_id, author_id, attach.getTimeCreated().toEpochSecond());
+                Messages.cacheMessage(null, message_id, author_id, channel_id, createdDate);
                 String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
                 try {
                     Files.createDirectories(Path.of(dir));
