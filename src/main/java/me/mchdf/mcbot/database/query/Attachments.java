@@ -32,10 +32,11 @@ public class Attachments {
                 attachList.add(rs.getString("name"));
             }
             LOGGER.debug("첨부파일 정보 가져오기 완료.");
+            return attachList;
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
-        return attachList;
+        return null;
     }
 
     public static void deleteAttachmentsCache(String messageId) {

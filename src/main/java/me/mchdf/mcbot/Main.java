@@ -13,6 +13,7 @@ import me.mchdf.mcbot.commands.Ping;
 import me.mchdf.mcbot.commands.Test;
 import me.mchdf.mcbot.commands.TicketSlash;
 import me.mchdf.mcbot.commands.UserInfo;
+import me.mchdf.mcbot.commands.XPRank;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.ReVerification;
@@ -34,7 +35,6 @@ import me.mchdf.mcbot.ticket.TicketMessageReceived;
 import me.mchdf.mcbot.ticket.TicketMessageUpdate;
 import me.mchdf.mcbot.utils.Config;
 
-import me.mchdf.mcbot.utils.GenericEvents;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.User;
@@ -62,18 +62,22 @@ public final class Main extends ListenerAdapter {
 
                 // Events
                 .addEventListeners(
+                        // Message
                         new MessageReceived(),
                         new MessageDelete(),
                         new MessageUpdate(),
+
+                        // Forum
                         new ForumPostLog(),
-                        
+
+                        // Ticket
                         new TicketManagement(),
                         new TicketMessageReceived(),
                         new TicketMessageUpdate(),
 
+                        // Guild
                         new GuildJoin(),
                         new GuildExit(),
-
                         new GuildMemberAdd(),
                         new GuildMemberRemove()
                 )
@@ -96,7 +100,8 @@ public final class Main extends ListenerAdapter {
 
                 // FUN
                 .addEventListeners(
-                        new Love()
+                        new Love(),
+                        new XPRank()
                 )
 
                 // Moderate

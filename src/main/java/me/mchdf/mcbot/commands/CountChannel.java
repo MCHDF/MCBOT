@@ -215,6 +215,7 @@ public class CountChannel extends ListenerAdapter {
                     .setColor(Color.GREEN)
                     .build();
             event.replyEmbeds(embed).setEphemeral(true).queue();
+            vChannel.getManager().setName(title + event.getGuild().getMemberCount()).queue();
             LOGGER.debug("멤버 카운트 채널 이름 변경됨. G:" + event.getGuild().getId() + ", V:" + vChannel.getId() + ", T:'" + title + "'");
         }
     }

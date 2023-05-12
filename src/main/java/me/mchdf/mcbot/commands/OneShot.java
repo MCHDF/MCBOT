@@ -1,6 +1,5 @@
 package me.mchdf.mcbot.commands;
 
-
 import me.mchdf.mcbot.counteronline.ZBCVerification;
 import me.mchdf.mcbot.counteronline.DiscordVerificationData.DataClass;
 import me.mchdf.mcbot.counteronline.DiscordVerificationData.MainClass;
@@ -10,7 +9,7 @@ import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
-import java.awt.*;
+import java.awt.Color;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

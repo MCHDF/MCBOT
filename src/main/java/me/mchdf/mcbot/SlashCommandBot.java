@@ -1,6 +1,7 @@
 package me.mchdf.mcbot;
 
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,7 +10,6 @@ import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
-import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 
 public class SlashCommandBot {
@@ -51,7 +51,9 @@ public class SlashCommandBot {
                 Commands.slash("ping", "Check Ping"),
                 Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다.")
                         .setGuildOnly(true),
-                Commands.slash("about", "about MCBOT")
+                Commands.slash("about", "about MCBOT"),
+                Commands.slash("rank", "create xp rank card")
+                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
 
         ).queue();
 
@@ -60,11 +62,11 @@ public class SlashCommandBot {
         ).queue();
          
         Main.bot.getGuildById(Config.ZBC_GUILD_ID).updateCommands().addCommands(
-                Commands.slash("oneshot", "OneShot")
-                .addSubcommands(
-                        new SubcommandData("info", "Check OneShot User Info")
-                        .addOption(OptionType.USER, "user", "Please select the user's nickname you want to check.")
-                ),
+                // Commands.slash("oneshot", "OneShot")
+                // .addSubcommands(
+                //         new SubcommandData("info", "Check OneShot User Info")
+                //         .addOption(OptionType.USER, "user", "Please select the user's nickname you want to check.")
+                // ),
                 Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
                 .addOptions(
                         new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")

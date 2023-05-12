@@ -9,7 +9,6 @@ import java.util.Date;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildManager;
 import me.mchdf.mcbot.database.query.Attachments;
@@ -99,14 +98,12 @@ public class MessageReceived extends ListenerAdapter {
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
                 Attachments.cacheSticker(stic, author_id, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
-                Messages.cacheMessage(null, message_id, author_id, channel_id, createdDate);
                 System.out.println(logg + stic.getIconUrl());
             });
         }
         if (!event.getMessage().getAttachments().isEmpty()) {
             event.getMessage().getAttachments().forEach(attach -> {
                 Attachments.cacheAttachment(attach, message_id, channel_id, author_id, attach.getTimeCreated().toEpochSecond());
-                Messages.cacheMessage(null, message_id, author_id, channel_id, createdDate);
                 String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
                 try {
                     Files.createDirectories(Path.of(dir));

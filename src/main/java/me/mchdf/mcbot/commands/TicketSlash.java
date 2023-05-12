@@ -66,7 +66,7 @@ public class TicketSlash extends ListenerAdapter {
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
         EmbedBuilder builder = new EmbedBuilder()
-        .setTitle( "티켓 생성 완료")
+        .setTitle("티켓 생성 완료")
         .setDescription("요청하신 티켓 생성이 완료되었습니다.")
         .setColor(Color.GREEN)
         .setTimestamp(Instant.now());

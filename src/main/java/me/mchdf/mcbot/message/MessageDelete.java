@@ -52,8 +52,8 @@ public class MessageDelete extends ListenerAdapter {
 
             if (message == null) {
                 message = "None";
-                if (attachName.isEmpty()) {
-                    LOGGER.debug("메시지, 파일 존재하지 않음 (" + messageId + ")");
+                if (attachName == null) {
+                    LOGGER.debug("메시지, 파일 모두 존재하지 않음 (" + messageId + ")");
                     return;
                 }
             }
@@ -87,37 +87,38 @@ public class MessageDelete extends ListenerAdapter {
                     try {
                         String dir = msg_dir + "/" + attach;
                         File file = new File(dir);
-                        if (file.exists()) {
-                            switch (event.getGuild().getBoostTier()) {
-                                case TIER_2 -> {
-                                    // 50MB
-                                    if (file.length() > event.getGuild().getMaxFileSize()) {
-                                        LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>50MB)");
-                                    } else {
-                                        logCh.sendFiles(FileUpload.fromData(file)).queue();
-                                    }
-                                }
-                                case TIER_3 -> {
-                                    // 100MB
-                                    if (file.length() > event.getGuild().getMaxFileSize()) {
-                                        LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>100MB)");
-                                    } else {
-                                        logCh.sendFiles(FileUpload.fromData(file)).queue();
-                                    }
-                                }
-                                default -> {
-                                    // 8MB
-                                    if (file.length() > event.getGuild().getMaxFileSize()) {
-                                        LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>8MB)");
-                                    } else {
-                                        logCh.sendFiles(FileUpload.fromData(file)).queue();
-                                    }
+                        if (!file.exists()) {
+                            return;
+                        }
+                        switch (event.getGuild().getBoostTier()) {
+                            case TIER_2 -> {
+                                // 50MB
+                                if (file.length() > event.getGuild().getMaxFileSize()) {
+                                    LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>50MB) TIER_2");
+                                } else {
+                                    logCh.sendFiles(FileUpload.fromData(file)).queue();
                                 }
                             }
+                            case TIER_3 -> {
+                                // 100MB
+                                if (file.length() > event.getGuild().getMaxFileSize()) {
+                                    LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>100MB) TIER_3");
+                                } else {
+                                    logCh.sendFiles(FileUpload.fromData(file)).queue();
+                                }
+                            }
+                            default -> {
+                                // 8MB
+                                if (file.length() > event.getGuild().getMaxFileSize()) {
+                                    LOGGER.info("서버에 업로드 가능한 용량보다 큽니다. (>8MB) TIER_X");
+                                } else {
+                                    logCh.sendFiles(FileUpload.fromData(file)).queue();
+                                }
+                            }
+                        }
 
-                            if (file.delete()) {
-                                LOGGER.debug("파일 삭제 완료");
-                            }
+                        if (file.delete()) {
+                            LOGGER.debug("파일 삭제 완료");
                         }
                     } catch (Exception ignored) {
 
