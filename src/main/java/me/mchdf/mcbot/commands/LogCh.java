@@ -4,7 +4,7 @@ import java.awt.Color;
 import java.time.Instant;
 
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -33,9 +33,9 @@ public class LogCh extends ListenerAdapter {
                 .setColor(Color.CYAN)
                 .setTimestamp(Instant.now())
                 .setFooter("Powered By MCBOT");
-        GuildData guildData = GuildManager.getData().getGuildData(event.getGuild());
+        GuildData guildData = GuildDataManager.getData().getGuildData(event.getGuild());
 
-        if (guildData.getLogChannel() == null) {
+        if (guildData.setEntryLogChannel() == null) {
             log_main
                     .setDescription("현재 보고있는 채널을 로그 채널로 설정하는 작업이에요!\n로그 채널은 아래 설명된 작업을 수행하도록 설정될거에요!\n\n작업을 시작하려면 아래의 버튼을 눌러주세요!")
                     .addField("[ 멤버 입/퇴장 로그 ]", "서버에 입장하거나 퇴장하는 유저들이 어떤분들인지 알려드려요.", true)
@@ -46,7 +46,7 @@ public class LogCh extends ListenerAdapter {
                     Button.secondary("logCh_cancel", "조금만 더 생각해볼게요..").withEmoji(Emoji.fromUnicode("🤔"))
             ).setEphemeral(true).queue();
         } else {
-            TextChannel channel = guildData.getLogChannel();
+            TextChannel channel = guildData.setEntryLogChannel();
             log_main
                     .setDescription("현재 서버에 이미 로그 채널이 지정되어있어요.\n변경을 원하거나 삭제를 원하시면 아래의 버튼을 눌러 진행해주세요!")
                     .addField("[ 채널 ]", channel.getAsMention(), true)
@@ -112,8 +112,8 @@ public class LogCh extends ListenerAdapter {
     }
 
     public void setLogChannelConfirm(ButtonInteractionEvent event) {
-        GuildData guildData = GuildManager.getData().getGuildData(event.getGuild());
-        guildData.setLogChannel(event.getChannel().getId());
+        GuildData guildData = GuildDataManager.getData().getGuildData(event.getGuild());
+        guildData.setEntryLogChannel(event.getChannel().getId());
         LOGGER.info("로그 채널이 활성화됨 (" + event.getChannel().getId() + ")");
 
         MessageEmbed confirm = new EmbedBuilder()
@@ -122,8 +122,8 @@ public class LogCh extends ListenerAdapter {
                 .setTimestamp(Instant.now()).build();
         event.editMessageEmbeds(confirm).queue();
 
-        if (guildData.hasLogChannel()) {
-            TextChannel channel = guildData.getLogChannel();
+        if (guildData.hasEntryLogChannel()) {
+            TextChannel channel = guildData.setEntryLogChannel();
             MessageEmbed check = new EmbedBuilder()
                     .setTitle("로그 채널 확인!")
                     .setColor(Color.GREEN)
@@ -139,12 +139,12 @@ public class LogCh extends ListenerAdapter {
     }
 
     public void deleteLogChannelMain(ButtonInteractionEvent event) {
-        GuildData guildData = GuildManager.getData().getGuildData(event.getGuild());
+        GuildData guildData = GuildDataManager.getData().getGuildData(event.getGuild());
         EmbedBuilder embed = new EmbedBuilder()
                 .setTitle("로그 채널 삭제")
                 .setColor(Color.RED)
                 .setTimestamp(Instant.now());
-        if (!guildData.hasLogChannel()) {
+        if (!guildData.hasEntryLogChannel()) {
             embed.setDescription("해당 서버는 로그 채널이 존재하지 않습니다.");
             event.editMessageEmbeds(embed.build()).queue();
         } else {
@@ -157,8 +157,8 @@ public class LogCh extends ListenerAdapter {
     }
 
     public void deleteLogChannelConfirm(ButtonInteractionEvent event) {
-        GuildData guildData = GuildManager.getData().getGuildData(event.getGuild());
-        guildData.removeLogChannel();
+        GuildData guildData = GuildDataManager.getData().getGuildData(event.getGuild());
+        guildData.removeEntryLogChannel();
         event.getChannel().sendMessage("로그 채널 정보를 삭제하였어요! 더이상 로그를 띄우지 않을게요.").queue();
         event.editMessage("로그 채널 정보를 삭제하였어요! 더이상 로그를 띄우지 않을게요.").queue();
         LOGGER.info("로그 채널이 비활성화됨 (" + event.getChannel().getId() + ")");

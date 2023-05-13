@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.database.query.Attachments;
 import me.mchdf.mcbot.database.query.Messages;
 import me.mchdf.mcbot.database.query.MCUser;
@@ -34,7 +34,7 @@ public class MessageDelete extends ListenerAdapter {
             }
             LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
 
-            GuildData data = GuildManager.getData().getGuildData(event.getGuild());
+            GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
             if (!data.hasMessageDeleteLogChannel()) {
                 LOGGER.debug("메시지 삭제 로그 채널 없음 (" + event.getGuild().getId() + ")");
                 return;

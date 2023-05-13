@@ -1,7 +1,6 @@
 package me.mchdf.mcbot;
 
 import net.dv8tion.jda.api.Permission;
-import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

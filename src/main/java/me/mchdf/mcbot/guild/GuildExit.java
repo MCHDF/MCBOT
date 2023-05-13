@@ -14,7 +14,7 @@ public class GuildExit extends ListenerAdapter {
     @Override
     public void onGuildLeave(GuildLeaveEvent event) {
         MCGuild.deleteGuild(event.getGuild());
-        GuildManager.getData().removeGuildData(event.getGuild());
+        GuildDataManager.getData().removeGuildData(event.getGuild());
         LOGGER.info("봇이 길드에서 퇴장됨 (" + event.getGuild().getName() + ")");
     }
 }

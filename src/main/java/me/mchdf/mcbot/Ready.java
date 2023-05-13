@@ -8,7 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.task.SaveGuildData;
 import me.mchdf.mcbot.utils.Initializer;
 import me.mchdf.mcbot.utils.SwearFilter;
@@ -25,8 +25,8 @@ public class Ready extends ListenerAdapter {
         LOGGER.info(event.getJDA().getSelfUser().getAsTag() + " 준비 완료");
         PiSQL.loadData();
         Initializer.on();
-        GuildManager.getData().getGuilds().forEach(id -> {
-            GuildData guildData = GuildManager.getData().getGuildData(id);
+        GuildDataManager.getData().getGuilds().forEach(id -> {
+            GuildData guildData = GuildDataManager.getData().getGuildData(id);
             guildData.setSwearWords(SwearFilter.getSwearList());
             guildData.setSpamWords(SwearFilter.getSpamList());
             if (guildData.getCountChannelID() != null) {

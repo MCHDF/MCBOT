@@ -10,7 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.database.query.Attachments;
 import me.mchdf.mcbot.database.query.Messages;
 import me.mchdf.mcbot.database.query.Ticket;
@@ -44,7 +44,7 @@ public class MessageReceived extends ListenerAdapter {
         String author_id = event.getAuthor().getId();
         String author_name = event.getAuthor().getAsTag();
 
-        GuildData data = GuildManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
 
         if (!data.isAllowedCollectMessage()) {
             return;
@@ -79,7 +79,7 @@ public class MessageReceived extends ListenerAdapter {
 
         if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
             SwearMessageFilter.onZBC(event, data, message);
-        } else if (data.hasLogChannel() && data.hasFilterExceptionChannel()) {
+        } else if (data.hasEntryLogChannel() && data.hasFilterExceptionChannel()) {
             SwearMessageFilter.execute(event, data, message);
         }
 

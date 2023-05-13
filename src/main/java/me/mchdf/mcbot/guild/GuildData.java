@@ -13,12 +13,12 @@ public class GuildData {
 
     private final String guildId;
     private Guild guild;
-    private String logCh = null;
+    private String entryChannel = null;
     private String messageDeleteLogChannel = null;
     private String messageUpdateLogChannel = null;
     private String filterExceptionCh = null;
-    private String countCh = null;
-    private String countChTitle = null;
+    private String countChannel = null;
+    private String countChannelTitle = null;
     private int member_count;
     private boolean member_count_activate = false;
 
@@ -77,64 +77,72 @@ public class GuildData {
         this.member_count--;
     }
 
-    public void setLogChannel(long id) {
-        this.logCh = String.valueOf(id);
+    public void setEntryLogChannel(long id) {
+        this.entryChannel = String.valueOf(id);
     }
 
-    public void setLogChannel(String id) {
-        this.logCh = id;
+    public void setEntryLogChannel(String id) {
+        this.entryChannel = id;
     }
 
-    public void setLogChannel(TextChannel channel) {
-        this.logCh = channel.getId();
+    public void setEntryLogChannel(TextChannel channel) {
+        this.entryChannel = channel.getId();
     }
 
-    public TextChannel getLogChannel() {
-        if (this.logCh != null) {
-            return Main.bot.getTextChannelById(this.logCh);
+    public TextChannel setEntryLogChannel() {
+        if (this.entryChannel != null) {
+            return Main.bot.getTextChannelById(this.entryChannel);
         } else {
             return null;
         }
     }
 
-    public String getLogChannelID() {
-        if(this.logCh != null) {
-            return this.logCh;
+    public String getEntryLogChannelID() {
+        if (this.entryChannel != null) {
+            return this.entryChannel;
         } else {
             return null;
         }
     }
 
-    public void removeLogChannel() {
-        this.logCh = null;
+    public TextChannel getEntryLogChannel() {
+        if(this.entryChannel != null) {
+            return Main.bot.getTextChannelById(this.entryChannel);
+        } else {
+            return null;
+        }
     }
 
-    public boolean hasLogChannel() {
-        return this.logCh != null;
+    public void removeEntryLogChannel() {
+        this.entryChannel = null;
+    }
+
+    public boolean hasEntryLogChannel() {
+        return this.entryChannel != null;
     }
 
     public void setCountChannel(String id) {
-        this.countCh = id;
+        this.countChannel = id;
     }
 
     public void setCountChannel(long id) {
-        this.countCh = String.valueOf(id);
+        this.countChannel = String.valueOf(id);
     }
 
     public void setCountChannel(VoiceChannel channel) {
-        this.countCh = channel.getId();
+        this.countChannel = channel.getId();
     }
 
     public VoiceChannel getCountChannel() {
-        if (this.countCh != null) {
-            return Main.bot.getVoiceChannelById(this.countCh);
+        if (this.countChannel != null) {
+            return Main.bot.getVoiceChannelById(this.countChannel);
         } else {
             return null;
         }
     }
     public String getCountChannelID() {
-        if(this.countCh != null) {
-            return this.countCh;
+        if(this.countChannel != null) {
+            return this.countChannel;
         } else {
             return null;
         }
@@ -142,11 +150,11 @@ public class GuildData {
 
 
     public void removeCountChannel() {
-        this.countCh = null;
+        this.countChannel = null;
     }
 
     public boolean hasCountChannel() {
-        return this.countCh != null;
+        return this.countChannel != null;
     }
 
     public void setMessageDeleteLogChannel(String id) {
@@ -222,19 +230,19 @@ public class GuildData {
     }
 
     public void setCountChannelTitle(String title) {
-        this.countChTitle = title;
+        this.countChannelTitle = title;
     }
 
     public String getCountChannelTitle() {
-        if(this.countChTitle != null) {
-            return this.countChTitle;
+        if(this.countChannelTitle != null) {
+            return this.countChannelTitle;
         } else {
             return null;
         }
     }
 
     public void removeCountChannelTitle() {
-        this.countChTitle = null;
+        this.countChannelTitle = null;
     }
 
     public void setAllowCollectMessage() {

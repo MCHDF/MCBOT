@@ -1,7 +1,7 @@
 package me.mchdf.mcbot.forums;
 
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
@@ -24,10 +24,10 @@ public class ForumPostLog extends ListenerAdapter {
             return;
         }
 
-        GuildData data = GuildManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
 
-        if (data.hasLogChannel()) {
-            TextChannel logCh = data.getLogChannel();
+        if (data.hasEntryLogChannel()) {
+            TextChannel logCh = data.setEntryLogChannel();
             if (event.isFromGuild() && event.getChannelType().equals(ChannelType.FORUM)) {
                 logCh.sendMessage("포럼이 생성됨").queue();
             }
@@ -59,10 +59,10 @@ public class ForumPostLog extends ListenerAdapter {
             return;
         }
 
-        GuildData data = GuildManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
 
-        if (data.hasLogChannel()) {
-            TextChannel logCh = data.getLogChannel();
+        if (data.hasEntryLogChannel()) {
+            TextChannel logCh = data.setEntryLogChannel();
             if (event.isFromGuild() && event.getChannelType().equals(ChannelType.FORUM)) {
                 logCh.sendMessage("포럼이 삭제됨").queue();
             }

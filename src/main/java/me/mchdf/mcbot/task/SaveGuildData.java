@@ -3,7 +3,7 @@ package me.mchdf.mcbot.task;
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.User;
 import org.slf4j.Logger;
@@ -25,7 +25,7 @@ public class SaveGuildData {
         TimerTask timerTask = new TimerTask() {
             public void run() {
                 try {
-                    GuildManager guildManager = GuildManager.getData();
+                    GuildDataManager guildManager = GuildDataManager.getData();
                     guildManager.getGuilds().forEach(id -> {
                         GuildData data = guildManager.getGuildData(id);
                         Guild guild = guildManager.getGuild(id);
@@ -53,7 +53,7 @@ public class SaveGuildData {
                         "collect_message=? " +
                         "WHERE guild_id=?;")
         ) {
-            guild_config.setString(1, data.getLogChannelID());
+            guild_config.setString(1, data.getEntryLogChannelID());
             guild_config.setString(2, data.getMessageDeleteLogChannelID());
             guild_config.setString(3, data.getMessageUpdateLogChannelID());
             guild_config.setString(4, data.getFilterExceptionChannelID());

@@ -27,7 +27,7 @@ public class SwearMessageFilter {
                     .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
                     .addField("[ 유저 ]", event.getAuthor().getAsMention(), true)
                     .build();
-            data.getLogChannel().sendMessageEmbeds(embed).queue();
+            data.setEntryLogChannel().sendMessageEmbeds(embed).queue();
             event.getMessage().delete().queue();
         } else if (data.hasSwearList() && data.containsSpamWords(message)) {
             MessageEmbed embed = new EmbedBuilder().setTitle("필터링됨").setThumbnail(event.getAuthor().getAvatarUrl())
@@ -36,7 +36,7 @@ public class SwearMessageFilter {
                     .addField("[ 필터링된 단어 ]", "```" + data.getSwearWord(message) + "```", false)
                     .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
                     .addField("[ 유저 ]", event.getAuthor().getAsMention(), true).build();
-            data.getLogChannel().sendMessageEmbeds(embed).queue();
+            data.setEntryLogChannel().sendMessageEmbeds(embed).queue();
             event.getMessage().delete().queue();
         }
     }

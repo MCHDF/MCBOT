@@ -10,7 +10,7 @@ import java.util.List;
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildManager;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
@@ -22,7 +22,7 @@ public class MCGuild {
     private static final Logger LOGGER = LoggerFactory.getLogger(MCGuild.class);
 
     public static void initialize() {
-        GuildManager guildManager = GuildManager.getData();
+        GuildDataManager guildManager = GuildDataManager.getData();
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement("SELECT * FROM guild_config;", ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE);
@@ -37,7 +37,7 @@ public class MCGuild {
             while (rs.next()) {
                 GuildData guildData = new GuildData(rs.getString("guild_id"));
                 String guild_id = rs.getString("guild_id");
-                guildData.setLogChannel(rs.getString("logCh_id"));
+                guildData.setEntryLogChannel(rs.getString("logCh_id"));
                 guildData.setMessageDeleteLogChannel(rs.getString("msg_delete"));
                 guildData.setMessageUpdateLogChannel(rs.getString("msg_update"));
                 if (rs.getBoolean("collect_message")) {
@@ -48,11 +48,11 @@ public class MCGuild {
                 guildManager.addGuild(guild_id, guildData);
             }
             while (gRs.next()) {
-                GuildData data = GuildManager.getData().getGuildData(gRs.getString("id"));
+                GuildData data = GuildDataManager.getData().getGuildData(gRs.getString("id"));
                 data.setMemberCount(gRs.getInt("member_count"));
             }
             while (countCh.next()) {
-                GuildData data = GuildManager.getData().getGuildData(countCh.getString("id"));
+                GuildData data = GuildDataManager.getData().getGuildData(countCh.getString("id"));
                 data.setCountChannel(countCh.getString("channel_id"));
                 data.setCountChannelTitle(countCh.getString("channel_title"));
                 data.setMemberCountActivate(countCh.getBoolean("activation"));

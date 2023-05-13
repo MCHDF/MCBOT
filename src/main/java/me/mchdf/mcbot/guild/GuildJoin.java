@@ -15,7 +15,7 @@ public class GuildJoin extends ListenerAdapter {
     public void onGuildJoin(GuildJoinEvent event) {
         MCGuild.cacheGuild(event.getGuild());
         GuildData guildData = new GuildData(event.getGuild());
-        GuildManager.getData().addGuild(event.getGuild(), guildData);
+        GuildDataManager.getData().addGuild(event.getGuild(), guildData);
         LOGGER.info("봇이 새로운 길드에 가입됨. ('" + event.getGuild().getName() + "')");
     }
 }

@@ -17,8 +17,6 @@ import java.sql.SQLException;
 
 public class GuildDataManualSave extends ListenerAdapter {
 
-    /* This Command only the owner can use it */
-
     private static final Logger LOGGER = LoggerFactory.getLogger(GuildDataManualSave.class);
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
@@ -54,17 +52,17 @@ public class GuildDataManualSave extends ListenerAdapter {
 
         ) {
             LOGGER.info("Guild Data Saving to MCBOT Database..");
-            GuildManager guildManager = GuildManager.getData();
+            GuildDataManager guildManager = GuildDataManager.getData();
             for (String id : guildManager.getGuilds()) {
                 GuildData data = guildManager.getGuildData(id);
                 Guild guild = guildManager.getGuild(id);
                 User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
-                guild_config.setString(1, data.getLogChannelID());
-                guild_config.setString(4, data.getMessageDeleteLogChannelID());
-                guild_config.setString(5, data.getMessageUpdateLogChannelID());
-                guild_config.setString(6, data.getFilterExceptionChannelID());
-                guild_config.setBoolean(7, data.isAllowedCollectMessage());
-                guild_config.setString(8, data.getID());
+                guild_config.setString(1, data.getEntryLogChannelID());
+                guild_config.setString(2, data.getMessageDeleteLogChannelID());
+                guild_config.setString(3, data.getMessageUpdateLogChannelID());
+                guild_config.setString(4, data.getFilterExceptionChannelID());
+                guild_config.setBoolean(5, data.isAllowedCollectMessage());
+                guild_config.setString(6, data.getID());
                 guild_config.executeUpdate();
 
                 guild_data.setString(1, guild.getName());
