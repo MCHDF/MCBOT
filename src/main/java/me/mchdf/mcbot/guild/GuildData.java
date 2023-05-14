@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import me.mchdf.mcbot.Main;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.IMentionable;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 
@@ -29,6 +31,9 @@ public class GuildData {
 
     private List<String> swearWords = null;
     private List<String> spamWords = null;
+
+    private ObjectList<IMentionable> tmpIMentionablesRoleList = null;
+    private String tmpRoleSet = null;
 
     public GuildData(Guild guild) {
         this.guildId = guild.getId();
@@ -402,5 +407,41 @@ public class GuildData {
 
     public boolean hasTicketThread() {
         return this.ticketTh != null ? true : false;
+    }
+
+    public void setTmpIMentionablesRoleList(ObjectList<IMentionable> list) {
+        this.tmpIMentionablesRoleList = list;
+    }
+
+    public ObjectList<IMentionable> getTmpIMentionablesRoleList() {
+        return this.tmpIMentionablesRoleList;
+    }
+
+    public boolean cleanTmpIMentionablesRoleList() {
+        try {
+            this.tmpIMentionablesRoleList = null;
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    public void setTmpRoleSet(String set) {
+        this.tmpRoleSet = set;
+    }
+
+    public String getTmpRoleSet() {
+        return this.tmpRoleSet;
+    }
+
+    public boolean cleanTmpRoleSet() {
+        try {
+            this.tmpRoleSet = null;
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }
