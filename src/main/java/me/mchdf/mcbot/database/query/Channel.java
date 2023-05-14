@@ -7,18 +7,29 @@ import java.sql.PreparedStatement;
 
 public class Channel {
 
-    public static void channelDelete(String id) {
+
+    public static void updateEntryLogChannel(String guildId, String channelId) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("DELETE FROM message WHERE channel = ?;");
-                PreparedStatement statement2 = connection.prepareStatement("DELETE FROM message WHERE channel = ?;")
-                ) {
-            statement.setString(1,id);
-            statement.execute();
-            statement2.setString(1, id);
-            statement2.execute();
+                PreparedStatement statement = connection.prepareStatement("UPDATE guild_config SET logCh_id = ? WHERE guild_id = ?;")
+        ) {
+            statement.setString(1, channelId);
+            statement.setString(2, guildId);
+            statement.executeUpdate();
         } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 
+    public static void removeEntryLogChannel(String guildId) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("UPDATE guild_config SET logCh_id=null WHERE guild_id = ?;")
+        ) {
+            statement.setString(1, guildId);
+            statement.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 }
