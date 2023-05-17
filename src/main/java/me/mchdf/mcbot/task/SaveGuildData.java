@@ -26,9 +26,9 @@ public class SaveGuildData {
             public void run() {
                 try {
                     GuildDataManager guildManager = GuildDataManager.getData();
-                    guildManager.getGuilds().forEach(id -> {
-                        GuildData data = guildManager.getGuildData(id);
-                        Guild guild = guildManager.getGuild(id);
+                    guildManager.getGuildList().forEach(id -> {
+                        GuildData data = guildManager.fromGuild(id);
+                        Guild guild = guildManager.getGuildList(id);
                         saveConfigPerGuild(data);
                         saveGuildData(guild);
                         saveCountConfig(data);

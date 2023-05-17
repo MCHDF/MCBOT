@@ -25,8 +25,8 @@ public class Ready extends ListenerAdapter {
         LOGGER.info(event.getJDA().getSelfUser().getAsTag() + " 준비 완료");
         PiSQL.loadData();
         Initializer.on();
-        GuildDataManager.getData().getGuilds().forEach(id -> {
-            GuildData guildData = GuildDataManager.getData().getGuildData(id);
+        GuildDataManager.getData().getGuildList().forEach(id -> {
+            GuildData guildData = GuildDataManager.getData().fromGuild(id);
             guildData.setSwearWords(SwearFilter.getSwearList());
             guildData.setSpamWords(SwearFilter.getSpamList());
             if (guildData.getCountChannelID() != null) {

@@ -48,11 +48,11 @@ public class MCGuild {
                 guildManager.addGuild(guild_id, guildData);
             }
             while (gRs.next()) {
-                GuildData data = GuildDataManager.getData().getGuildData(gRs.getString("id"));
+                GuildData data = GuildDataManager.getData().fromGuild(gRs.getString("id"));
                 data.setMemberCount(gRs.getInt("member_count"));
             }
             while (countCh.next()) {
-                GuildData data = GuildDataManager.getData().getGuildData(countCh.getString("id"));
+                GuildData data = GuildDataManager.getData().fromGuild(countCh.getString("id"));
                 data.setCountChannel(countCh.getString("channel_id"));
                 data.setCountChannelTitle(countCh.getString("channel_title"));
                 data.setMemberCountActivate(countCh.getBoolean("activation"));

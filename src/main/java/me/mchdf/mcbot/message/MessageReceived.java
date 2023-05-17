@@ -14,7 +14,6 @@ import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.database.query.Attachments;
 import me.mchdf.mcbot.database.query.Messages;
 import me.mchdf.mcbot.database.query.Ticket;
-import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -44,7 +43,7 @@ public class MessageReceived extends ListenerAdapter {
         String author_id = event.getAuthor().getId();
         String author_name = event.getAuthor().getAsTag();
 
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
         if (!data.isAllowedCollectMessage()) {
             return;
@@ -77,9 +76,7 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
-            SwearMessageFilter.onZBC(event, data, message);
-        } else if (data.hasEntryLogChannel() && data.hasFilterExceptionChannel()) {
+        if (data.hasEntryLogChannel() && data.hasFilterExceptionChannel()) {
             SwearMessageFilter.execute(event, data, message);
         }
 

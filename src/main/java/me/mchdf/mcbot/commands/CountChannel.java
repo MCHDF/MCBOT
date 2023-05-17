@@ -75,7 +75,7 @@ public class CountChannel extends ListenerAdapter {
             //  값을 가져오는 방법을 알아야함
             LOGGER.info(event.getValues().get(0).getId());
             VoiceChannel channel = event.getGuild().getVoiceChannelById(event.getValues().get(0).getId());
-            GuildData data = GuildDataManager.getData().getGuildData(event.getGuild().getId());
+            GuildData data = GuildDataManager.getData().fromGuild(event.getGuild().getId());
             data.setCountChannel(channel);
             channel.getManager().setName(data.getCountChannelTitle() + " " + data.getMemberCount()).queue();
             event.editMessageEmbeds(
@@ -91,7 +91,7 @@ public class CountChannel extends ListenerAdapter {
     }
 
     public void onCountChannelSetting(SlashCommandInteractionEvent event) {
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         MessageEmbed embed = new EmbedBuilder()
                 .setTitle("멤버 카운트 채널 설정")
                 .setDescription("아래의 메뉴에서 멤버 카운트를 표시할 채널(음성)을 선택하거나, 새로 만들 수 있습니다.")
@@ -118,7 +118,7 @@ public class CountChannel extends ListenerAdapter {
 
     public void onCountChannelCheck(SlashCommandInteractionEvent event) {
         EmbedBuilder embed = new EmbedBuilder();
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         embed
                 .setTitle("Member Counting")
                 .setTimestamp(Instant.now());
@@ -137,7 +137,7 @@ public class CountChannel extends ListenerAdapter {
     }
 
     public void onCountChannelDelete(SlashCommandInteractionEvent event) {
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         EmbedBuilder embed = new EmbedBuilder();
         embed.setTitle("Member Counting Channel Delete")
                 .setTimestamp(Instant.now());
@@ -158,7 +158,7 @@ public class CountChannel extends ListenerAdapter {
     }
 
     public void onCountChannelChange(SlashCommandInteractionEvent event) {
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         if (data.hasCountChannel()) {
             event.replyEmbeds(
                     new EmbedBuilder()
@@ -180,7 +180,7 @@ public class CountChannel extends ListenerAdapter {
     }
 
     public void onCountChannelChangeName(SlashCommandInteractionEvent event) {
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         TextInput input = TextInput.create(INPUT_CHANNEL_TITLE, "변경할 채널 이름", TextInputStyle.SHORT)
                 .setRequired(true)
                 .setPlaceholder("ex) 유저 수 : ").build();
@@ -204,7 +204,7 @@ public class CountChannel extends ListenerAdapter {
     public void onModalInteraction(ModalInteractionEvent event) {
         if (event.getModalId().equals("modal:count_change_title")) {
             String title = event.getValue(INPUT_CHANNEL_TITLE).getAsString().replace("'", "\\'").replace("\"", "\\\"");
-            GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+            GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
             data.setCountChannelTitle(title);
             VoiceChannel vChannel = data.getCountChannel();
             MessageEmbed embed = new EmbedBuilder()

@@ -19,7 +19,7 @@ public class GuildMemberAdd extends ListenerAdapter {
 
     @Override
     public void onGuildMemberJoin(@NotNull GuildMemberJoinEvent event) {
-        GuildData guildData = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData guildData = GuildDataManager.getData().fromGuild(event.getGuild());
         TextChannel logChannel = guildData.setEntryLogChannel();
         VoiceChannel countChannel = guildData.getCountChannel();
         if (logChannel != null) {

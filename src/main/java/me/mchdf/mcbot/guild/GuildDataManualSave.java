@@ -53,9 +53,9 @@ public class GuildDataManualSave extends ListenerAdapter {
         ) {
             LOGGER.info("Guild Data Saving to MCBOT Database..");
             GuildDataManager guildManager = GuildDataManager.getData();
-            for (String id : guildManager.getGuilds()) {
-                GuildData data = guildManager.getGuildData(id);
-                Guild guild = guildManager.getGuild(id);
+            for (String id : guildManager.getGuildList()) {
+                GuildData data = guildManager.fromGuild(id);
+                Guild guild = guildManager.getGuildList(id);
                 User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
                 guild_config.setString(1, data.getEntryLogChannelID());
                 guild_config.setString(2, data.getMessageDeleteLogChannelID());

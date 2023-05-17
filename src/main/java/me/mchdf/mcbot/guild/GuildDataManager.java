@@ -46,15 +46,15 @@ public class GuildDataManager {
         this.guildList.remove(guild.getId());
     }
 
-    public GuildData getGuildData(String id) {
+    public GuildData fromGuild(String id) {
         return this.guildMap.get(id);
     }
 
-    public GuildData getGuildData(long id) {
+    public GuildData fromGuild(long id) {
         return this.guildMap.get(String.valueOf(id));
     }
 
-    public GuildData getGuildData(Guild guild) {
+    public GuildData fromGuild(Guild guild) {
         return this.guildMap.get(guild.getId());
     }
 
@@ -82,11 +82,11 @@ public class GuildDataManager {
         return this.guildMap.containsKey(guild.getId());
     }
 
-    public List<String> getGuilds() {
+    public List<String> getGuildList() {
         return this.guildList;
     }
 
-    public Guild getGuild(String id) {
+    public Guild getGuildList(String id) {
         Guild guild = null;
         try {
             guild = Main.bot.getGuildById(id);

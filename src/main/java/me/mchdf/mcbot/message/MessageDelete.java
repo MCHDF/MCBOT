@@ -34,7 +34,7 @@ public class MessageDelete extends ListenerAdapter {
             }
             LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
 
-            GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+            GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
             if (!data.hasMessageDeleteLogChannel()) {
                 LOGGER.debug("메시지 삭제 로그 채널 없음 (" + event.getGuild().getId() + ")");
                 return;

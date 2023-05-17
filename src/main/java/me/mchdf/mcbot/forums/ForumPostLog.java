@@ -24,7 +24,7 @@ public class ForumPostLog extends ListenerAdapter {
             return;
         }
 
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
         if (data.hasEntryLogChannel()) {
             TextChannel logCh = data.setEntryLogChannel();
@@ -59,7 +59,7 @@ public class ForumPostLog extends ListenerAdapter {
             return;
         }
 
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
         if (data.hasEntryLogChannel()) {
             TextChannel logCh = data.setEntryLogChannel();
