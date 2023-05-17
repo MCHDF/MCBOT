@@ -5,7 +5,7 @@ import me.mchdf.mcbot.commands.ChatClear;
 import me.mchdf.mcbot.commands.CountChannel;
 import me.mchdf.mcbot.commands.GuildInfo;
 import me.mchdf.mcbot.commands.Help;
-import me.mchdf.mcbot.commands.LogCh;
+import me.mchdf.mcbot.commands.LogChannelManager;
 import me.mchdf.mcbot.commands.Maintenance;
 import me.mchdf.mcbot.commands.MessageLog;
 import me.mchdf.mcbot.commands.OneShot;
@@ -26,6 +26,8 @@ import me.mchdf.mcbot.guild.GuildJoin;
 import me.mchdf.mcbot.guild.GuildExit;
 import me.mchdf.mcbot.guild.GuildMemberAdd;
 import me.mchdf.mcbot.guild.GuildMemberRemove;
+import me.mchdf.mcbot.log.EntryChannel;
+import me.mchdf.mcbot.log.MessageLogChannel;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.database.PiSQL;
 import me.mchdf.mcbot.message.MessageReceived;
@@ -106,7 +108,9 @@ public final class Main extends ListenerAdapter {
 
                 // Moderate
                 .addEventListeners(
-                        new LogCh(),
+                        new LogChannelManager(),
+                        new EntryChannel(),
+                        new MessageLogChannel(),
                         new CountChannel(),
                         new MessageLog(),
                         new GuildDataManualSave(),

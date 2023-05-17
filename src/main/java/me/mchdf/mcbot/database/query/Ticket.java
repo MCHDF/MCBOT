@@ -9,6 +9,7 @@ import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.database.SQLQuery;
 import me.mchdf.mcbot.utils.TicketType;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
@@ -39,8 +40,6 @@ public class Ticket {
     }
 
     private static void closeByButton0(ButtonInteractionEvent event, ThreadChannel thread) {
-        Role admin = event.getGuild().getRoleById("671989651484966912");
-        Role staff = event.getGuild().getRoleById("671990343780270090");
         Member member = event.getMember();
         TextChannel channel = event.getChannel().asTextChannel();
 
@@ -48,10 +47,7 @@ public class Ticket {
             thread.getManager().setArchived(false).setLocked(false).queue();
         }
 
-        boolean isAdmin = event.getMember().getRoles().contains(admin);
-        boolean isStaff = event.getMember().getRoles().contains(staff);
-
-        if (isAdmin || isStaff) {
+        if (event.getMember().getPermissions().contains(Permission.MESSAGE_MANAGE)) {
             String thread_close;
             if (member.getNickname() != null) {
                 thread_close = "**운영진 " + member.getNickname() + "(" + member.getUser().getAsTag() + ")님이 티켓을 닫았습니다.**";

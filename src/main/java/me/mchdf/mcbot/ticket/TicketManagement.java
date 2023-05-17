@@ -132,11 +132,15 @@ public class TicketManagement extends ListenerAdapter {
         };
 
         Category category = event.getGuild().getCategoryById("848908054569418782");
+
         return event.getGuild().createTextChannel(name)
                 .setParent(category)
                 .clearPermissionOverrides()
                 .syncPermissionOverrides()
-                .addRolePermissionOverride(event.getGuild().getRoleById("671990343780270090").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
+                .addRolePermissionOverride(event.getGuild().getRoleById("534588186546929679").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
+                .addRolePermissionOverride(event.getGuild().getRoleById("869524858663493632").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
+                .addRolePermissionOverride(event.getGuild().getRoleById("679015675221770282").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
+                .addRolePermissionOverride(event.getGuild().getRoleById("679014559373066240").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
                 .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
                 .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
                 .complete();

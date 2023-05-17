@@ -20,6 +20,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu;
 
@@ -27,8 +28,10 @@ public class EntryChannel extends ListenerAdapter {
 
     public static Button cancel = Button.danger("btn:entryCh_cancel", "취소").withEmoji(Emoji.fromUnicode("❌"));
 
-    public static void showEntrySettingInterface(SlashCommandInteractionEvent event, GuildData data) {
+    public static void showEntrySettingInterface(SlashCommandInteractionEvent event) {
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         EmbedBuilder builder = new EmbedBuilder();
+
         builder
                 .setTitle("서버 입퇴장 로그 설정")
                 .setColor(Color.CYAN)
@@ -43,12 +46,12 @@ public class EntryChannel extends ListenerAdapter {
             Button re_set = Button.primary("btn:entryCh_reset", "채널 재설정").withEmoji(Emoji.fromUnicode("🔄"));
             Button remove = Button.danger("btn:entryCh_remove", "채널 비활성화").withEmoji(Emoji.fromUnicode("🗑️"));
             Button reRole = Button.primary("btn:entryCh_re_role", "역할 재설정").withEmoji(Emoji.fromUnicode("🔄"));
-            event.replyEmbeds(builder.build()).addActionRow(re_set, reRole, remove, cancel).queue();
+            event.replyEmbeds(builder.build()).addActionRow(re_set, reRole, remove, cancel).setEphemeral(true).queue();
         } else {
             builder
                     .addField("[ 현재 설정된 채널 ]", "채널이 설정되어있지 않습니다.", true);
             Button create = Button.primary("btn:entryCh_set", "채널 설정").withEmoji(Emoji.fromUnicode("🛠️"));
-            event.replyEmbeds(builder.build()).addActionRow(create, cancel).queue();
+            event.replyEmbeds(builder.build()).addActionRow(create, cancel).setEphemeral(true).queue();
         }
     }
 
@@ -60,11 +63,20 @@ public class EntryChannel extends ListenerAdapter {
         switch (event.getComponentId()) {
             case "btn:entryCh_reset", "btn:entryCh_set" -> setEntryLogChannel(event);
             case "btn:entryCh_re_role", "btn:entryCh_role_set" -> setEntryLogRole(event);
-            case "btn:entryCh_role_set_confirm" ->
-                    confirmEntryLogRole(event, GuildDataManager.getData().getGuildData(event.getGuild()).getTmpIMentionablesRoleList());
-            case "btn:entryCh_remove" ->
-                    removeEntryLogChannel(event, GuildDataManager.getData().getGuildData(event.getGuild()));
-            case "btn:sntryCh_cancel" -> event.editMessage("**설정을 취소하였습니다**").setComponents().queue();
+            case "btn:entryCh_role_set_confirm" -> confirmEntryLogRole(event, GuildDataManager.getData().fromGuild(event.getGuild()).getTmpIMentionablesRoleList());
+            case "btn:entryCh_remove" -> removeEntryLogChannel(event, GuildDataManager.getData().fromGuild(event.getGuild()));
+            case "btn:entryCh_rm_confirm" -> confirmRemoveEntryLogChannel(event);
+            case "btn:entryCh_cancel" -> {
+                GuildDataManager.getData().fromGuild(event.getGuild()).cleanTmpIMentionablesRoleList();
+                GuildDataManager.getData().fromGuild(event.getGuild()).cleanTmpRoleSet();
+                event.editMessageEmbeds(
+                        new EmbedBuilder()
+                                .setTitle("취소")
+                                .setDescription("명령을 취소하였습니다.")
+                                .setColor(Color.decode("#FF4464"))
+                                .build()
+                ).setComponents().queue();
+            }
         }
     }
 
@@ -76,13 +88,16 @@ public class EntryChannel extends ListenerAdapter {
     public void onEntitySelectInteraction(EntitySelectInteractionEvent event) {
         switch (event.getComponentId()) {
             case "menu:entryCh_setter" ->
-                    activeEntryLogChannel(event, GuildDataManager.getData().getGuildData(event.getGuild()));
+                    activeEntryLogChannel(event, GuildDataManager.getData().fromGuild(event.getGuild()));
             case "menu:entryCh_role_setter" -> {
                 StringBuilder sBuilder = new StringBuilder();
-                event.getValues().forEach(imentionable -> {
-                    sBuilder.append(imentionable.getAsMention().replaceAll("[^\\d]", ""));
+                event.getValues().forEach(iMentionable -> {
+                    sBuilder.append(iMentionable.getAsMention());
                 });
-                GuildDataManager.getData().getGuildData(event.getGuild()).setTmpRoleSet(sBuilder.toString());
+                ObjectList<IMentionable> iMentionables = new ObjectArrayList<>();
+                iMentionables.addAll(event.getValues());
+
+                GuildDataManager.getData().fromGuild(event.getGuild()).setTmpIMentionablesRoleList(iMentionables);
                 EmbedBuilder builder = new EmbedBuilder();
                 builder
                         .setTitle("서버 입퇴장 로그 설정")
@@ -102,6 +117,7 @@ public class EntryChannel extends ListenerAdapter {
     public static void setEntryLogChannel(ButtonInteractionEvent event) {
         EntitySelectMenu.Builder menu = EntitySelectMenu.create("menu:entryCh_setter", EntitySelectMenu.SelectTarget.CHANNEL);
         EmbedBuilder builder = new EmbedBuilder();
+
         builder
                 .setTitle("서버 입퇴장 로그 설정")
                 .setColor(Color.YELLOW)
@@ -109,7 +125,8 @@ public class EntryChannel extends ListenerAdapter {
                 .setFooter(event.getGuild().getName())
                 .setThumbnail(event.getGuild().getIconUrl())
                 .setDescription("유저들의 입퇴장 로그를 표시할 채널을 선택해주세요!");
-        event.editMessageEmbeds(builder.build()).setActionRow(menu.build(), cancel).queue();
+
+        event.editMessageEmbeds(builder.build()).setActionRow(menu.build()).queue();
     }
 
     public static void activeEntryLogChannel(EntitySelectInteractionEvent event, GuildData data) {
@@ -127,6 +144,7 @@ public class EntryChannel extends ListenerAdapter {
                     .addField("[ 채널 ]", channel.getAsMention(), true);
             event.editMessageEmbeds(builder.build()).setComponents().queue();
             channel.sendMessageEmbeds(
+
                     new EmbedBuilder()
                             .setTitle("환영합니다! (채널 확인용)")
                             .addField("[ 이름 ]", "로그 채널 관리자", true)
@@ -134,6 +152,7 @@ public class EntryChannel extends ListenerAdapter {
                             .setThumbnail(Main.bot.getSelfUser().getAvatarUrl())
                             .setFooter(event.getGuild().getName())
                             .setTimestamp(Instant.now())
+                            .setColor(Color.GREEN)
                             .build(),
                     new EmbedBuilder()
                             .setTitle("안녕히가세요...(채널 확인용)")
@@ -143,7 +162,9 @@ public class EntryChannel extends ListenerAdapter {
                             .setThumbnail(Main.bot.getSelfUser().getAvatarUrl())
                             .addField("[ 이름 ]", "로그 채널 관리자", true)
                             .addField("[ 태그 ]", Main.bot.getSelfUser().getAsMention(), true)
-                            .build()).queue();
+                            .build()
+            ).queue();
+
         } catch (Exception e) {
             event.editMessage("명령 처리도중에 문제가 발생하였습니다.\n```" + e.getStackTrace() + "```").queue();
         }
@@ -160,12 +181,16 @@ public class EntryChannel extends ListenerAdapter {
                 .setFooter(event.getGuild().getName())
                 .setThumbnail(event.getGuild().getIconUrl())
                 .setDescription("로그 채널을 열람할 수 있는 역할을 지정해주세요! (최대 25개)");
-        event.editMessageEmbeds(builder.build()).setActionRow(menu.build(), confirm, cancel).queue();
+
+        event.editMessageEmbeds(builder.build()).setComponents(
+                ActionRow.of(menu.build()), ActionRow.of(confirm, cancel)
+        ).queue();
     }
 
     public static void confirmEntryLogRole(ButtonInteractionEvent event, ObjectList<IMentionable> list) {
-        GuildData data = GuildDataManager.getData().getGuildData(event.getGuild());
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         EmbedBuilder builder = new EmbedBuilder();
+
         builder
                 .setTitle("서버 입퇴장 로그 설정")
                 .setColor(Color.GREEN)
@@ -173,6 +198,7 @@ public class EntryChannel extends ListenerAdapter {
                 .setFooter(event.getGuild().getName())
                 .setThumbnail(event.getGuild().getIconUrl())
                 .setDescription("로그 채널을 열람 할 수 있는 역할을 지정하였습니다.");
+
         StringBuilder sBuilder = new StringBuilder();
         ObjectList<Role> roles = new ObjectArrayList<>();
         list.forEach(imentionable -> {
@@ -194,6 +220,7 @@ public class EntryChannel extends ListenerAdapter {
 
     public static void removeEntryLogChannel(ButtonInteractionEvent event, GuildData data) {
         EmbedBuilder builder = new EmbedBuilder();
+
         builder
                 .setTitle("서버 입퇴장 로그 비활성화")
                 .setColor(Color.RED)
@@ -202,8 +229,10 @@ public class EntryChannel extends ListenerAdapter {
                 .setThumbnail(event.getGuild().getIconUrl())
                 .setDescription("현재 설정된 채널을 비활성화 하시겠습니까?\n_다시 활성화를 하기 위해서는 채널을 다시 설정하여야합니다._")
                 .addField("[ 현재 설정된 채널 ]", data.getEntryLogChannel().getAsMention(), true);
+
         event.editMessageEmbeds(builder.build()).setActionRow(
-                Button.danger("btn:entryCh_rm_confirm", "비활성화").withEmoji(Emoji.fromUnicode("❌")), cancel).queue();
+                Button.danger("btn:entryCh_rm_confirm", "비활성화").withEmoji(Emoji.fromUnicode("❌")), cancel
+        ).queue();
     }
 
     public static void confirmRemoveEntryLogChannel(ButtonInteractionEvent event) {
@@ -218,7 +247,7 @@ public class EntryChannel extends ListenerAdapter {
                 .setDescription("입퇴장 로그 채널의 비활성화를 완료하였습니다.");
 
         event.editMessageEmbeds(builder.build()).setComponents().queue();
-        GuildDataManager.getData().getGuildData(event.getGuild().getId()).removeEntryLogChannel();
+        GuildDataManager.getData().fromGuild(event.getGuild().getId()).removeEntryLogChannel();
         Channel.removeEntryLogChannel(event.getGuild().getId());
 
     }

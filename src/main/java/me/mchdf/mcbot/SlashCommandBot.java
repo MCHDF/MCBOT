@@ -31,8 +31,16 @@ public class SlashCommandBot {
                 Commands.slash("status", "MCBOT Server Status"),
                 Commands.slash("love", "두구두구두구").setGuildOnly(true),
                 Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
-                        .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")).setGuildOnly(true),
-                Commands.slash("set-log","각종 로그 채널을 관리합니다.")
+                        .addOptions(
+                                new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")
+                        ).setGuildOnly(true),
+                Commands.slash("log","리메이크 중인 기능입니다.")
+                        .addOptions(
+                                new OptionData(OptionType.STRING, "type", "설정을 시작할 로그 유형을 선택해주세요.")
+                                        .addChoice("입퇴장", "log_entry")
+                                        .addChoice("메시지", "log_message")
+                                        .setRequired(true)
+                        )
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("카운트채널", "멤버 카운트 채널에 대한 설정을 진행합니다.")
