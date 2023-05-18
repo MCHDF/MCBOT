@@ -76,7 +76,11 @@ public class SlashCommandBot {
                         .addChoice("이용 정지 소명", "slash:type:ticket:hansei")
                         .addChoice("채팅 정지", "slash:type:ticket:chat")
                         .setRequired(true)
-                )
+                ),
+                Commands.slash("ticket-start", "티켓")
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS))
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .setGuildOnly(true)
         ).queue();
         
         LOGGER.info("Slash Command Initialize Done!");

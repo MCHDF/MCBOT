@@ -17,6 +17,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -32,52 +33,40 @@ public class TicketManagement extends ListenerAdapter {
     private static Button closeBtn;
 
     @Override
-    public void onMessageReceived(@NotNull MessageReceivedEvent event) {
-
-        if (event.getAuthor().isBot() || event.isWebhookMessage() || !event.isFromGuild()) {
+    public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
+        if (!event.isFromGuild()) {
             return;
         }
 
-        if (event.isFromThread()) {
-            return;
-        }
-
-        if (!event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
-            return;
-        }
-
-        String message = event.getMessage().getContentDisplay();
         MessageChannel channel = event.getChannel();
 
         // 티켓 서비스 시작 명령어
-        if (message.equals(".ticket-start")) {
-            event.getMessage().delete().queue();
-            if (!event.getMember().hasPermission(Permission.MODERATE_MEMBERS)) {
-                return;
+        if (event.getName().equals("ticket-start")) {
+            if (event.getMember().hasPermission(Permission.MODERATE_MEMBERS) || event.getMember().hasPermission(Permission.ADMINISTRATOR)) {
+                EmbedBuilder builder = new EmbedBuilder()
+                        .setTitle("CounterOnline Ticket Support")
+                        .setColor(Color.GREEN)
+                        .setDescription("""
+                                디스코드 티켓 문의 채널에 오신것을 환영합니다!
+                                티켓 서비스는 플레이어분의 문의를 다른 문의와 섞이지 않게 하여 좀 더 정확하고 빠른 확인 및 답변을 제공하고 있습니다.
+                                서비스를 이용하시기 전에, 아래의 유의 사항을 확인 하시기 바랍니다!""")
+                        .addField("[ 유의사항 ]", """
+                                 - 서버와 관련되지 않는 문의를 하거나 서비스를 오남용 하는 경우, 게임정지 및 디스코드 인증 회수 처리합니다.
+                                 - 정지 해제를 위한 소명문 제출은 `이용 정지 소명`을 이용해주시기 바랍니다.
+                                 - 채팅 정지로 인한 문제는 `채팅 정지 문의`를 이용해주시기 바랍니다.\
+                                """, false)
+                        .addField("[ 📩 ]", "일반 문의", true)
+                        .addField("[ 📝 ]", "이용 정지 소명", true)
+                        .addField("[ 😶 ]", "채팅 정지 문의", true)
+                        .setFooter("Powered By MCBOT");
+                channel.sendMessageEmbeds(builder.build())
+                        .setActionRow(
+                                Button.primary("btn:manage:ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
+                                Button.primary("btn:manage:ticket-hansei", "이용 정지 소명").withEmoji(Emoji.fromUnicode("📝")),
+                                Button.primary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶")))
+                        .queue();
+                event.reply("티켓 안내문 생성이 완료되었습니다.").setEphemeral(true).queue();
             }
-            EmbedBuilder builder = new EmbedBuilder()
-                    .setTitle("CounterOnline Ticket Support")
-                    .setColor(Color.GREEN)
-                    .setDescription("""
-                            디스코드 티켓 문의 채널에 오신것을 환영합니다!
-                            티켓 서비스는 플레이어분의 문의를 다른 문의와 섞이지 않게 하여 좀 더 정확하고 빠른 확인 및 답변을 제공하고 있습니다.
-                            서비스를 이용하시기 전에, 아래의 유의 사항을 확인 하시기 바랍니다!""")
-                    .addField("[ 유의사항 ]", """
-                             - 서버와 관련되지 않는 문의를 하거나 서비스를 오남용 하는 경우, 게임정지 및 디스코드 인증 회수 처리합니다.
-                             - 정지 해제를 위한 소명문 제출은 `이용 정지 소명`를 이용해주시기 바랍니다.
-                             - 채팅 정지로 인한 문제는 `채팅 정지 문의`를 이용해주시기 바랍니다.\
-                            """, false)
-                    .addField("[ 📩 ]", "일반 문의", true)
-                    .addField("[ 📝 ]", "이용 정지 소명", true)
-                    .addField("[ 😶 ]", "채팅 정지 문의", true)
-                    .setFooter("Powered By MCBOT");
-            channel.sendMessageEmbeds(builder.build())
-                    .setActionRow(
-                            Button.primary("btn:manage:ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
-                            Button.primary("btn:manage:ticket-hansei", "이용 정지 소명").withEmoji(Emoji.fromUnicode("📝")),
-                            Button.primary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶")))
-                    .queue();
-
         }
     }
 
@@ -95,18 +84,18 @@ public class TicketManagement extends ListenerAdapter {
 
         switch (button) {
             case "btn:manage:ticket-support" -> event.replyEmbeds(checker).addActionRow(
-                    Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                    ticketNo)
+                            Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                            ticketNo)
                     .setEphemeral(true)
                     .queue();
             case "btn:manage:ticket-hansei" -> event.replyEmbeds(checker).addActionRow(
-                    Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                    ticketNo)
+                            Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                            ticketNo)
                     .setEphemeral(true)
                     .queue();
             case "btn:manage:ticket-chat" -> event.replyEmbeds(checker).addActionRow(
-                    Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                    ticketNo)
+                            Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                            ticketNo)
                     .setEphemeral(true)
                     .queue();
             case "btn:manage:ticket-close" -> Ticket.closeByButton(event);
@@ -118,9 +107,12 @@ public class TicketManagement extends ListenerAdapter {
     public static ThreadChannel createTicketThread(ButtonInteractionEvent event, String threadName) {
         TextChannel thCh = event.getGuild().getTextChannelById("934571351749054494");
         return switch (event.getGuild().getBoostTier()) {
-            case TIER_1 -> thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_3_DAYS).complete();
-            case TIER_2, TIER_3 -> thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_1_WEEK).complete();
-            default -> thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_24_HOURS).complete();
+            case TIER_1 ->
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_3_DAYS).complete();
+            case TIER_2, TIER_3 ->
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_1_WEEK).complete();
+            default ->
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_24_HOURS).complete();
         };
     }
 
