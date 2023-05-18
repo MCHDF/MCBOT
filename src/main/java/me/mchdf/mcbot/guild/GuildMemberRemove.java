@@ -21,7 +21,7 @@ public class GuildMemberRemove extends ListenerAdapter {
     @Override
     public void onGuildMemberRemove(@NotNull GuildMemberRemoveEvent event) {
         GuildData guildData = GuildDataManager.getData().fromGuild(event.getGuild());
-        TextChannel logChannel = guildData.setEntryLogChannel();
+        TextChannel logChannel = guildData.getEntryLogChannel();
         VoiceChannel countChannel = guildData.getCountChannel();
         User user = event.getUser();
         if (logChannel != null) {

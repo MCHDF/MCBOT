@@ -27,7 +27,7 @@ public class ForumPostLog extends ListenerAdapter {
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
         if (data.hasEntryLogChannel()) {
-            TextChannel logCh = data.setEntryLogChannel();
+            TextChannel logCh = data.getEntryLogChannel();
             if (event.isFromGuild() && event.getChannelType().equals(ChannelType.FORUM)) {
                 logCh.sendMessage("포럼이 생성됨").queue();
             }
@@ -62,7 +62,7 @@ public class ForumPostLog extends ListenerAdapter {
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
         if (data.hasEntryLogChannel()) {
-            TextChannel logCh = data.setEntryLogChannel();
+            TextChannel logCh = data.getEntryLogChannel();
             if (event.isFromGuild() && event.getChannelType().equals(ChannelType.FORUM)) {
                 logCh.sendMessage("포럼이 삭제됨").queue();
             }

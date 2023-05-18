@@ -20,7 +20,7 @@ public class GuildMemberAdd extends ListenerAdapter {
     @Override
     public void onGuildMemberJoin(@NotNull GuildMemberJoinEvent event) {
         GuildData guildData = GuildDataManager.getData().fromGuild(event.getGuild());
-        TextChannel logChannel = guildData.setEntryLogChannel();
+        TextChannel logChannel = guildData.getEntryLogChannel();
         VoiceChannel countChannel = guildData.getCountChannel();
         if (logChannel != null) {
             MessageEmbed embed = new EmbedBuilder()

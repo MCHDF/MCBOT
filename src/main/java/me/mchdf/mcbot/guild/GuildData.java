@@ -94,14 +94,6 @@ public class GuildData {
         this.entryChannel = channel.getId();
     }
 
-    public TextChannel setEntryLogChannel() {
-        if (this.entryChannel != null) {
-            return Main.bot.getTextChannelById(this.entryChannel);
-        } else {
-            return null;
-        }
-    }
-
     public String getEntryLogChannelID() {
         if (this.entryChannel != null) {
             return this.entryChannel;
