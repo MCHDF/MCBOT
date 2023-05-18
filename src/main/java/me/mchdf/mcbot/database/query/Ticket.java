@@ -34,7 +34,7 @@ public class Ticket {
                         return;
                     }
                 }
-                event.deferReply(true).setContent("처리하지 못했습니다.").queue();
+                event.deferReply(true).setEphemeral(true).setContent("처리하지 못했습니다.").queue();
             });
         }
     }
@@ -47,7 +47,7 @@ public class Ticket {
             thread.getManager().setArchived(false).setLocked(false).queue();
         }
 
-        if (event.getMember().getPermissions().contains(Permission.MESSAGE_MANAGE)) {
+        if (event.getMember().getPermissions().contains(Permission.MODERATE_MEMBERS)) {
             String thread_close;
             if (member.getNickname() != null) {
                 thread_close = "**운영진 " + member.getNickname() + "(" + member.getUser().getAsTag() + ")님이 티켓을 닫았습니다.**";

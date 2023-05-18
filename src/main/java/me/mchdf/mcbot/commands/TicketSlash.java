@@ -47,7 +47,7 @@ public class TicketSlash extends ListenerAdapter {
                         ticketNo).setEphemeral(true).queue();
             }
             case "slash:type:ticket:hansei" -> {
-                checker.addField("[ 생성할 티켓 ]", "소명문 작성 문의", true);
+                checker.addField("[ 생성할 티켓 ]", "이용 정지 소명", true);
                 event.replyEmbeds(checker.build()).addActionRow(
                         Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
                         ticketNo).setEphemeral(true).queue();
@@ -71,18 +71,18 @@ public class TicketSlash extends ListenerAdapter {
         .setColor(Color.GREEN)
         .setTimestamp(Instant.now());
 
-        switch (event.getComponent().getId()) {
+        switch (event.getComponentId()) {
             case "btn:normal_ticket_yes":
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
                 TicketManagement.create(event, TicketType.SUPPORT);
+                event.editMessageEmbeds(builder.build()).setComponents().queue();
                 break;
             case "btn:hansei_ticket_yes":
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
                 TicketManagement.create(event, TicketType.HANSEI);
+                event.editMessageEmbeds(builder.build()).setComponents().queue();
                 break;
             case "btn:chat_ticket_yes":
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
                 TicketManagement.create(event, TicketType.GAME_CHAT);
+                event.editMessageEmbeds(builder.build()).setComponents().queue();
                 break;
             case "btn:ticket_create_no":
                 event.editMessageEmbeds(

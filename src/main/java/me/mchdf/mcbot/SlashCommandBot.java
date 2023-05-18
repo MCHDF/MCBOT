@@ -69,16 +69,11 @@ public class SlashCommandBot {
         ).queue();
          
         Main.bot.getGuildById(Config.ZBC_GUILD_ID).updateCommands().addCommands(
-                // Commands.slash("oneshot", "OneShot")
-                // .addSubcommands(
-                //         new SubcommandData("info", "Check OneShot User Info")
-                //         .addOption(OptionType.USER, "user", "Please select the user's nickname you want to check.")
-                // ),
                 Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
                 .addOptions(
                         new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
                         .addChoice("일반", "slash:type:ticket:normal")
-                        .addChoice("소명문", "slash:type:ticket:hansei")
+                        .addChoice("이용 정지 소명", "slash:type:ticket:hansei")
                         .addChoice("채팅 정지", "slash:type:ticket:chat")
                         .setRequired(true)
                 )
