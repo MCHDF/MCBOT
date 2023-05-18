@@ -33,6 +33,7 @@ public class GuildData {
     private List<String> spamWords = null;
 
     private ObjectList<IMentionable> tmpIMentionablesRoleList = null;
+    private IMentionable tmpImentionableChannel = null;
     private String tmpRoleSet = null;
 
     public GuildData(Guild guild) {
@@ -435,5 +436,13 @@ public class GuildData {
             e.printStackTrace();
             return false;
         }
+    }
+
+    public IMentionable getTmpImentionableChannel() {
+        return tmpImentionableChannel;
+    }
+
+    public void setTmpImentionableChannel(IMentionable imentionableChannel) {
+        this.tmpImentionableChannel = imentionableChannel;
     }
 }
