@@ -4,8 +4,6 @@ import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.guild.GuildData;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
-import net.dv8tion.jda.api.entities.Role;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import org.jetbrains.annotations.NotNull;
 
@@ -22,7 +20,7 @@ public class SwearMessageFilter {
                     .addField("[ 필터링된 단어 ]", "```" + data.getSwearWord(message) + "```", false)
                     .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
                     .addField("[ 유저 ]", event.getAuthor().getAsMention(), true).build();
-            data.setEntryLogChannel().sendMessageEmbeds(embed).queue();
+            data.getFilterExceptionChannel().sendMessageEmbeds(embed).queue();
             event.getMessage().delete().queue();
         }
     }
