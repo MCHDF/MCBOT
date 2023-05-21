@@ -134,6 +134,7 @@ public class TicketManagement extends ListenerAdapter {
                 .addRolePermissionOverride(event.getGuild().getRoleById("679015675221770282").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
                 .addRolePermissionOverride(event.getGuild().getRoleById("679014559373066240").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
                 .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
+                .addRolePermissionOverride(event.getGuild().getRoleById("702154112808124440").getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
                 .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
                 .complete();
     }

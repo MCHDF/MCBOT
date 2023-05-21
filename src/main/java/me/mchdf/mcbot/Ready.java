@@ -2,6 +2,7 @@ package me.mchdf.mcbot;
 
 import me.mchdf.mcbot.database.PiSQL;
 
+import me.mchdf.mcbot.task.SaveUserData;
 import me.mchdf.mcbot.task.TicketThreadLife;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -36,8 +37,10 @@ public class Ready extends ListenerAdapter {
         });
 
         SaveGuildData saveGuildData = new SaveGuildData();
+        SaveUserData saveUserData = new SaveUserData();
         TicketThreadLife threadLife = new TicketThreadLife();
 
+        saveUserData.run();
         saveGuildData.run();
         threadLife.run();
         
