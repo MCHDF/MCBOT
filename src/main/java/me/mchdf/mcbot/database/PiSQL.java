@@ -1,6 +1,7 @@
 package me.mchdf.mcbot.database;
 
 import me.mchdf.mcbot.Main;
+import me.mchdf.mcbot.database.query.DsUser;
 import me.mchdf.mcbot.database.query.MCGuild;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,5 +37,6 @@ public class PiSQL {
 
     public static void loadData() {
         MCGuild.initialize();
+        DsUser.initialize();
     }
 }
