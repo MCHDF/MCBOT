@@ -1,19 +1,6 @@
 package me.mchdf.mcbot;
 
-import me.mchdf.mcbot.commands.About;
-import me.mchdf.mcbot.commands.ChatClear;
-import me.mchdf.mcbot.commands.CountChannel;
-import me.mchdf.mcbot.commands.GuildInfo;
-import me.mchdf.mcbot.commands.Help;
-import me.mchdf.mcbot.commands.LogChannelManager;
-import me.mchdf.mcbot.commands.Maintenance;
-import me.mchdf.mcbot.commands.MessageLog;
-import me.mchdf.mcbot.commands.OneShot;
-import me.mchdf.mcbot.commands.Ping;
-import me.mchdf.mcbot.commands.Test;
-import me.mchdf.mcbot.commands.TicketSlash;
-import me.mchdf.mcbot.commands.UserInfo;
-import me.mchdf.mcbot.commands.XPRank;
+import me.mchdf.mcbot.commands.*;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.ReVerification;
@@ -37,6 +24,7 @@ import me.mchdf.mcbot.ticket.TicketMessageReceived;
 import me.mchdf.mcbot.ticket.TicketMessageUpdate;
 import me.mchdf.mcbot.utils.Config;
 
+import me.mchdf.mcbot.utils.GenericEvents;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.User;
@@ -60,7 +48,7 @@ public final class Main extends ListenerAdapter {
         PiSQL.connect();
 
         JDABuilder builder;
-        builder = JDABuilder.createDefault(TOKEN)
+        builder = JDABuilder.createDefault(TOKEN, GatewayIntent.GUILD_PRESENCES).enableCache(CacheFlag.ONLINE_STATUS)
 
                 // Events
                 .addEventListeners(
@@ -103,7 +91,8 @@ public final class Main extends ListenerAdapter {
                 // FUN
                 .addEventListeners(
                         new Love(),
-                        new XPRank()
+                        new XPRank(),
+                        new XP()
                 )
 
                 // Moderate
@@ -114,7 +103,8 @@ public final class Main extends ListenerAdapter {
                         new CountChannel(),
                         new MessageLog(),
                         new GuildDataManualSave(),
-                        new GenericThread()
+                        new GenericThread(),
+                        new GenericEvents()
                 )
 
                 .addEventListeners(
