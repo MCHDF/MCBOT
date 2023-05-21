@@ -1,5 +1,6 @@
 package me.mchdf.mcbot.commands;
 
+import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -17,9 +18,17 @@ public class UserInfo extends ListenerAdapter {
         String cmd = event.getName();
 
         if (cmd.equals("info")) {
-            Member member = event.getOption("user").getAsMember() != null ? event.getOption("user").getAsMember() : event.getMember();
+            Member member;
+            if (event.getOptions().isEmpty()) {
+                member = event.getMember();
+            } else {
+                if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
+                    event.reply("현재 서버에서는 다른 유저의 정보 열람을 금지하고 있습니다.").setEphemeral(true).queue();
+                }
+                member = event.getOption("user").getAsMember();
+            }
 
-            if(member == null) {
+            if (member == null) {
                 member = event.getMember();
             }
 
@@ -61,7 +70,7 @@ public class UserInfo extends ListenerAdapter {
             }
             embed
                     .build();
-            event.replyEmbeds(embed.build()).setEphemeral(true).setSuppressedNotifications(true).queue();
+            event.replyEmbeds(embed.build()).setSuppressedNotifications(true).queue();
         }
     }
 }
