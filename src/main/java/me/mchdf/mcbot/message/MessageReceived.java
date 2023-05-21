@@ -1,11 +1,19 @@
 package me.mchdf.mcbot.message;
 
+import java.awt.*;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
+import me.mchdf.mcbot.database.query.DsUser;
+import me.mchdf.mcbot.users.UserData;
+import me.mchdf.mcbot.users.UserDataManager;
+import me.mchdf.mcbot.utils.Config;
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,12 +38,6 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        // ToDo
-        /*
-         * 최대 문자 사이즈 체크 (봇 기준 1024)
-         * 스레드에서 이벤트 발생시, 텍스트 채널이 아닌 스레드 채널임을 인지하고 예외처리
-         */
-
         long createdDate = event.getMessage().getTimeCreated().toEpochSecond();
         String message = event.getMessage().getContentDisplay();
         String message_id = event.getMessageId();
@@ -47,6 +49,24 @@ public class MessageReceived extends ListenerAdapter {
 
         if (!data.isAllowedCollectMessage()) {
             return;
+        }
+
+        if (!UserDataManager.getData().contains(author_id)) {
+            UserDataManager.getData().addUser(event.getAuthor());
+            DsUser.initNewUser(event.getAuthor());
+        }
+
+        if (UserDataManager.getData().contains(author_id)) {
+            UserData userData = UserDataManager.getData().fromUser(author_id);
+            try {
+                userData.addXP();
+                if ((userData.getLevel() * 300) <= userData.getXP()) {
+                    userData.setXP(userData.getXP() - (userData.getLevel() * 300));
+                    userData.addLevel();
+                }
+            } catch (NoSuchAlgorithmException e) {
+                throw new RuntimeException(e);
+            }
         }
 
 
