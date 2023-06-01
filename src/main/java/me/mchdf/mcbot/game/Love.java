@@ -23,7 +23,7 @@ public class Love extends ListenerAdapter {
         Member user = event.getMember();
 
         try {
-            int percent = SecureRandom.getInstanceStrong().nextInt(0, 100);
+            int percent = SecureRandom.getInstanceStrong().nextInt(0, 101);
             int love = percent / 10;
             if (love >= 10) {
                 love = 10;
