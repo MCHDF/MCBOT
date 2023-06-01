@@ -7,6 +7,7 @@ import me.mchdf.mcbot.counteronline.ReVerification;
 import me.mchdf.mcbot.counteronline.GenericThread;
 import me.mchdf.mcbot.forums.ForumPostLog;
 import me.mchdf.mcbot.game.Love;
+import me.mchdf.mcbot.game.RSP;
 import me.mchdf.mcbot.glances.Glances;
 import me.mchdf.mcbot.guild.GuildDataManualSave;
 import me.mchdf.mcbot.guild.GuildJoin;
@@ -48,7 +49,7 @@ public final class Main extends ListenerAdapter {
         PiSQL.connect();
 
         JDABuilder builder;
-        builder = JDABuilder.createDefault(TOKEN, GatewayIntent.GUILD_PRESENCES).enableCache(CacheFlag.ONLINE_STATUS)
+        builder = JDABuilder.createDefault(TOKEN, GatewayIntent.GUILD_PRESENCES, GatewayIntent.GUILD_EMOJIS_AND_STICKERS, GatewayIntent.SCHEDULED_EVENTS, GatewayIntent.GUILD_VOICE_STATES).enableCache(CacheFlag.ONLINE_STATUS, CacheFlag.EMOJI, CacheFlag.STICKER, CacheFlag.SCHEDULED_EVENTS, CacheFlag.VOICE_STATE)
 
                 // Events
                 .addEventListeners(
@@ -92,7 +93,8 @@ public final class Main extends ListenerAdapter {
                 .addEventListeners(
                         new Love(),
                         new XPRank(),
-                        new XP()
+                        new XP(),
+                        new RSP()
                 )
 
                 // Moderate
