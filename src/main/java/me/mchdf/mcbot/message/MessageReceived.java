@@ -96,8 +96,9 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        if (data.hasEntryLogChannel() && data.hasFilterExceptionChannel()) {
-            SwearMessageFilter.execute(event, data, message);
+        if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
+            // 카운터온라인 한정 스팸 필터링
+            SwearMessageFilter.executeZBC(event, data, message);
         }
 
         String logg;

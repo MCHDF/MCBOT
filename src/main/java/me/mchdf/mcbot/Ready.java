@@ -28,8 +28,6 @@ public class Ready extends ListenerAdapter {
         Initializer.on();
         GuildDataManager.getData().getGuildList().forEach(id -> {
             GuildData guildData = GuildDataManager.getData().fromGuild(id);
-            guildData.setSwearWords(SwearFilter.getSwearList());
-            guildData.setSpamWords(SwearFilter.getSpamList());
             if (guildData.getCountChannelID() != null) {
                 int memberCount = guildData.getMemberCount();
                 guildData.getCountChannel().getManager().setName("멤버 수 : " + memberCount).queue();
