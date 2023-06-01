@@ -445,4 +445,5 @@ public class GuildData {
     public void setTmpImentionableChannel(IMentionable imentionableChannel) {
         this.tmpImentionableChannel = imentionableChannel;
     }
+
 }

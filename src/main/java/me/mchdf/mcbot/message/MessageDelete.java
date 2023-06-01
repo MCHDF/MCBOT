@@ -32,6 +32,7 @@ public class MessageDelete extends ListenerAdapter {
             if (!event.isFromGuild()) {
                 return;
             }
+
             LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
 
             GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());

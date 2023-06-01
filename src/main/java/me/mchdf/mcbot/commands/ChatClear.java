@@ -11,7 +11,6 @@ public class ChatClear extends ListenerAdapter {
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
         if (event.getName().equals("clear")) {
-
             int size = event.getOption("number").getAsInt();
             List<Message> msg = event.getChannel().getHistory().retrievePast(size).complete();
 

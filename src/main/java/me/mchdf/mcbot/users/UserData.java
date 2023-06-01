@@ -47,6 +47,10 @@ public class UserData {
         this.xp += SecureRandom.getInstanceStrong().nextInt(3, 5);
     }
 
+    public void addXP(int xp) {
+        this.xp += xp;
+    }
+
     public int getLevel() {
         return level;
     }

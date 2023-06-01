@@ -17,8 +17,6 @@ import java.util.List;
 
 public class SlashCommandBot {
 
-    static CommandListUpdateAction commands = Main.bot.updateCommands();
-
     private static final Logger LOGGER = LoggerFactory.getLogger(SlashCommandBot.class);
 
     public static void initialize() {
@@ -75,11 +73,11 @@ public class SlashCommandBot {
                                 .addChoice("랭킹", "xp_ranking")
                                 .setRequired(true)
                 )
-                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
                 .setGuildOnly(true));
+        mainList.add(Commands.slash("rps", "미니게임 - 가위바위보").setGuildOnly(true));
 
         // Test
-        testList.add(Commands.slash("test", "only test"));
+        testList.add(Commands.slash("test", "only test").setGuildOnly(true));
 
         // ZBC
         zbcList.add(Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
