@@ -37,7 +37,7 @@ public class XPManager extends ListenerAdapter {
                 String name = list.getString("name");
                 int level = list.getInt("level");
                 int xp = list.getInt("xp");
-                builder.addField(i + ". [ Lv. " + level + " " + name + " ]", xp + " / " + (level * xp), true);
+                builder.addField(i + ". [ Lv. " + level + " " + name + " ]", xp + " / " + (level * 300), true);
             }
 
             return builder.build();
@@ -129,9 +129,8 @@ public class XPManager extends ListenerAdapter {
             graphics.drawString("#" + rankStr, 770, 95);
 
             if (user.getAvatar() != null) {
-                String avatarUrl = user.getAvatarUrl();
 
-                BufferedImage avatar = ImageIO.read(new URL(avatarUrl));
+                BufferedImage avatar = ImageIO.read(new URL(user.getAvatar().getUrl(1024)));
                 Shape clip = new Ellipse2D.Double(45, 40, 245, 245);
                 Image tmp = avatar.getScaledInstance(245, 245, Image.SCALE_SMOOTH);
                 graphics.setClip(clip);
