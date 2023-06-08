@@ -19,53 +19,42 @@ import com.google.gson.JsonParseException;
 
 import me.mchdf.mcbot.glances.GlancesData.CPU;
 import me.mchdf.mcbot.glances.GlancesData.Memory;
-import net.dv8tion.jda.api.entities.MessageEmbed.Field;
 
 public class GlancesAPI {
     public static final Gson GSON = new GsonBuilder().registerTypeAdapter(Date.class, new DateSerializer()).create();
+    public static final String MCURL = "https://mn.mchdf.moe/api/3/";
 
-    public static Field cpuField() {
-        HttpResponse<String> response = null;
-        try {
-            URI uri = new URI("http://monitor.mchdf.ga/api/3/cpu");
-            HttpClient client = HttpClient.newBuilder().version(Version.HTTP_2).build();
-            HttpRequest request = HttpRequest.newBuilder()
-                    .GET()
-                    .uri(uri)
-                    .setHeader("Content-type", "application/x-www-form-urlencoded")
-                    .setHeader("charset", "utf-8")
-                    .build();
-            response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (Exception e) {
-            System.out.println("오류발생");
-        }
-        CPU cpuClass = GSON.fromJson(response.body(), CPU.class);
-        return new Field("CPU", "Core : " + cpuClass.getCPUCore() + "\nTotal : " + cpuClass.getCPUTotal() + "\nIdle : " + cpuClass.getCPUIdle(), true);
+    public static int getStatus() {
+        return getResponse(GlancesType.STATUS).statusCode();
+    }
+    public static CPU getCPU() {
+        return GSON.fromJson(getResponse(GlancesType.CPU).body(), CPU.class);
     }
 
-    public static Field memField() {
-        HttpResponse<String> response = null;
-        try {
-            URI uri = new URI("http://monitor.mchdf.ga/api/3/mem");
-            HttpClient client = HttpClient.newBuilder().version(Version.HTTP_2).build();
-            HttpRequest request = HttpRequest.newBuilder()
-                    .GET()
-                    .uri(uri)
-                    .setHeader("Content-type", "application/x-www-form-urlencoded")
-                    .setHeader("charset", "utf-8")
-                    .build();
-            response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (Exception e) {
-            System.out.println("오류발생");
-        }
-        Memory memClass = GSON.fromJson(response.body(), Memory.class);
-        return new Field("Memory", "Percent : " + memClass.getMemPercent() + "\nTotal : " + memClass.getMemTotal() + "\nFree : " + memClass.getMemFree() + "\nUsed : " + memClass.getMemUsed(), true);
+    public static Memory getMemory() {
+        return GSON.fromJson(getResponse(GlancesType.MEMORY).body(), Memory.class);
     }
 
     public static String getUptime() {
+        return getResponse(GlancesType.UPTIME).body();
+    }
+
+    public static GlancesData.System getSystemInfo() {
+        return GSON.fromJson(getResponse(GlancesType.SYSTEM).body(), GlancesData.System.class);
+    }
+
+    public static HttpResponse<String> getResponse(GlancesType type) {
+        String api = null;
+        switch (type) {
+            case CPU -> api = "cpu";
+            case MEMORY -> api = "mem";
+            case STATUS -> api = "status";
+            case SYSTEM -> api = "system";
+            case UPTIME -> api = "uptime";
+        }
         HttpResponse<String> response = null;
         try {
-            URI uri = new URI("http://monitor.mchdf.ga/api/3/uptime");
+            URI uri = new URI(MCURL + api);
             HttpClient client = HttpClient.newBuilder().version(Version.HTTP_2).build();
             HttpRequest request = HttpRequest.newBuilder()
                     .GET()
@@ -77,8 +66,10 @@ public class GlancesAPI {
         } catch (Exception e) {
             System.out.println("오류발생");
         }
-        return response.body();
+        return response;
     }
+
+
 
     public static class DateSerializer implements JsonDeserializer<Date> {
 

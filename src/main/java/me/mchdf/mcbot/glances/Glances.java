@@ -13,23 +13,38 @@ public class Glances extends ListenerAdapter {
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
-        if (!event.getUser().getId().equals(Config.OWNER_ID)) {
-            return;
-        }
 
         if (!event.getName().equals("status")) {
             return;
         }
 
-        MessageEmbed embed = new EmbedBuilder()
-                .setTimestamp(Instant.now())
-                .setTitle("MC's Ubuntu Status Monitor")
-                .setColor(Color.GREEN)
-                .addField(GlancesAPI.cpuField())
-                .addField(GlancesAPI.memField())
-                .addField("Uptime", GlancesAPI.getUptime(), false)
-                .setFooter("Powered by Glances")
-                .build();
-        event.replyEmbeds(embed).queue();
+        EmbedBuilder builder = new EmbedBuilder();
+        builder
+                .setTitle("MCHDF's Server Status")
+                .setColor(Color.CYAN)
+                .setTimestamp(Instant.now());
+        switch (event.getOption("type").getAsString()) {
+            case "status_cpu" -> {
+
+            }
+            case "status_mem" -> {
+
+            }
+            case "status_sys" -> {
+
+            }
+            case "status_all" -> {
+
+            }
+            case "status_admin" -> {
+                builder
+                        .addField("[ System ]", "```json\n" + GlancesAPI.getSystemInfo().toString() + "```", false)
+                        .addField("[ CPU ]", "```json\n" + GlancesAPI.getCPU().toString() + "```", false)
+                        .addField("[ Memory ]", "```json\n" + GlancesAPI.getMemory().toString() + "```", false)
+                        .addField("[ Uptime ]", "```json\n" + GlancesAPI.getUptime() + "```", false)
+                        .setFooter(String.valueOf(GlancesAPI.getStatus()));
+                event.replyEmbeds(builder.build()).setEphemeral(true).queue();
+            }
+        }
     }
 }
