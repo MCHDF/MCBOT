@@ -10,7 +10,6 @@ import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
-import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,20 +60,27 @@ public class SlashCommandBot {
                 )
                 .setGuildOnly(true)
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)));
-        mainList.add(Commands.slash("ping", "Check Ping"));
+        mainList.add(Commands.slash("ping", "핑 확인"));
         mainList.add(Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다.")
                 .setGuildOnly(true));
-        mainList.add(Commands.slash("about", "about MCBOT"));
-        mainList.add(Commands.slash("rank", "자신의 XP 랭크 카드를 표시합니다.")
-                .setGuildOnly(true));
+        mainList.add(Commands.slash("about", "MCBOT에 대해 알고싶으신가요?"));
         mainList.add(Commands.slash("xp", "MCBOT XP Service")
                 .addOptions(
                         new OptionData(OptionType.STRING, "option", "옵션을 선택해주세요!")
                                 .addChoice("랭킹", "xp_ranking")
+                                .addChoice("카드", "xp_card")
                                 .setRequired(true)
                 )
                 .setGuildOnly(true));
         mainList.add(Commands.slash("rps", "미니게임 - 가위바위보").setGuildOnly(true));
+        mainList.add(Commands.slash("status", "MCBOT 서버 상태를 확인합니다.")
+                .addOptions(
+                        new OptionData(OptionType.STRING, "type", "옵션을 선택해주세요!")
+                                .addChoice("admin", "status_admin")
+                                .setRequired(true)
+                )
+                .setGuildOnly(true)
+                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS)));
 
         // Test
         testList.add(Commands.slash("test", "only test").setGuildOnly(true));
@@ -92,6 +98,18 @@ public class SlashCommandBot {
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS))
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
                 .setGuildOnly(true));
+
+        zbcList.add(Commands.slash("filter-manager", "필터링 관리 매니저입니다.")
+                .addOptions(
+                        new OptionData(OptionType.STRING, "option", "관리 옵션을 선택해주세요!")
+                                .addChoice("필터 리로드", "filter_reload")
+                                .addChoice("필터링 항목 추가", "filter_add")
+                                .addChoice("필터링 예외 항목 추가", "filter_ex_add")
+                                .setRequired(true)
+                )
+                .setGuildOnly(true)
+                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+        );
 
         zbcList.forEach(commandData -> Main.bot.getGuildById(Config.ZBC_GUILD_ID).upsertCommand(commandData).queue());
         mainList.forEach(commandData -> Main.bot.upsertCommand(commandData).queue());
