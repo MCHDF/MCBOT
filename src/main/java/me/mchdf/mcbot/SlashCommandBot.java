@@ -39,18 +39,18 @@ public class SlashCommandBot {
                 .addOptions(
                         new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")
                 ).setGuildOnly(true));
-        mainList.add(Commands.slash("log", "리메이크 중인 기능입니다.")
+        mainList.add(Commands.slash("log", "로그를 표시할 채널을 관리합니다.")
                 .addOptions(
                         new OptionData(OptionType.STRING, "type", "설정을 시작할 로그 유형을 선택해주세요.")
-                                .addChoice("입퇴장", "log_entry")
-                                .addChoice("메시지", "log_message")
+                                .addChoice("입퇴장 로그", "log_entry")
+                                .addChoice("메시지 로그", "log_message")
                                 .setRequired(true)
                 )
                 .setGuildOnly(true)
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)));
-        mainList.add(Commands.slash("카운트채널", "멤버 카운트 채널에 대한 설정을 진행합니다.")
+        mainList.add(Commands.slash("countch-manager", "멤버 카운트 채널에 대한 설정을 진행합니다.")
                 .addOptions(
-                        new OptionData(OptionType.STRING, "countch_choice", "Select Job")
+                        new OptionData(OptionType.STRING, "option", "Select Job")
                                 .addChoice("지정", "countch_set")
                                 .addChoice("확인", "countch_check")
                                 .addChoice("삭제", "countch_delete")
