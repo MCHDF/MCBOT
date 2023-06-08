@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
+import me.mchdf.mcbot.Main;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,15 +16,18 @@ public class SwearFilter {
 
     public static final Logger LOGGER = LoggerFactory.getLogger(SwearFilter.class);
 
+    private static final String FILTER_PATH = "/home/mchdf/filters/";
+
     public static void InitializeZBCSpam() {
+
         try {
-            Scanner s = new Scanner(new File(Config.ZBC_FILTER_PATH + "/zbcSpam.txt"));
+            Scanner s = new Scanner(new File(FILTER_PATH + "zbcSpam.txt"));
             while (s.hasNext()) {
                 zbcSpamList.add(s.next());
             }
             LOGGER.info(zbcSpamList.toString());
 
-            s = new Scanner(new File(Config.ZBC_FILTER_PATH + "/accept.txt"));
+            s = new Scanner(new File(FILTER_PATH + "accept.txt"));
             while (s.hasNext()) {
                 acceptList.add(s.next());
             }
