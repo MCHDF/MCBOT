@@ -24,6 +24,7 @@ public class UserInfo extends ListenerAdapter {
             } else {
                 if (event.getGuild().getId().equals(Config.ZBC_GUILD_ID)) {
                     event.reply("현재 서버에서는 다른 유저의 정보 열람을 금지하고 있습니다.").setEphemeral(true).queue();
+                    return;
                 }
                 member = event.getOption("user").getAsMember();
             }

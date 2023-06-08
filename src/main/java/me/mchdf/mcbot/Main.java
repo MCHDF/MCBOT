@@ -92,7 +92,6 @@ public final class Main extends ListenerAdapter {
                 // FUN
                 .addEventListeners(
                         new Love(),
-                        new XPRank(),
                         new XP(),
                         new RSP()
                 )
@@ -106,7 +105,8 @@ public final class Main extends ListenerAdapter {
                         new MessageLog(),
                         new GuildDataManualSave(),
                         new GenericThread(),
-                        new GenericEvents()
+                        new GenericEvents(),
+                        new FilterManager()
                 )
 
                 .addEventListeners(
