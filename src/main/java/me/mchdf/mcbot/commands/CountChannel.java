@@ -35,7 +35,7 @@ public class CountChannel extends ListenerAdapter {
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
-        if (!event.getName().equals("카운트채널")) {
+        if (!event.getName().equals("countch-manager")) {
             return;
         }
 
@@ -86,7 +86,7 @@ public class CountChannel extends ListenerAdapter {
                             .setTimestamp(Instant.now())
                             .addField("[ Channel ]", "<#" + channel.getId() + "> (" + channel.getId() + ")", true)
                             .build()
-            ).queue();
+            ).setComponents().queue();
         }
     }
 
