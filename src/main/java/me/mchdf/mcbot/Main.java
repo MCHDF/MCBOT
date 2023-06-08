@@ -102,7 +102,6 @@ public final class Main extends ListenerAdapter {
                         new EntryChannel(),
                         new MessageLogChannel(),
                         new CountChannel(),
-                        new MessageLog(),
                         new GuildDataManualSave(),
                         new GenericThread(),
                         new GenericEvents(),
