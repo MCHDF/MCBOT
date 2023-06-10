@@ -31,9 +31,6 @@ public class SlashCommandBot {
                         .setRequired(true)
                         .setRequiredRange(1, 100))
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MESSAGE_MANAGE)));
-        mainList.add(Commands.slash("countname", "멤버 수 카운트 채널의 이름을 커스터마이징해요! (카운트 채널을 먼저 지정해야합니다.)")
-                .setGuildOnly(true)
-                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_CHANNEL)));
         mainList.add(Commands.slash("love", "두구두구두구").setGuildOnly(true));
         mainList.add(Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
                 .addOptions(

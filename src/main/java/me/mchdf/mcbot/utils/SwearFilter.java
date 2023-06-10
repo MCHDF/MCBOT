@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
-import me.mchdf.mcbot.Main;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

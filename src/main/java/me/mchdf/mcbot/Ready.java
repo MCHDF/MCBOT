@@ -12,7 +12,6 @@ import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.task.SaveGuildData;
 import me.mchdf.mcbot.utils.Initializer;
-import me.mchdf.mcbot.utils.SwearFilter;
 import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -23,7 +22,7 @@ public class Ready extends ListenerAdapter {
 
     @Override
     public void onReady(@NotNull ReadyEvent event) {
-        LOGGER.info(event.getJDA().getSelfUser().getAsTag() + " 준비 완료");
+        LOGGER.info(event.getJDA().getSelfUser().getAsMention() + " 준비 완료");
         PiSQL.loadData();
         Initializer.on();
         GuildDataManager.getData().getGuildList().forEach(id -> {
