@@ -50,9 +50,9 @@ public class Ticket {
         if (event.getMember().getPermissions().contains(Permission.MODERATE_MEMBERS)) {
             String thread_close;
             if (member.getNickname() != null) {
-                thread_close = "**운영진 " + member.getNickname() + "(" + member.getUser().getAsTag() + ")님이 티켓을 닫았습니다.**";
+                thread_close = "**운영진 " + member.getNickname() + "(" + member.getUser().getName() + ")님이 티켓을 닫았습니다.**";
             } else {
-                thread_close = "**운영진 " + member.getUser().getAsTag() + "님이 티켓을 닫았습니다.**";
+                thread_close = "**운영진 " + member.getUser().getName() + "님이 티켓을 닫았습니다.**";
             }
             if (Ticket.isTicket(event.getChannel().asTextChannel())) {
                 if (Ticket.hasTicketThread(event.getChannel().getId())) {
@@ -64,7 +64,7 @@ public class Ticket {
             }
             event.getChannel().delete().queue();
             thread.getManager().setArchived(true).queue();
-            LOGGER.info("'{}' 님이 '{}' 티켓을 닫음", event.getMember().getUser().getAsTag(), channel.getName());
+            LOGGER.info("'{}' 님이 '{}' 티켓을 닫음", event.getMember().getUser().getName(), channel.getName());
         } else {
             event.reply("사용할 수 없습니다.").setEphemeral(true).queue();
         }

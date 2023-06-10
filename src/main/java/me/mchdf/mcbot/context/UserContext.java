@@ -26,7 +26,7 @@ public class UserContext extends ListenerAdapter {
 
             EmbedBuilder builder = new EmbedBuilder()
                     .setTitle(USER.getName())
-                    .addField("[ Tag ]", USER.getAsTag(), true)
+                    .addField("[ Tag ]", USER.getName(), true)
                     .addField("[ Mention ]", USER.getAsMention(), true)
                     .addBlankField(true)
                     .addField("[ Register ]", "<t:" + USER.getTimeCreated().toEpochSecond() + ">", true)

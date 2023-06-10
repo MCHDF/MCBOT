@@ -1,6 +1,5 @@
 package me.mchdf.mcbot.message;
 
-import java.awt.*;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,8 +11,6 @@ import me.mchdf.mcbot.database.query.DsUser;
 import me.mchdf.mcbot.users.UserData;
 import me.mchdf.mcbot.users.UserDataManager;
 import me.mchdf.mcbot.utils.Config;
-import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +40,7 @@ public class MessageReceived extends ListenerAdapter {
         String message_id = event.getMessageId();
         String channel_id = event.getChannel().getId();
         String author_id = event.getAuthor().getId();
-        String author_name = event.getAuthor().getAsTag();
+        String author_name = event.getAuthor().getAsMention();
 
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 

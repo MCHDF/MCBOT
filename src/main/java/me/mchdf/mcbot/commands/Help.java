@@ -45,7 +45,7 @@ public class Help extends ListenerAdapter {
         }
 
         if (event.getMessage().getContentDisplay().equals("!help")) {
-            contact = "Contact - " + Main.owner.getAsTag();
+            contact = "Contact - " + Main.owner.getName();
             thumbnail = Main.bot.getSelfUser().getAvatarUrl();
             help
                 .setTitle("명령어 도움말")

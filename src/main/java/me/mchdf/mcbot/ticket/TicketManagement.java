@@ -156,7 +156,7 @@ public class TicketManagement extends ListenerAdapter {
 
         switch (type) {
             case SUPPORT -> {
-                threadName = "일반-" + event.getUser().getAsTag() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "일반-" + event.getUser().getAsMention() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.SUPPORT);
                 Ticket.createTicket(channel, event.getUser(), TicketType.SUPPORT, threadChannel.getId());
@@ -172,10 +172,10 @@ public class TicketManagement extends ListenerAdapter {
                                  - 모든 문의는 티켓 서비스의 질 향상을 위해 기록되고 있음을 미리 알립니다.
                                 """, false)
                         .setDescription("문의하시기 전에 아래의 유의 사항을 읽어주시기를 바랍니다.");
-                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsTag());
+                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsMention());
             }
             case HANSEI -> {
-                threadName = "이용정지-" + event.getUser().getAsTag() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "이용정지-" + event.getUser().getAsMention() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.HANSEI);
                 Ticket.createTicket(channel, event.getUser(), TicketType.HANSEI, threadChannel.getId());
@@ -193,10 +193,10 @@ public class TicketManagement extends ListenerAdapter {
                                  - 운영진의 확인이 조금 늦을 수 있습니다. 이 점, 양해 부탁드립니다.\
                                 """, false)
                         .setDescription("문의하시기 전에 아래의 유의 사항을 읽어주시기를 바랍니다.");
-                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsTag());
+                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsMention());
             }
             case GAME_CHAT -> {
-                threadName = "채금-" + event.getUser().getAsTag() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "채금-" + event.getUser().getAsMention() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.GAME_CHAT);
                 Ticket.createTicket(channel, event.getUser(), TicketType.GAME_CHAT, threadChannel.getId());
@@ -212,7 +212,7 @@ public class TicketManagement extends ListenerAdapter {
                                         """,
                                 false)
                         .setDescription("문의하시기 전에 아래의 유의 사항을 읽어주시기를 바랍니다.");
-                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsTag());
+                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsMention());
             }
             default -> {
             }

@@ -55,7 +55,7 @@ public class UserInfo extends ListenerAdapter {
             }
             embed
                     .addField("[ 멘션 ]", member.getAsMention(), true)
-                    .addField("[ 태그 ]", member.getUser().getAsTag(), true)
+                    .addField("[ 태그 ]", member.getUser().getName(), true)
                     .addField("[ 서버 가입일 ]", joinedAt, true)
                     .addField("[ 디스코드 가입일 ]", registeredAt, true)
                     .addField("[ ID ]", member.getId(), true)

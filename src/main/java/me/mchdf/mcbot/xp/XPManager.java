@@ -81,7 +81,7 @@ public class XPManager extends ListenerAdapter {
         graphics.drawString(text, x, 260);
 
         graphics.setColor(Color.decode("#FFFFFF"));
-        graphics.drawString(user.getAsTag(), 310, 120);
+        graphics.drawString(user.getGlobalName(), 310, 120);
 
         graphics.setFont(nanum.deriveFont(50f));
         graphics.drawString("Lv." + level, 308, 180);
@@ -170,7 +170,7 @@ public class XPManager extends ListenerAdapter {
                     graphics.setColor(Color.decode("#ff5656"));
                     graphics.fillOval(oX, oY, oSize, oSize);
                 }
-                case INVISIBLE, OFFLINE -> {
+                case INVISIBLE, OFFLINE, UNKNOWN -> {
                     graphics.setColor(Color.decode("#a9a9a9"));
                     Stroke stroke = new BasicStroke(7);
                     graphics.setStroke(stroke);
