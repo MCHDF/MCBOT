@@ -39,7 +39,7 @@ public class CountChannel extends ListenerAdapter {
             return;
         }
 
-        switch (event.getOption("countch_choice").getAsString()) {
+        switch (event.getOption("option").getAsString()) {
             case "countch_set" -> onCountChannelSetting(event);
             case "countch_check" -> onCountChannelCheck(event);
             case "countch_delete" -> onCountChannelDelete(event);
