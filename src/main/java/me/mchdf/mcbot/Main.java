@@ -3,7 +3,6 @@ package me.mchdf.mcbot;
 import me.mchdf.mcbot.commands.*;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
-import me.mchdf.mcbot.counteronline.ReVerification;
 import me.mchdf.mcbot.counteronline.GenericThread;
 import me.mchdf.mcbot.forums.ForumPostLog;
 import me.mchdf.mcbot.game.Love;
@@ -79,7 +78,6 @@ public final class Main extends ListenerAdapter {
                         new About(),
                         new UserInfo(),
                         new ChatClear(),
-                        new ReVerification(),
                         new Help(),
                         new Maintenance(),
                         new GuildInfo(),
