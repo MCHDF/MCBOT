@@ -1,27 +1,44 @@
 package me.mchdf.mcbot.commands;
 
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileWriter;
-import java.io.PrintWriter;
-import java.util.Scanner;
-
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.automod.AutoModResponse;
+import net.dv8tion.jda.api.entities.automod.AutoModRule;
+import net.dv8tion.jda.api.entities.automod.build.AutoModRuleData;
+import net.dv8tion.jda.api.entities.automod.build.TriggerConfig;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
+import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.components.ActionRow;
+import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.interactions.components.text.TextInput;
 import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
 import net.dv8tion.jda.api.interactions.modals.Modal;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import me.mchdf.mcbot.utils.SwearFilter;
-import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
-import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import java.awt.*;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
 
+// Modal에 SelectMenu가 가능할 때 재작성
 public class FilterManager extends ListenerAdapter {
 
-    private static final String FILTER_PATH = "/home/mchdf/filters/";
-    private static final Logger LOGGER = LoggerFactory.getLogger(FilterManager.class);
-
+    /*
+    리스트 rule-list V
+    키워드 추가 rule-keyword-add V
+    예외 키워드 추가 rule-except-add V
+    규칙 생성 rule-create V
+    규칙 삭제 rule-delete WIP
+    규칙 활성화 rule-enable X
+    규칙 비활성화 rule-disable X
+     */
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
         if (!event.getName().equals("filter-manager")) {
@@ -29,96 +46,273 @@ public class FilterManager extends ListenerAdapter {
         }
 
         switch (event.getOption("option").getAsString()) {
-            case "filter_reload" -> {
-                try {
-                    SwearFilter.zbcSpamList.clear();
-                    Scanner s = new Scanner(new File(FILTER_PATH + "zbcSpam.txt"));
-                    while (s.hasNext()) {
-                        SwearFilter.zbcSpamList.add(s.next());
+            case "rule-list" -> {
+                EmbedBuilder builder = new EmbedBuilder();
+                builder
+                        .setTitle("필터링 규칙 리스트")
+                        .setColor(Color.CYAN)
+                        .setTimestamp(Instant.now())
+                        .setFooter("List from Discord AutoMod");
+                for (AutoModRule autoModRules : getAutoModRules(event.getGuild())) {
+                    builder
+                            .addField(autoModRules.getName(), "```" + autoModRules.getFilteredKeywords() + "```", false);
+                    if (!autoModRules.getAllowlist().isEmpty()) {
+                        builder
+                                .addField(autoModRules.getName() + " 허용 목록", "```" + autoModRules.getAllowlist() + "```", false);
                     }
-                    LOGGER.info(SwearFilter.zbcSpamList.toString());
-
-                    SwearFilter.acceptList.clear();
-                    s = new Scanner(new File(FILTER_PATH + "accept.txt"));
-                    while (s.hasNext()) {
-                        SwearFilter.acceptList.add(s.next());
-                    }
-                    LOGGER.info(SwearFilter.acceptList.toString());
-                    s.close();
-
-                    event.reply("리로드 성공").setEphemeral(true).queue();
-                } catch (FileNotFoundException e) {
-                    e.printStackTrace();
                 }
+                event.replyEmbeds(builder.build()).setEphemeral(true).queue();
             }
-            case "filter_add" -> {
-                Modal.Builder modal = Modal.create("modal:filter_add", "필터링 항목 추가");
-                TextInput input = TextInput.create("txt:filter_add_input", "추가할 항목", TextInputStyle.SHORT)
-                        .setPlaceholder("ex) https://example.com/")
-                        .build();
-                modal
-                        .addActionRow(input);
-                event.replyModal(modal.build()).queue();
+            case "rule-keyword-add" -> {
+                MessageEmbed embed = new EmbedBuilder()
+                        .setTitle("! 주의사항 !")
+                        .setColor(Color.RED)
+                        .setDescription("""
+                                메뉴에서 키워드를 추가 할 규칙을 선택합니다.
 
-            }
-            case "filter_ex_add" -> {
-                Modal.Builder modal = Modal.create("modal:filter_ex_add", "필터링 예외 항목 추가");
-                TextInput input = TextInput.create("txt:filter_ex_add_input", "추가할 항목", TextInputStyle.SHORT)
-                        .setPlaceholder("ex) https://example.com/")
+                                이후 나타나는 팝업에서 키워드를 추가 할 수 있습니다.
+                                키워드는 최대 60자, 최대 1000개까지 추가 할 수 있습니다.
+                                복수 추가의 경우 콤마(',')를 이용하여 구분짓습니다.
+                                """)
                         .build();
-                modal
-                        .addActionRow(input);
-                event.replyModal(modal.build()).queue();
+                StringSelectMenu.Builder builder = StringSelectMenu.create("menu:filter_rule_select");
+                builder
+                        .setPlaceholder("키워드를 추가 할 규칙을 선택해주세요.")
+                        .setMaxValues(1)
+                        .setRequiredRange(1, 1);
+                for (AutoModRule autoModRule : getAutoModRules(event.getGuild())) {
+                    builder.addOption(autoModRule.getName(), autoModRule.getId(), Emoji.fromUnicode("📄"));
+                }
+                event.replyEmbeds(embed).setComponents(ActionRow.of(builder.build())).setEphemeral(true).queue();
+            }
+            case "rule-except-add" -> {
+                MessageEmbed embed = new EmbedBuilder()
+                        .setTitle("! 주의사항 !")
+                        .setColor(Color.RED)
+                        .setDescription("""
+                                메뉴에서 예외처리 할 키워드를 추가 할 규칙을 선택합니다.
+
+                                이후 나타나는 팝업에서 키워드를 추가 할 수 있습니다.
+                                키워드는 키워드당 최대 60자, 최대 100개 까지만 추가 할 수 있습니다.
+                                (기본 규칙에는 1000개 까지 추가 할 수 있습니다.)
+                                복수 추가의 경우 콤마(',')를 이용하여 구분 짓습니다.
+                                """)
+                        .build();
+                StringSelectMenu.Builder builder = StringSelectMenu.create("menu:except_rule_select");
+                builder
+                        .setPlaceholder("예외 키워드를 추가 할 규칙을 선택해주세요.")
+                        .setMaxValues(1)
+                        .setRequiredRange(1, 1);
+                for (AutoModRule autoModRule : getAutoModRules(event.getGuild())) {
+                    builder.addOption(autoModRule.getName(), autoModRule.getId(), Emoji.fromUnicode("📄"));
+                }
+                event.replyEmbeds(embed).setComponents(ActionRow.of(builder.build())).setEphemeral(true).queue();
+            }
+            case "rule-create" -> {
+                Modal modal = Modal.create("modal:rule_create", "필터링 규칙 만들기")
+                        .addComponents(ActionRow.of(
+                                TextInput.create("txt:rule_create_name", "규칙 이름", TextInputStyle.SHORT)
+                                        .setPlaceholder("ex) 비속어 차단 규칙")
+                                        .setRequired(true)
+                                        .build()
+                        ))
+                        .addComponents(ActionRow.of(
+                                TextInput.create("txt:rule_default_keyword", "키워드 추가", TextInputStyle.PARAGRAPH)
+                                        .setPlaceholder("ex) 키워드\nex) 키워드1,키워드2,키워드3 - 콤마 ( , )로 구분합니다.")
+                                        .setRequired(true)
+                                        .build()
+                        ))
+                        .build();
+                event.replyModal(modal).queue();
+            }
+            case "rule-delete" -> {
+                StringSelectMenu.Builder builder = StringSelectMenu.create("menu:rule_delete_select");
+                builder
+                        .setPlaceholder("삭제할 규칙을 선택해주세요. (최대 5개)")
+                        .setRequiredRange(1, 5);
+                for (AutoModRule autoModRule : getAutoModRules(event.getGuild())) {
+                    builder.addOption(autoModRule.getName(), autoModRule.getId(), Emoji.fromUnicode("📄"));
+                }
+                event.replyEmbeds(
+                        new EmbedBuilder()
+                                .setDescription("""
+                                        해당 옵션은 규칙을 비활성화 하는것이 아닌, 완전한 삭제를 진행합니다.
+                                        삭제하시는 규칙을 `/filter-manager 리스트` 명령어 혹은
+                                        `서버 설정 -> 보안 설정 -> AutoMod` 에서 미리 확인하신 이후에 진행하시길 권장 드립니다.
+                                        """)
+                                .setColor(Color.RED)
+                                .build()
+                ).setComponents(
+                        ActionRow.of(builder.build())
+                ).setEphemeral(true).queue();
             }
         }
+    }
 
+    public List<AutoModRule> getAutoModRules(Guild guild) {
+        return guild.retrieveAutoModRules().complete();
+    }
+
+    public static HashMap<String, String> ruleSelects = new HashMap<>();
+    public static HashMap<String, List<String>> ruleDelSelects = new HashMap<>();
+
+    @Override
+    public void onStringSelectInteraction(StringSelectInteractionEvent event) {
+        if (event.getComponentId().equals("menu:filter_rule_select")) {
+            ruleSelects.put(event.getUser().getId(), event.getValues().get(0));
+            Modal.Builder inputKeyword = Modal.create("modal:filter_keyword_modal", "필터링 규칙 추가하기");
+            TextInput input = TextInput
+                    .create("txt:filter_keyword_input", "추가 할 키워드를 입력해주세요.", TextInputStyle.PARAGRAPH)
+                    .setRequired(true).setPlaceholder("ex) 키워드\nex) 키워드1,키워드2,키워드3 - 콤마 ( , )로 구분합니다.").build();
+            inputKeyword.addComponents(
+                    ActionRow.of(input));
+            event.replyModal(inputKeyword.build()).queue();
+        } else if (event.getComponentId().equals("menu:except_rule_select")) {
+            ruleSelects.put(event.getUser().getId(), event.getValues().get(0));
+            Modal.Builder inputKeyword = Modal.create("modal:except_keyword_modal", "필터링 예외 규칙 추가하기");
+            TextInput input = TextInput
+                    .create("txt:except_keyword_input", "추가 할 키워드를 입력해주세요.", TextInputStyle.PARAGRAPH)
+                    .setRequired(true).setPlaceholder("ex) 키워드\nex) 키워드1,키워드2,키워드3 - 콤마 ( , )로 구분합니다.").build();
+            inputKeyword.addComponents(
+                    ActionRow.of(input));
+            event.replyModal(inputKeyword.build()).queue();
+        } else if (event.getComponentId().equals("menu:rule_delete_select")) {
+            List<String> rules = new ArrayList<>();
+            List<String> ruleNameList = new ArrayList<>();
+            for (String value : event.getValues()) {
+                rules.add(value);
+                ruleNameList.add(event.getGuild().retrieveAutoModRuleById(value).complete().getName());
+            }
+            ruleDelSelects.put(event.getUser().getId(), rules);
+            StringSelectMenu.Builder builder = StringSelectMenu.create("menu:rule_delete_select");
+            builder
+                    .setPlaceholder("삭제할 규칙을 선택해주세요. (최대 5개)")
+                    .setRequiredRange(1, 5);
+            for (AutoModRule autoModRule : getAutoModRules(event.getGuild())) {
+                builder.addOption(autoModRule.getName(), autoModRule.getId(), Emoji.fromUnicode("📄"));
+            }
+
+            MessageEmbed embed = new EmbedBuilder()
+                    .setTitle("삭제할 규칙 선택중")
+                    .setDescription("""
+                                        해당 옵션은 규칙을 비활성화 하는것이 아닌, 완전한 삭제를 진행합니다.
+                                        삭제하시는 규칙을 `/filter-manager 리스트` 명령어 혹은
+                                        `서버 설정 -> 보안 설정 -> AutoMod` 에서 미리 확인하신 이후에 진행하시길 권장 드립니다.
+                                        """)
+                    .addField("[ 선택된 규칙 ]", ruleNameList.toString(), false)
+                    .setColor(Color.YELLOW)
+                    .setTimestamp(Instant.now())
+                    .build();
+            event.editMessageEmbeds(embed).setComponents(
+                    ActionRow.of(builder.build()),
+                    ActionRow.of(Button.danger("btn:rule_delete_confirm", "삭제").withEmoji(Emoji.fromUnicode("🗑️"))),
+                    ActionRow.of(Button.secondary("btn:rule_cancel", "취소"))
+            ).queue();
+        }
+    }
+
+    @Override
+    public void onButtonInteraction(ButtonInteractionEvent event) {
+        switch (event.getButton().getId()) {
+            case "btn:rule_delete_confirm" -> {
+                List<String> ruleNameList = new ArrayList<>();
+                for (String id : ruleDelSelects.get(event.getUser().getId())) {
+                    AutoModRule rule = event.getGuild().retrieveAutoModRuleById(id).complete();
+                    ruleNameList.add(rule.getName());
+                    rule.delete().queue();
+                }
+                MessageEmbed embed = new EmbedBuilder()
+                        .setTitle("규칙 삭제 완료")
+                        .addField("[ 삭제된 규칙 ]", ruleNameList.toString(), false)
+                        .setColor(Color.CYAN)
+                        .setTimestamp(Instant.now())
+                        .build();
+                event.editMessageEmbeds(embed).setComponents().queue();
+                ruleDelSelects.remove(event.getUser().getId());
+            }
+            case "btn:rule_cancel" -> {
+                MessageEmbed embed = new EmbedBuilder()
+                        .setDescription("작업을 취소하였습니다.")
+                        .setColor(Color.RED)
+                        .build();
+                event.editMessageEmbeds(embed).setComponents().queue();
+                ruleDelSelects.remove(event.getUser().getId());
+            }
+        }
     }
 
     @Override
     public void onModalInteraction(ModalInteractionEvent event) {
 
         switch (event.getModalId()) {
-            case "modal:filter_add" -> {
-                try {
-                    SwearFilter.zbcSpamList.add(event.getValue("txt:filter_add_input").getAsString());
-                    File file = new File(FILTER_PATH + "zbcSpam.txt");
-                    if (file.exists()) {
-                        file.delete();
-                        file.createNewFile();
-                    }
+            case "modal:rule_create" -> {
+                String title = event.getValue("txt:rule_create_name").getAsString();
+                String[] default_keywords = event.getValue("txt:rule_default_keyword").getAsString().split(",");
+                TriggerConfig config = TriggerConfig.keywordFilter(default_keywords);
+                AutoModRuleData data = AutoModRuleData.onMessage(title, config)
+                        .putResponses(AutoModResponse.blockMessage())
+                        .setEnabled(true);
+                // GuildDataManager 기본 로그 채널에 알림
 
-                    FileWriter writer = new FileWriter(file);
-                    PrintWriter printWriter = new PrintWriter(writer);
-
-                    SwearFilter.zbcSpamList.forEach(printWriter::println);
-                    printWriter.close();
-
-                    event.reply("필터링 항목 추가 및 갱신이 완료되었습니다." +
-                            "```" + SwearFilter.zbcSpamList.toString() + "```").setEphemeral(true).queue();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+                AutoModRule rule = event.getGuild().createAutoModRule(data).complete();
+                MessageEmbed embed = new EmbedBuilder()
+                        .setTitle("새로운 메시지 필터링 규칙 생성 완료")
+                        .setColor(Color.GREEN)
+                        .setTimestamp(Instant.now())
+                        .addField(rule.getName(), "```" + rule.getFilteredKeywords() + "```", true)
+                        .build();
+                event.replyEmbeds(embed).queue();
             }
-            case "modal:filter_ex_add" -> {
-                try {
-                    SwearFilter.acceptList.add(event.getValue("txt:filter_ex_add_input").getAsString());
-                    File file = new File(FILTER_PATH + "accept.txt");
-                    if (file.exists()) {
-                        file.delete();
-                        file.createNewFile();
-                    }
-
-                    FileWriter writer = new FileWriter(file);
-                    PrintWriter printWriter = new PrintWriter(writer);
-
-                    SwearFilter.acceptList.forEach(printWriter::println);
-                    printWriter.close();
-
-                    event.reply("필터링 예외 항목 추가 및 갱신이 완료되었습니다." +
-                            "```" + SwearFilter.acceptList.toString() + "```").setEphemeral(true).queue();
-                } catch (Exception e) {
-                    e.printStackTrace();
+            case "modal:filter_keyword_modal" -> {
+                String keyword = event.getValue("txt:filter_keyword_input").getAsString();
+                System.out.println(keyword);
+                String ruleId = ruleSelects.get(event.getUser().getId());
+                ruleSelects.remove(event.getUser().getId());
+                AutoModRule rule = event.getGuild().retrieveAutoModRuleById(ruleId).complete();
+                List<String> keywords = new ArrayList<>(rule.getFilteredKeywords());
+                if (keyword.contains(",")) {
+                    List<String> keywordList = new ArrayList<>(Arrays.asList(keyword.split(",")));
+                    keywords.addAll(keywordList);
+                } else {
+                    keywords.add(keyword);
                 }
+                System.out.println(keywords);
+                rule.getManager().setTriggerConfig(TriggerConfig.keywordFilter(keywords)).queue();
+                MessageEmbed embed = new EmbedBuilder()
+                        .setTitle("키워드 추가")
+                        .setDescription("필터링 키워드 추가가 완료되었습니다.")
+                        .setColor(Color.GREEN)
+                        .addField("[ Rule]", rule.getName(), false)
+                        .addField("[ Keyword ]", "```" + keyword + "```", false)
+                        .setTimestamp(Instant.now())
+                        .build();
+                event.editMessageEmbeds(embed).setComponents().queue();
+            }
+            case "modal:except_keyword_modal" -> {
+                String keyword = event.getValue("txt:except_keyword_input").getAsString();
+                System.out.println(keyword);
+                String ruleId = ruleSelects.get(event.getUser().getId());
+                ruleSelects.remove(event.getUser().getId());
+                AutoModRule rule = event.getGuild().retrieveAutoModRuleById(ruleId).complete();
+                List<String> allow_list = new ArrayList<>(rule.getAllowlist());
+                List<String> keyword_list = new ArrayList<>(rule.getFilteredKeywords());
+                if (keyword.contains(",")) {
+                    List<String> keywordList = new ArrayList<>(Arrays.asList(keyword.split(",")));
+                    allow_list.addAll(keywordList);
+                } else {
+                    allow_list.add(keyword);
+                }
+                System.out.println(allow_list);
+                rule.getManager().setTriggerConfig(TriggerConfig.keywordFilter(keyword_list).setAllowList(allow_list)).queue();
+                MessageEmbed embed = new EmbedBuilder()
+                        .setTitle("키워드 추가")
+                        .setDescription("필터링 예외 키워드 추가가 완료되었습니다.")
+                        .setColor(Color.GREEN)
+                        .addField("[ Rule]", rule.getName(), false)
+                        .addField("[ Keyword ]", "```" + keyword + "```", false)
+                        .setTimestamp(Instant.now())
+                        .build();
+                event.editMessageEmbeds(embed).setComponents().queue();
             }
         }
     }
