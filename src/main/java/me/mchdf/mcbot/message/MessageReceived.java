@@ -40,7 +40,7 @@ public class MessageReceived extends ListenerAdapter {
         String message_id = event.getMessageId();
         String channel_id = event.getChannel().getId();
         String author_id = event.getAuthor().getId();
-        String author_name = event.getAuthor().getAsMention();
+        String author_name = event.getAuthor().getName();
 
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
