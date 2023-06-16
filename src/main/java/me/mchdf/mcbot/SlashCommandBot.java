@@ -83,6 +83,18 @@ public class SlashCommandBot {
         testList.add(Commands.slash("test", "only test").setGuildOnly(true));
 
         // ZBC
+        zbcList.add(Commands.slash("filter-manager", "테스트 건들X")
+                .addOptions(
+                        new OptionData(OptionType.STRING, "option", "asd")
+                                .addChoice("리스트", "rule-list")
+                                .addChoice("키워드 추가", "rule-keyword-add")
+                                .addChoice("예외 키워드 추가", "rule-except-add")
+                                .addChoice("규칙 생성", "rule-create")
+                                .addChoice("규칙 삭제", "rule-delete")
+                                .addChoice("규칙 활성화", "rule-enable")
+                                .addChoice("규칙 비활성화", "rule-disable")
+                                .setRequired(true)
+                ));
         zbcList.add(Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
                 .addOptions(
                         new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
@@ -95,18 +107,6 @@ public class SlashCommandBot {
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS))
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
                 .setGuildOnly(true));
-
-        zbcList.add(Commands.slash("filter-manager", "필터링 관리 매니저입니다.")
-                .addOptions(
-                        new OptionData(OptionType.STRING, "option", "관리 옵션을 선택해주세요!")
-                                .addChoice("필터 리로드", "filter_reload")
-                                .addChoice("필터링 항목 추가", "filter_add")
-                                .addChoice("필터링 예외 항목 추가", "filter_ex_add")
-                                .setRequired(true)
-                )
-                .setGuildOnly(true)
-                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-        );
 
         zbcList.forEach(commandData -> Main.bot.getGuildById(Config.ZBC_GUILD_ID).upsertCommand(commandData).queue());
         mainList.forEach(commandData -> Main.bot.upsertCommand(commandData).queue());
