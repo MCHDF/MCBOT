@@ -1,5 +1,6 @@
 package me.mchdf.mcbot;
 
+import me.mchdf.mcbot.automod.AutoMod;
 import me.mchdf.mcbot.commands.*;
 import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
@@ -37,100 +38,107 @@ import org.slf4j.LoggerFactory;
 
 public final class Main extends ListenerAdapter {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
+        private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
 
-    public static JDA bot;
-    public static final String TOKEN = Config.CLIENT_TOKEN;
-    public static User owner;
+        public static JDA bot;
+        public static final String TOKEN = Config.CLIENT_TOKEN;
+        public static User owner;
 
-    public static void main(String... args) {
+        public static void main(String... args) {
 
-        PiSQL.connect();
+                PiSQL.connect();
 
-        JDABuilder builder;
-        builder = JDABuilder.createDefault(TOKEN, GatewayIntent.GUILD_PRESENCES, GatewayIntent.GUILD_EMOJIS_AND_STICKERS, GatewayIntent.SCHEDULED_EVENTS, GatewayIntent.GUILD_VOICE_STATES).enableCache(CacheFlag.ONLINE_STATUS, CacheFlag.EMOJI, CacheFlag.STICKER, CacheFlag.SCHEDULED_EVENTS, CacheFlag.VOICE_STATE)
+                JDABuilder builder;
+                builder = JDABuilder.createDefault(TOKEN)
 
-                // Events
-                .addEventListeners(
-                        // Message
-                        new MessageReceived(),
-                        new MessageDelete(),
-                        new MessageUpdate(),
+                                // Events
+                                .addEventListeners(
+                                                // Message
+                                                new MessageReceived(),
+                                                new MessageDelete(),
+                                                new MessageUpdate(),
 
-                        // Forum
-                        new ForumPostLog(),
+                                                // Forum
+                                                new ForumPostLog(),
 
-                        // Ticket
-                        new TicketManagement(),
-                        new TicketMessageReceived(),
-                        new TicketMessageUpdate(),
+                                                // Ticket
+                                                new TicketManagement(),
+                                                new TicketMessageReceived(),
+                                                new TicketMessageUpdate(),
 
-                        // Guild
-                        new GuildJoin(),
-                        new GuildExit(),
-                        new GuildMemberAdd(),
-                        new GuildMemberRemove()
-                )
+                                                // Guild
+                                                new GuildJoin(),
+                                                new GuildExit(),
+                                                new GuildMemberAdd(),
+                                                new GuildMemberRemove())
 
-                // Util
-                .addEventListeners(
-                        new Ping(),
-                        new About(),
-                        new UserInfo(),
-                        new ChatClear(),
-                        new Help(),
-                        new Maintenance(),
-                        new GuildInfo(),
-                        new Glances(),
-                        new OneShot(),
-                        new Test(),
-                        new TicketSlash()
-                )
+                                // Util
+                                .addEventListeners(
+                                                new Ping(),
+                                                new About(),
+                                                new UserInfo(),
+                                                new ChatClear(),
+                                                new Help(),
+                                                new Maintenance(),
+                                                new GuildInfo(),
+                                                new Glances(),
+                                                new OneShot(),
+                                                new Test(),
+                                                new TicketSlash())
 
-                // FUN
-                .addEventListeners(
-                        new Love(),
-                        new XP(),
-                        new RSP()
-                )
+                                // FUN
+                                .addEventListeners(
+                                                new Love(),
+                                                new XP(),
+                                                new RSP())
 
-                // Moderate
-                .addEventListeners(
-                        new LogChannelManager(),
-                        new EntryChannel(),
-                        new MessageLogChannel(),
-                        new CountChannel(),
-                        new GuildDataManualSave(),
-                        new GenericThread(),
-                        new GenericEvents(),
-                        new FilterManager()
-                )
+                                // Moderate
+                                .addEventListeners(
+                                                new LogChannelManager(),
+                                                new EntryChannel(),
+                                                new MessageLogChannel(),
+                                                new CountChannel(),
+                                                new GuildDataManualSave(),
+                                                new GenericThread(),
+                                                new GenericEvents(),
+                                                new AutoMod())
 
-                .addEventListeners(
-                        // ContextMenu
-                        new UserContext(),
-                        new CountWords()
-                )
+                                .addEventListeners(
+                                                // ContextMenu
+                                                new UserContext(),
+                                                new CountWords())
 
-                .addEventListeners(new Ready())
-                .setContextEnabled(true);
+                                .addEventListeners(new Ready())
+                                .setContextEnabled(true);
 
-        try {
-            builder.setAutoReconnect(true);
-            builder.enableCache(CacheFlag.MEMBER_OVERRIDES);
-            builder.enableIntents(
-                    GatewayIntent.GUILD_MEMBERS,
-                    GatewayIntent.GUILD_MESSAGES,
-                    GatewayIntent.GUILD_VOICE_STATES, GatewayIntent.MESSAGE_CONTENT
-            );
-            bot = builder.build();
-            LOGGER.info("BOT build done.");
-            owner = bot.retrieveApplicationInfo().complete().getOwner();
-            LOGGER.debug(bot.getEventManager().getRegisteredListeners().toString());
-            bot.awaitReady();
-        } catch (Exception e) {
-            LOGGER.warn("봇을 빌드하는 도중에 문제가 발생하였습니다.");
-            e.printStackTrace();
+                try {
+                        builder.setAutoReconnect(true);
+                        builder.enableIntents(
+                                        GatewayIntent.GUILD_MEMBERS,
+                                        GatewayIntent.GUILD_MESSAGES,
+                                        GatewayIntent.GUILD_VOICE_STATES,
+                                        GatewayIntent.MESSAGE_CONTENT,
+                                        GatewayIntent.AUTO_MODERATION_CONFIGURATION,
+                                        GatewayIntent.AUTO_MODERATION_EXECUTION,
+                                        GatewayIntent.GUILD_PRESENCES,
+                                        GatewayIntent.GUILD_EMOJIS_AND_STICKERS,
+                                        GatewayIntent.SCHEDULED_EVENTS)
+                                .enableCache(
+                                        CacheFlag.ONLINE_STATUS,
+                                        CacheFlag.EMOJI,
+                                        CacheFlag.STICKER,
+                                        CacheFlag.SCHEDULED_EVENTS,
+                                        CacheFlag.VOICE_STATE,
+                                        CacheFlag.MEMBER_OVERRIDES);
+                        builder.setEventPassthrough(true);
+                        bot = builder.build();
+                        LOGGER.info("BOT build done.");
+                        owner = bot.retrieveApplicationInfo().complete().getOwner();
+                        LOGGER.debug(bot.getEventManager().getRegisteredListeners().toString());
+                        bot.awaitReady();
+                } catch (Exception e) {
+                        LOGGER.warn("봇을 빌드하는 도중에 문제가 발생하였습니다.");
+                        e.printStackTrace();
+                }
         }
-    }
 }
