@@ -50,6 +50,7 @@ public class MCGuild {
             while (gRs.next()) {
                 GuildData data = GuildDataManager.getData().fromGuild(gRs.getString("id"));
                 data.setMemberCount(gRs.getInt("member_count"));
+                data.setFun_count(gRs.getInt("fun_count"));
             }
             while (countCh.next()) {
                 GuildData data = GuildDataManager.getData().fromGuild(countCh.getString("id"));

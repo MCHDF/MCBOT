@@ -18,6 +18,7 @@ import java.sql.SQLException;
 public class GuildDataManualSave extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GuildDataManualSave.class);
+
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
         if (event.getMessage().getContentDisplay().equals(".gsave")) {
@@ -42,7 +43,8 @@ public class GuildDataManualSave extends ListenerAdapter {
                         "name=?, " +
                         "owner=?, " +
                         "owner_name=?, " +
-                        "member_count=? " +
+                        "member_count=?, " +
+                        "fun_count=? " +
                         "WHERE id=?");
                 PreparedStatement guild_count = connection.prepareStatement("UPDATE guild_count_member SET " +
                         "channel_id=?, " +
@@ -69,12 +71,14 @@ public class GuildDataManualSave extends ListenerAdapter {
                 guild_data.setString(2, guild.getOwnerId());
                 guild_data.setString(3, gOwner.getName());
                 guild_data.setInt(4, guild.getMemberCount());
-                guild_data.setString(5, guild.getId());
+                guild_data.setInt(5, data.getFun_count());
+                guild_data.setString(6, guild.getId());
                 guild_data.executeUpdate();
 
                 guild_count.setString(1, data.getCountChannelID());
                 guild_count.setString(2, data.getCountChannelTitle());
                 guild_count.setBoolean(3, data.isMemberCountActivate());
+                guild_data.setString(4, data.getID());
                 guild_count.executeUpdate();
             }
             LOGGER.info("Guild Data Save Done!");

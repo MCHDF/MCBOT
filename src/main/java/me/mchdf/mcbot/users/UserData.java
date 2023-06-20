@@ -43,6 +43,10 @@ public class UserData {
         this.xp = xp;
     }
 
+    public void removeXP(int xp) {
+        this.xp -= xp;
+    }
+
     public void addXP() throws NoSuchAlgorithmException {
         this.xp += SecureRandom.getInstanceStrong().nextInt(3, 5);
     }
@@ -61,5 +65,9 @@ public class UserData {
 
     public void addLevel() {
         this.level += 1;
+    }
+
+    public void removeLevel() {
+        this.level -= 1;
     }
 }

@@ -35,6 +35,7 @@ public class GuildData {
     private ObjectList<IMentionable> tmpIMentionablesRoleList = null;
     private IMentionable tmpImentionableChannel = null;
     private String tmpRoleSet = null;
+    private int fun_count;
 
     public GuildData(Guild guild) {
         this.guildId = guild.getId();
@@ -71,6 +72,7 @@ public class GuildData {
     public boolean isMemberCountActivate() {
         return this.member_count_activate;
     }
+
     public int getMemberCount() {
         return this.member_count;
     }
@@ -104,7 +106,7 @@ public class GuildData {
     }
 
     public TextChannel getEntryLogChannel() {
-        if(this.entryChannel != null) {
+        if (this.entryChannel != null) {
             return Main.bot.getTextChannelById(this.entryChannel);
         } else {
             return null;
@@ -138,8 +140,9 @@ public class GuildData {
             return null;
         }
     }
+
     public String getCountChannelID() {
-        if(this.countChannel != null) {
+        if (this.countChannel != null) {
             return this.countChannel;
         } else {
             return null;
@@ -176,7 +179,7 @@ public class GuildData {
     }
 
     public String getMessageDeleteLogChannelID() {
-        if(this.messageDeleteLogChannel != null) {
+        if (this.messageDeleteLogChannel != null) {
             return this.messageDeleteLogChannel;
         } else {
             return null;
@@ -212,7 +215,7 @@ public class GuildData {
     }
 
     public String getMessageUpdateLogChannelID() {
-        if(this.messageUpdateLogChannel != null) {
+        if (this.messageUpdateLogChannel != null) {
             return this.messageUpdateLogChannel;
         } else {
             return null;
@@ -232,7 +235,7 @@ public class GuildData {
     }
 
     public String getCountChannelTitle() {
-        if(this.countChannelTitle != null) {
+        if (this.countChannelTitle != null) {
             return this.countChannelTitle;
         } else {
             return null;
@@ -268,7 +271,7 @@ public class GuildData {
     }
 
     public String getFilterExceptionChannelID() {
-        if(this.filterExceptionCh != null) {
+        if (this.filterExceptionCh != null) {
             return this.filterExceptionCh;
         } else {
             return null;
@@ -369,7 +372,7 @@ public class GuildData {
     }
 
     //
-    
+
     public void setTicketCategorylID(String id) {
         this.ticketCa = id;
     }
@@ -446,4 +449,15 @@ public class GuildData {
         this.tmpImentionableChannel = imentionableChannel;
     }
 
+    public int getFun_count() {
+        return fun_count;
+    }
+
+    public void setFun_count(int fun_count) {
+        this.fun_count = fun_count;
+    }
+
+    public void addFun_Count() {
+        this.fun_count += 1;
+    }
 }

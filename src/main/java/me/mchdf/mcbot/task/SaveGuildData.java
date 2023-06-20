@@ -67,6 +67,7 @@ public class SaveGuildData {
     }
 
     public void saveGuildData(Guild guild) {
+        int fun_count = GuildDataManager.getData().fromGuild(guild).getFun_count();
         User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
         try (
                 final Connection connection = SQLDataSource.getConnection();
@@ -74,7 +75,8 @@ public class SaveGuildData {
                         "name=?, " +
                         "owner=?, " +
                         "owner_name=?, " +
-                        "member_count=? " +
+                        "member_count=?, " +
+                        "fun_count=? " +
                         "WHERE id=?")
         ) {
 
@@ -82,7 +84,8 @@ public class SaveGuildData {
             guild_data.setString(2, guild.getOwnerId());
             guild_data.setString(3, gOwner.getName());
             guild_data.setInt(4, guild.getMemberCount());
-            guild_data.setString(5, guild.getId());
+            guild_data.setInt(5, fun_count);
+            guild_data.setString(6, guild.getId());
             guild_data.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();

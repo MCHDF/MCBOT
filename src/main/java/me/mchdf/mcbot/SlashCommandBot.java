@@ -26,6 +26,8 @@ public class SlashCommandBot {
         List<CommandData> zbcList = new ArrayList<>();
 
         // Main
+        mainList.add(Commands.slash("dice", "주사위를 굴려 높은 숫자가 나오는 쪽이 이기는 간단한 미니게임입니다.").setGuildOnly(true));
+        mainList.add(Commands.slash("c","그저 숫자가 늘어날뿐....").setGuildOnly(true));
         mainList.add(Commands.slash("clear", "입력한 숫자만큼 채팅을 지워요! (14일이 지난 메시지는 지워지지 않습니다.)")
                 .addOptions(new OptionData(OptionType.INTEGER, "number", "1~100")
                         .setRequired(true)
@@ -83,7 +85,7 @@ public class SlashCommandBot {
         testList.add(Commands.slash("test", "only test").setGuildOnly(true));
 
         // ZBC
-        zbcList.add(Commands.slash("filter-manager", "테스트 건들X")
+        mainList.add(Commands.slash("filter-manager", "테스트 건들X")
                 .addOptions(
                         new OptionData(OptionType.STRING, "option", "asd")
                                 .addChoice("리스트", "rule-list")
@@ -91,8 +93,8 @@ public class SlashCommandBot {
                                 .addChoice("예외 키워드 추가", "rule-except-add")
                                 .addChoice("규칙 생성", "rule-create")
                                 .addChoice("규칙 삭제", "rule-delete")
-                                .addChoice("규칙 활성화", "rule-enable")
-                                .addChoice("규칙 비활성화", "rule-disable")
+                                .addChoice("예외 채널 관리", "rule-except-channel")
+                                .addChoice("예외 역할 관리", "rule-except-role")
                                 .setRequired(true)
                 ));
         zbcList.add(Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")

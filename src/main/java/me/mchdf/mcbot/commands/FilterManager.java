@@ -1,5 +1,6 @@
 package me.mchdf.mcbot.commands;
 
+import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.MessageEmbed;
@@ -7,6 +8,7 @@ import net.dv8tion.jda.api.entities.automod.AutoModResponse;
 import net.dv8tion.jda.api.entities.automod.AutoModRule;
 import net.dv8tion.jda.api.entities.automod.build.AutoModRuleData;
 import net.dv8tion.jda.api.entities.automod.build.TriggerConfig;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -15,7 +17,9 @@ import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionE
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu.SelectTarget;
 import net.dv8tion.jda.api.interactions.components.text.TextInput;
 import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
 import net.dv8tion.jda.api.interactions.modals.Modal;
@@ -35,7 +39,7 @@ public class FilterManager extends ListenerAdapter {
     키워드 추가 rule-keyword-add V
     예외 키워드 추가 rule-except-add V
     규칙 생성 rule-create V
-    규칙 삭제 rule-delete WIP
+    규칙 삭제 rule-delete V
     규칙 활성화 rule-enable X
     규칙 비활성화 rule-disable X
      */
@@ -146,6 +150,27 @@ public class FilterManager extends ListenerAdapter {
                         ActionRow.of(builder.build())
                 ).setEphemeral(true).queue();
             }
+            case "rule-except-channel" -> {
+                StringSelectMenu.Builder builder = StringSelectMenu.create("menu:rule_for_except_channel");
+                builder
+                    .setPlaceholder("채널 예외를 설정할 규칙을 선택해주세요.")
+                    .setMaxValues(1);
+                for (AutoModRule autoModRule : getAutoModRules(event.getGuild())) {
+                    builder.addOption(autoModRule.getName(), autoModRule.getId(), Emoji.fromUnicode("📄"));
+                }
+                EmbedBuilder embed = new EmbedBuilder();
+                embed
+                .setDescription("""
+                        필터링 규칙을 적용하지 않을 채널을 설정합니다.
+                        선택한 항목의 채널은 `서버 설정 -> 보안 설정 -> AutoMod` 에서도 확인이 가능합니다.
+                        """)
+                .setColor(Color.CYAN);
+                event.replyEmbeds(embed.build())
+                .setComponents(
+                    ActionRow.of(builder.build())
+                ).setEphemeral(true)
+                .queue();
+            }
         }
     }
 
@@ -155,26 +180,28 @@ public class FilterManager extends ListenerAdapter {
 
     public static HashMap<String, String> ruleSelects = new HashMap<>();
     public static HashMap<String, List<String>> ruleDelSelects = new HashMap<>();
+    public static HashMap<String, String> ruleExSelect = new HashMap<>();
+    public static final String TXT_KEYWORD_INPUT_PLACEHOLDER = "ex) 키워드\nex) 키워드1,키워드2,키워드3 - 콤마 ( , )로 구분합니다.";
 
     @Override
     public void onStringSelectInteraction(StringSelectInteractionEvent event) {
         if (event.getComponentId().equals("menu:filter_rule_select")) {
             ruleSelects.put(event.getUser().getId(), event.getValues().get(0));
             Modal.Builder inputKeyword = Modal.create("modal:filter_keyword_modal", "필터링 규칙 추가하기");
-            TextInput input = TextInput
-                    .create("txt:filter_keyword_input", "추가 할 키워드를 입력해주세요.", TextInputStyle.PARAGRAPH)
-                    .setRequired(true).setPlaceholder("ex) 키워드\nex) 키워드1,키워드2,키워드3 - 콤마 ( , )로 구분합니다.").build();
-            inputKeyword.addComponents(
-                    ActionRow.of(input));
+            TextInput input = TextInput.create("txt:filter_keyword_input", "추가 할 키워드를 입력해주세요.", TextInputStyle.PARAGRAPH)
+                    .setRequired(true)
+                    .setPlaceholder(TXT_KEYWORD_INPUT_PLACEHOLDER)
+                    .build();
+            inputKeyword.addComponents(ActionRow.of(input));
             event.replyModal(inputKeyword.build()).queue();
         } else if (event.getComponentId().equals("menu:except_rule_select")) {
             ruleSelects.put(event.getUser().getId(), event.getValues().get(0));
             Modal.Builder inputKeyword = Modal.create("modal:except_keyword_modal", "필터링 예외 규칙 추가하기");
-            TextInput input = TextInput
-                    .create("txt:except_keyword_input", "추가 할 키워드를 입력해주세요.", TextInputStyle.PARAGRAPH)
-                    .setRequired(true).setPlaceholder("ex) 키워드\nex) 키워드1,키워드2,키워드3 - 콤마 ( , )로 구분합니다.").build();
-            inputKeyword.addComponents(
-                    ActionRow.of(input));
+            TextInput input = TextInput.create("txt:except_keyword_input", "추가 할 키워드를 입력해주세요.", TextInputStyle.PARAGRAPH)
+                    .setRequired(true)
+                    .setPlaceholder(TXT_KEYWORD_INPUT_PLACEHOLDER)
+                    .build();
+            inputKeyword.addComponents(ActionRow.of(input));
             event.replyModal(inputKeyword.build()).queue();
         } else if (event.getComponentId().equals("menu:rule_delete_select")) {
             List<String> rules = new ArrayList<>();
@@ -195,10 +222,10 @@ public class FilterManager extends ListenerAdapter {
             MessageEmbed embed = new EmbedBuilder()
                     .setTitle("삭제할 규칙 선택중")
                     .setDescription("""
-                                        해당 옵션은 규칙을 비활성화 하는것이 아닌, 완전한 삭제를 진행합니다.
-                                        삭제하시는 규칙을 `/filter-manager 리스트` 명령어 혹은
-                                        `서버 설정 -> 보안 설정 -> AutoMod` 에서 미리 확인하신 이후에 진행하시길 권장 드립니다.
-                                        """)
+                            해당 옵션은 규칙을 비활성화 하는것이 아닌, 완전한 삭제를 진행합니다.
+                            삭제하시는 규칙을 `/filter-manager 리스트` 명령어 혹은
+                            `서버 설정 -> 보안 설정 -> AutoMod` 에서 미리 확인하신 이후에 진행하시길 권장 드립니다.
+                            """)
                     .addField("[ 선택된 규칙 ]", ruleNameList.toString(), false)
                     .setColor(Color.YELLOW)
                     .setTimestamp(Instant.now())
@@ -208,6 +235,40 @@ public class FilterManager extends ListenerAdapter {
                     ActionRow.of(Button.danger("btn:rule_delete_confirm", "삭제").withEmoji(Emoji.fromUnicode("🗑️"))),
                     ActionRow.of(Button.secondary("btn:rule_cancel", "취소"))
             ).queue();
+        } else if (event.getComponentId().equals("menu:rule_for_except_channel")) {
+            StringSelectMenu.Builder builder = StringSelectMenu.create("menu:rule_for_except_channel");
+                builder
+                    .setPlaceholder("채널 예외를 설정할 규칙을 선택해주세요.")
+                    .setMaxValues(1);
+                for (AutoModRule autoModRule : getAutoModRules(event.getGuild())) {
+                    builder.addOption(autoModRule.getName(), autoModRule.getId(), Emoji.fromUnicode("📄"));
+                }
+            EmbedBuilder embed = new EmbedBuilder();
+                embed
+                .setDescription("""
+                        필터링 규칙을 적용하지 않을 채널을 설정합니다.
+                        선택한 항목의 채널은 `서버 설정 -> 보안 설정 -> AutoMod` 에서도 확인이 가능합니다.
+                        """)
+                .setColor(Color.CYAN);
+            AutoModRule rule = event.getGuild().retrieveAutoModRuleById(event.getValues().get(0)).complete();
+            if (rule.getExemptChannels().isEmpty()) {
+                embed
+                .addField("[ 선택된 채널 ]","```없음```", true);
+            } else {
+                List<String> channels = new ArrayList<>();
+                for (GuildChannel exemptChannels : rule.getExemptChannels()) {
+                    channels.add(exemptChannels.getName());
+                }
+                embed
+                    .addField("[ 선택된 채널 ]", "```" + channels + "```", true);
+            }
+
+            
+            event.editMessageEmbeds(embed.build()).setComponents(
+                ActionRow.of(builder.build()),
+                ActionRow.of(Button.primary("btn:except_rule_confirm", "확정"))   
+            ).queue();
+            ruleExSelect.put(event.getUser().getId(), rule.getId());
         }
     }
 
@@ -238,6 +299,21 @@ public class FilterManager extends ListenerAdapter {
                 event.editMessageEmbeds(embed).setComponents().queue();
                 ruleDelSelects.remove(event.getUser().getId());
             }
+            case "btn:except_rule_confirm" -> {
+                EntitySelectMenu menu = EntitySelectMenu.create("menu:except_channel_select", SelectTarget.CHANNEL)
+                .setPlaceholder("채널을 선택해주세요! (최대 25개)")
+                .setMaxValues(25)
+                .build();
+                AutoModRule rule = event.getGuild().retrieveAutoModRuleById(ruleExSelect.get(event.getUser())).complete();
+                MessageEmbed embed = new EmbedBuilder()
+                    .setDescription("필터링을 적용하지 않을 채널을 선택해주세요.")
+                    .addField("[ 선택된 규칙 ]", rule.getName(), false)
+                    .setColor(Color.CYAN)
+                    .build();
+                event.editMessageEmbeds(embed).setComponents(
+                    ActionRow.of(menu)
+                ).queue();
+            }
         }
     }
 
@@ -251,9 +327,8 @@ public class FilterManager extends ListenerAdapter {
                 TriggerConfig config = TriggerConfig.keywordFilter(default_keywords);
                 AutoModRuleData data = AutoModRuleData.onMessage(title, config)
                         .putResponses(AutoModResponse.blockMessage())
-                        .setEnabled(true);
-                // GuildDataManager 기본 로그 채널에 알림
-
+                        .setEnabled(true)
+                        .putResponses(AutoModResponse.sendAlert(GuildDataManager.getData().fromGuild(event.getGuild()).getEntryLogChannel()));
                 AutoModRule rule = event.getGuild().createAutoModRule(data).complete();
                 MessageEmbed embed = new EmbedBuilder()
                         .setTitle("새로운 메시지 필터링 규칙 생성 완료")
@@ -282,7 +357,7 @@ public class FilterManager extends ListenerAdapter {
                         .setTitle("키워드 추가")
                         .setDescription("필터링 키워드 추가가 완료되었습니다.")
                         .setColor(Color.GREEN)
-                        .addField("[ Rule]", rule.getName(), false)
+                        .addField("[ Rule ]", rule.getName(), false)
                         .addField("[ Keyword ]", "```" + keyword + "```", false)
                         .setTimestamp(Instant.now())
                         .build();
@@ -308,7 +383,7 @@ public class FilterManager extends ListenerAdapter {
                         .setTitle("키워드 추가")
                         .setDescription("필터링 예외 키워드 추가가 완료되었습니다.")
                         .setColor(Color.GREEN)
-                        .addField("[ Rule]", rule.getName(), false)
+                        .addField("[ Rule ]", rule.getName(), false)
                         .addField("[ Keyword ]", "```" + keyword + "```", false)
                         .setTimestamp(Instant.now())
                         .build();
