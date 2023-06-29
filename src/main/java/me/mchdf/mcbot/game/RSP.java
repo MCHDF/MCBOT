@@ -2,10 +2,11 @@ package me.mchdf.mcbot.game;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import me.mchdf.mcbot.database.query.DsUser;
 import me.mchdf.mcbot.users.UserData;
 import me.mchdf.mcbot.users.UserDataManager;
+import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -14,7 +15,6 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
 
 import java.awt.*;
-import java.util.HashMap;
 
 public class RSP extends ListenerAdapter {
 
@@ -32,6 +32,7 @@ public class RSP extends ListenerAdapter {
 
         if (!UserDataManager.getData().contains(event.getUser())) {
             UserDataManager.getData().addUser(event.getUser());
+            DsUser.initNewUser(event.getUser());
         }
 
         if (coolDown.contains(event.getUser().getId())) {
@@ -66,8 +67,11 @@ public class RSP extends ListenerAdapter {
                 final MessageEmbed.Field BOT_CHOICE_FIELD = new MessageEmbed.Field("[ MCBOT ]", botChoice, true);
                 final String USER_AVATAR_URL = event.getUser().getAvatarUrl();
                 final String USER_NAME = event.getUser().getName();
-                if ((event.getComponentId().equals("btn:rock") && botChoice.equals("✌️")) || (event.getComponentId().equals("btn:scissor") && botChoice.equals("🖐️") || (event.getComponentId().equals("btn:paper") && botChoice.equals("✊")))) {
-
+                if (
+                    (event.getComponentId().equals("btn:rock") && botChoice.equals("✌️")) || 
+                    (event.getComponentId().equals("btn:scissor") && botChoice.equals("🖐️")) || 
+                    (event.getComponentId().equals("btn:paper") && botChoice.equals("✊"))
+                ) {
                     event.editMessageEmbeds(
                             new EmbedBuilder()
                                     .setTitle("Victory!")
@@ -104,10 +108,7 @@ public class RSP extends ListenerAdapter {
                     ).setComponents().queue();
                 }
 
-                if ((data.getLevel() * 300) <= data.getXP()) {
-                    data.setXP(data.getXP() - (data.getLevel() * 300));
-                    data.addLevel();
-                }
+                XPManager.checkLevelUP(event.getUser().getId());
                 setCoolDown(event);
             }
         }

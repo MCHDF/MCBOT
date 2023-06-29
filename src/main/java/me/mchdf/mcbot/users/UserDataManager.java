@@ -42,6 +42,10 @@ public class UserDataManager {
         this.userList.add(user.getId());
     }
 
+    public void initUser(User user) {
+
+    }
+
     public void removeUser(User user) {
         this.userDataMap.remove(user.getId());
         this.userList.remove(user.getId());

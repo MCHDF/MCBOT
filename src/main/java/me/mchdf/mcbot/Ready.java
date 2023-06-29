@@ -22,7 +22,7 @@ public class Ready extends ListenerAdapter {
 
     @Override
     public void onReady(@NotNull ReadyEvent event) {
-        LOGGER.info(event.getJDA().getSelfUser().getAsMention() + " 준비 완료");
+        LOGGER.info(event.getJDA().getSelfUser().getGlobalName() + " 준비 완료");
         PiSQL.loadData();
         Initializer.on();
         GuildDataManager.getData().getGuildList().forEach(id -> {

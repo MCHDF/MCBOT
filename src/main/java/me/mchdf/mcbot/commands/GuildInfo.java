@@ -21,7 +21,7 @@ public class GuildInfo extends ListenerAdapter {
             EmbedBuilder embed = new EmbedBuilder()
                     .setTitle(guildName)
                     .setDescription("'" + guildName + "'에 대한 간단한 정보를 표시합니다.")
-                    .addField("[ 길드 소유자 ]", OWNER.getAsMention(), true)
+                    .addField("[ 길드 소유자 ]", OWNER.getGlobalName(), true)
                     .addField("[ 길드 생성일 ]", "<t:" + GUILD.getTimeCreated().toEpochSecond() + ":D>", true)
                     .addBlankField(true)
                     .addField("[ 멤버 ]", "**" + GUILD.getMemberCount() + "**명", true)

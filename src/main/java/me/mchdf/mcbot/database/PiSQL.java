@@ -20,10 +20,10 @@ public class PiSQL {
         if (host == null || schema == null || user == null || pass == null) {
             LOGGER.warn("데이터베이스 접속에 필요한 정보가 누락되었습니다. .env 파일을 다시 한번 확인하여 주세요.");
             Main.bot.shutdownNow();
+            System.exit(0);
         } else {
             long start = System.currentTimeMillis();
             LOGGER.info("Connect Database...");
-            LOGGER.info("Hikari CP Register...");
             String jdbc = "jdbc:mariadb://" + host + "/" + schema + "?allowPublicKeyRetrieval=true&useSSL=false";
             SQLDataSource.setConfig(new HikariConfigBuilder()
                     .setJdbcUrl(jdbc)

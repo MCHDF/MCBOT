@@ -5,10 +5,7 @@ import me.mchdf.mcbot.context.CountWords;
 import me.mchdf.mcbot.context.UserContext;
 import me.mchdf.mcbot.counteronline.GenericThread;
 import me.mchdf.mcbot.forums.ForumPostLog;
-import me.mchdf.mcbot.game.Counting;
-import me.mchdf.mcbot.game.Dice;
-import me.mchdf.mcbot.game.Love;
-import me.mchdf.mcbot.game.RSP;
+import me.mchdf.mcbot.game.*;
 import me.mchdf.mcbot.glances.Glances;
 import me.mchdf.mcbot.guild.GuildDataManualSave;
 import me.mchdf.mcbot.guild.GuildJoin;
@@ -71,7 +68,8 @@ public final class Main extends ListenerAdapter {
                         new GuildJoin(),
                         new GuildExit(),
                         new GuildMemberAdd(),
-                        new GuildMemberRemove())
+                        new GuildMemberRemove()
+                )
 
                 // Util
                 .addEventListeners(
@@ -79,13 +77,13 @@ public final class Main extends ListenerAdapter {
                         new About(),
                         new UserInfo(),
                         new ChatClear(),
-                        new Help(),
                         new Maintenance(),
                         new GuildInfo(),
                         new Glances(),
                         new OneShot(),
                         new Test(),
-                        new TicketSlash())
+                        new TicketSlash()
+                )
 
                 // FUN
                 .addEventListeners(
@@ -93,7 +91,9 @@ public final class Main extends ListenerAdapter {
                         new XP(),
                         new RSP(),
                         new Dice(),
-                        new Counting())
+                        new Counting(),
+                        new RussianRoulette()
+                )
 
                 // Moderate
                 .addEventListeners(
@@ -104,12 +104,14 @@ public final class Main extends ListenerAdapter {
                         new GuildDataManualSave(),
                         new GenericThread(),
                         new GenericEvents(),
-                        new FilterManager())
+                        new FilterManager()
+                )
 
                 .addEventListeners(
                         // ContextMenu
                         new UserContext(),
-                        new CountWords())
+                        new CountWords()
+                )
 
                 .addEventListeners(new Ready())
                 .setContextEnabled(true);

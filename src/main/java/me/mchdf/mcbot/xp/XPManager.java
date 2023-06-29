@@ -15,6 +15,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.net.URL;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -186,5 +187,20 @@ public class XPManager extends ListenerAdapter {
             e.printStackTrace();
         }
         return null;
+    }
+
+    public static void checkLevelUP(String author_id) {
+        if (UserDataManager.getData().contains(author_id)) {
+            UserData userData = UserDataManager.getData().fromUser(author_id);
+            try {
+                userData.addXP();
+                if ((userData.getLevel() * 300) <= userData.getXP()) {
+                    userData.setXP(userData.getXP() - (userData.getLevel() * 300));
+                    userData.addLevel();
+                }
+            } catch (NoSuchAlgorithmException e) {
+                throw new RuntimeException(e);
+            }
+        }
     }
 }

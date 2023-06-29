@@ -2,8 +2,10 @@ package me.mchdf.mcbot.game;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import me.mchdf.mcbot.database.query.DsUser;
 import me.mchdf.mcbot.users.UserData;
 import me.mchdf.mcbot.users.UserDataManager;
+import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
@@ -30,6 +32,11 @@ public class Dice extends ListenerAdapter {
         if (coolDown.contains(event.getUser().getId())) {
             event.reply("아직 쿨타임 중이에요! (10초)").setEphemeral(true).queue();
             return;
+        }
+
+        if (!UserDataManager.getData().contains(event.getUser())) {
+            UserDataManager.getData().addUser(event.getUser());
+            DsUser.initNewUser(event.getUser());
         }
 
         MessageEmbed embed = new EmbedBuilder()
@@ -80,6 +87,7 @@ public class Dice extends ListenerAdapter {
                                 .setColor(Color.decode("#274e13"));
                         data.addXP(25);
                     }
+                    XPManager.checkLevelUP(event.getUser().getId());
                     event.editMessageEmbeds(builder.build()).setComponents().queue();
                     setCoolDown(event);
                 } catch (NoSuchAlgorithmException e) {

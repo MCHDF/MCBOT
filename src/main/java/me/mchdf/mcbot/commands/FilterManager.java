@@ -304,7 +304,7 @@ public class FilterManager extends ListenerAdapter {
                 .setPlaceholder("채널을 선택해주세요! (최대 25개)")
                 .setMaxValues(25)
                 .build();
-                AutoModRule rule = event.getGuild().retrieveAutoModRuleById(ruleExSelect.get(event.getUser())).complete();
+                AutoModRule rule = event.getGuild().retrieveAutoModRuleById(ruleExSelect.get(event.getUser().getId())).complete();
                 MessageEmbed embed = new EmbedBuilder()
                     .setDescription("필터링을 적용하지 않을 채널을 선택해주세요.")
                     .addField("[ 선택된 규칙 ]", rule.getName(), false)
