@@ -81,7 +81,6 @@ public final class Main extends ListenerAdapter {
                         new GuildInfo(),
                         new Glances(),
                         new OneShot(),
-                        new Test(),
                         new TicketSlash()
                 )
 
