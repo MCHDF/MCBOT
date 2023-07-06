@@ -6,7 +6,6 @@ import me.mchdf.mcbot.database.query.DsUser;
 import me.mchdf.mcbot.users.UserDataManager;
 import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -32,7 +31,7 @@ public class RussianRoulette extends ListenerAdapter {
     private static HashMap<String, List<String>> userStat = new HashMap<>();
     private static HashMap<String, List<String>> botStat = new HashMap<>();
 
-    private static HashMap<String, Message> inGame = new HashMap<>();
+    private static ObjectList<String> inGame = new ObjectArrayList<>();
     private static HashMap<String, List<String>> gameList = new HashMap<>();
     private static HashMap<String, Integer> accumulate_xp = new HashMap<>();
 
@@ -44,6 +43,7 @@ public class RussianRoulette extends ListenerAdapter {
             return;
         }
 
+        User user = event.getUser();
         if (!UserDataManager.getData().contains(event.getUser())) {
             UserDataManager.getData().addUser(event.getUser());
             DsUser.initNewUser(event.getUser());
@@ -52,6 +52,13 @@ public class RussianRoulette extends ListenerAdapter {
         if (coolDown.contains(event.getUser().getId())) {
             event.reply("미니게임 쿨다운 중입니다. (30초)").setEphemeral(true).queue();
             return;
+        }
+
+        if (inGame.contains(user.getId())) {
+            event.reply("현재 진행중인 게임이 존재합니다. 해당 게임을 먼저 완료해주세요").setEphemeral(true).queue();
+                return;
+        } else {
+            inGame.add(user.getId());
         }
 
         EmbedBuilder builder = new EmbedBuilder();
@@ -68,6 +75,7 @@ public class RussianRoulette extends ListenerAdapter {
                         Button.danger("btn:roulette_cancel", "취소")
                 )
         ).queue();
+        
     }
 
     @Override
@@ -80,13 +88,7 @@ public class RussianRoulette extends ListenerAdapter {
                     event.reply("다른 유저의 게임입니다. 새로운 게임을 요청하거나, 진행중인 게임을 완료해주세요.").setEphemeral(true).queue();
                     return;
                 }
-                if (inGame.containsKey(user.getId())) {
-                    event.reply("현재 진행중인 게임이 존재합니다. 해당 게임을 먼저 완료해주세요\n" +
-                            "[이곳을 눌러 이동하세요!](" + inGame.get(user.getId()).getJumpUrl() + ")").setEphemeral(true).queue();
-                    return;
-                } else {
-                    inGame.put(user.getId(), event.getInteraction().getMessage());
-                }
+            
                 accumulate_xp.put(event.getUser().getId(), 0);
                 gameList.put(user.getId(), new ArrayList<>(ROULETTE));
                 userStat.put(user.getId(), new ArrayList<>());
@@ -171,6 +173,7 @@ public class RussianRoulette extends ListenerAdapter {
                                 .setColor(Color.RED)
                                 .build()
                 ).setComponents().queue();
+                inGame.remove(event.getUser().getId());
             }
         }
     }
