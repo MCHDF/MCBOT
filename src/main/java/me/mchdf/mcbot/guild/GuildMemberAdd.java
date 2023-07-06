@@ -1,7 +1,9 @@
 package me.mchdf.mcbot.guild;
 
 import java.awt.Color;
+import java.text.SimpleDateFormat;
 import java.time.Instant;
+import java.util.Date;
 
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
@@ -23,6 +25,8 @@ public class GuildMemberAdd extends ListenerAdapter {
         TextChannel logChannel = guildData.getEntryLogChannel();
         VoiceChannel countChannel = guildData.getCountChannel();
         if (logChannel != null) {
+            Date date = new Date();
+            String dateStr = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(date);
             MessageEmbed embed = new EmbedBuilder()
                     .setTitle("환영합니다!")
                     .setColor(Color.GREEN)
@@ -30,7 +34,11 @@ public class GuildMemberAdd extends ListenerAdapter {
                     .setThumbnail(event.getUser().getAvatarUrl())
                     .setFooter(event.getGuild().getName())
                     .addField("[ 이름 ]", event.getMember().getUser().getName(), true)
-                    .addField("[ 태그 ]", event.getMember().getAsMention(), true).build();
+                    .addField("[ 태그 ]", event.getMember().getAsMention(), true)
+                    .addBlankField(true)
+                    .addField("[ Time ]", dateStr, true)
+                    .addField("[ Epoch ]", String.valueOf(date.getTime()), true)
+                    .build();
             logChannel.sendMessageEmbeds(embed).queue();
             guildData.addMemberCount();
         }
