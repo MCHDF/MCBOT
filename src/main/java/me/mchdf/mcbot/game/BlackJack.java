@@ -55,10 +55,14 @@ public class BlackJack extends ListenerAdapter {
     public void onButtonInteraction(ButtonInteractionEvent event) {
         switch (event.getComponentId()) {
             case "btn:bj_start" -> {
-
             }
             case "btn:bj_cancel" -> {
-
+                event.editMessageEmbeds(
+                    new EmbedBuilder()
+                    .setDescription("게임을 취소하였습니다.")
+                    .setColor(Color.RED)
+                    .build()
+                ).setComponents().queue();
             }
         }
     }
