@@ -1,7 +1,9 @@
 package me.mchdf.mcbot.guild;
 
 import java.awt.Color;
+import java.text.SimpleDateFormat;
 import java.time.Instant;
+import java.util.Date;
 
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
@@ -25,13 +27,19 @@ public class GuildMemberRemove extends ListenerAdapter {
         VoiceChannel countChannel = guildData.getCountChannel();
         User user = event.getUser();
         if (logChannel != null) {
+            Date date = new Date();
+            String dateStr = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(date);
             MessageEmbed embed = new EmbedBuilder()
                     .setTitle("안녕히가세요..")
                     .setColor(Color.RED)
                     .setTimestamp(Instant.now())
                     .setThumbnail(user.getAvatarUrl()).setFooter(event.getGuild().getName())
                     .addField("[ 이름 ]", user.getName(), true)
-                    .addField("[ 태그 ]", user.getAsMention(), true).build();
+                    .addField("[ 태그 ]", user.getAsMention(), true)
+                    .addBlankField(true)
+                    .addField("[ Time ]", dateStr, true)
+                    .addField("[ Epoch ]", String.valueOf(date.getTime()), true)
+                    .build();
             logChannel.sendMessageEmbeds(embed).queue();
             guildData.removeMemberCount();
         }
