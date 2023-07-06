@@ -1,7 +1,9 @@
 package me.mchdf.mcbot.commands;
 
+import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.automod.AutoModResponse;
@@ -46,6 +48,11 @@ public class FilterManager extends ListenerAdapter {
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
         if (!event.getName().equals("filter-manager")) {
+            return;
+        }
+
+        if (!event.getGuild().getMember(Main.bot.getSelfUser()).hasPermission(Permission.MANAGE_SERVER)) {
+            event.reply("MCBOT에게 서버 설정을 수정할 권한이 없습니다.").setEphemeral(true).queue();
             return;
         }
 
