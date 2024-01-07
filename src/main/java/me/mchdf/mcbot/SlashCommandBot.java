@@ -112,22 +112,6 @@ public class SlashCommandBot {
                 .setGuildOnly(true)
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS))
         );
-        mainList.add(
-                Commands.slash("filter-manager", "테스트 건들X")
-                .addOptions(
-                        new OptionData(OptionType.STRING, "option", "asd")
-                                .addChoice("리스트", "rule-list")
-                                .addChoice("키워드 추가", "rule-keyword-add")
-                                .addChoice("예외 키워드 추가", "rule-except-add")
-                                .addChoice("규칙 생성", "rule-create")
-                                .addChoice("규칙 삭제", "rule-delete")
-                                .addChoice("예외 채널 관리", "rule-except-channel")
-                                .addChoice("예외 역할 관리", "rule-except-role")
-                                .setRequired(true)
-                )
-                .setGuildOnly(true)
-                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS))
-        );
 
         // Test
         testList.add(

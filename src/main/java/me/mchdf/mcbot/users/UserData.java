@@ -5,12 +5,15 @@ import net.dv8tion.jda.api.entities.User;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 
+import me.mchdf.mcbot.xp.XPCardColor;
+
 public class UserData {
 
     private final String id;
     private String name;
     private int xp;
     private int level;
+    private String xp_back_color;
 
     public UserData(User user) {
         this.id = user.getId();
@@ -69,5 +72,17 @@ public class UserData {
 
     public void removeLevel() {
         this.level -= 1;
+    }
+
+    public String getXPColor() {
+        return this.xp_back_color;
+    }
+
+    public void setXPColor(String color) {
+        this.xp_back_color = color;
+    }
+
+    public void resetXPColor() {
+        this.xp_back_color = XPCardColor.DEFAULT;
     }
 }

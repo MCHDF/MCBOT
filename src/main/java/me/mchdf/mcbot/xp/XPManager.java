@@ -54,7 +54,7 @@ public class XPManager extends ListenerAdapter {
 
         int level = data.getLevel();
         int xp = data.getXP();
-
+        Color c = new Color(24, 24, 24, 75);
         BufferedImage image = new BufferedImage(1000, 333, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -63,7 +63,9 @@ public class XPManager extends ListenerAdapter {
         // BackGround
         graphics.setColor(Color.decode("#181818"));
         graphics.fillRect(0, 0, 1000, 333);
-
+        
+        graphics.setColor(c);
+        graphics.fillRect(21, 21, 952, 288);
         // XP Bar
         graphics.setColor(Color.decode("#282828"));
         graphics.fillRect(310, 216, 600, 65);

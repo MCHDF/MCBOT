@@ -227,7 +227,7 @@ public class Ticket {
                 return Main.bot.getTextChannelById(rs.getString("channel_id"));
             }
         } catch (Exception e) {
-            // TODO: handle exception
+            e.printStackTrace();
         }
         return null;
     }

@@ -1,11 +1,14 @@
 package me.mchdf.mcbot.guild;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import me.mchdf.mcbot.Main;
+import me.mchdf.mcbot.database.SQLDataSource;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.IMentionable;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -152,6 +155,16 @@ public class GuildData {
 
     public void removeCountChannel() {
         this.countChannel = null;
+        this.countChannelTitle = null;
+        try (
+            final Connection connection = SQLDataSource.getConnection();
+            PreparedStatement delete = connection.prepareStatement("DELETE FROM guild_count_member WHERE id = ?;")
+        ) {
+            delete.setString(1, guildId);
+            delete.executeQuery();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public boolean hasCountChannel() {

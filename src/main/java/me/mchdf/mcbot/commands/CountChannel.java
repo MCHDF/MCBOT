@@ -1,5 +1,6 @@
 package me.mchdf.mcbot.commands;
 
+import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -23,6 +24,8 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 import java.awt.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.time.Instant;
 
 public class CountChannel extends ListenerAdapter {
@@ -44,7 +47,6 @@ public class CountChannel extends ListenerAdapter {
             case "countch_set" -> onCountChannelSetting(event);
             case "countch_check" -> onCountChannelCheck(event);
             case "countch_delete" -> onCountChannelDelete(event);
-            case "countch_change_channel" -> onCountChannelChange(event);
             case "countch_change_name" -> onCountChannelChangeName(event);
         }
     }
@@ -76,17 +78,44 @@ public class CountChannel extends ListenerAdapter {
             LOGGER.info(event.getValues().get(0).getId());
             VoiceChannel channel = event.getGuild().getVoiceChannelById(event.getValues().get(0).getId());
             GuildData data = GuildDataManager.getData().fromGuild(event.getGuild().getId());
-            data.setCountChannel(channel);
-            channel.getManager().setName(data.getCountChannelTitle() + " " + data.getMemberCount()).queue();
-            event.editMessageEmbeds(
-                    new EmbedBuilder()
-                            .setTitle("채널 변경 완료")
-                            .setDescription("카운트 채널 변경이 완료되었습니다.")
-                            .setColor(Color.GREEN)
-                            .setTimestamp(Instant.now())
-                            .addField("[ Channel ]", "<#" + channel.getId() + "> (" + channel.getId() + ")", true)
-                            .build())
-                    .setComponents().queue();
+            if (data.getCountChannel() != null) {
+                data.setCountChannel(channel);
+                channel.getManager().setName(data.getCountChannelTitle() + " " + data.getMemberCount()).queue();
+                event.editMessageEmbeds(
+                        new EmbedBuilder()
+                                .setTitle("채널 변경 완료")
+                                .setDescription("카운트 채널 변경이 완료되었습니다.")
+                                .setColor(Color.GREEN)
+                                .setTimestamp(Instant.now())
+                                .addField("[ Channel ]", "<#" + channel.getId() + "> (" + channel.getId() + ")", true)
+                                .build())
+                        .setComponents().queue();
+            } else {
+                String chName = "멤버 수 :";
+                try (
+                    final Connection connection = SQLDataSource.getConnection();
+                    PreparedStatement create = connection.prepareStatement("INSERT INTO guild_count_member VALUES (?,?,?,?);")
+                ) {
+                    create.setString(1, data.getID());
+                    create.setString(2, channel.getId());
+                    create.setString(3, chName);
+                    create.setBoolean(4, true);
+                    create.executeQuery();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+                data.setCountChannel(channel);
+                channel.getManager().setName(chName + " " + data.getMemberCount()).queue();
+                event.editMessageEmbeds(
+                        new EmbedBuilder()
+                                .setTitle("채널 지정 완료")
+                                .setDescription("카운트 채널 지정이 완료되었습니다.")
+                                .setColor(Color.GREEN)
+                                .setTimestamp(Instant.now())
+                                .addField("[ Channel ]", channel.getAsMention() + " (" + channel.getId() + ")", true)
+                                .build())
+                        .setComponents().queue();
+            }
         }
     }
 
@@ -114,7 +143,6 @@ public class CountChannel extends ListenerAdapter {
                     .build()
                 )
                 .addActionRow(menu).setEphemeral(true).queue();
-
         }
     }
 
@@ -153,31 +181,12 @@ public class CountChannel extends ListenerAdapter {
             event.replyEmbeds(embed.build()).setEphemeral(true).queue();
         } else {
             embed
-                    .setColor(Color.YELLOW)
-                    .setDescription("멤버 카운트 채널이 존재하지 않습니다.");
-            event.replyEmbeds(embed.build()).setEphemeral(true).queue();
-        }
-    }
-
-    public void onCountChannelChange(SlashCommandInteractionEvent event) {
-        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
-        if (data.hasCountChannel()) {
-            event.replyEmbeds(
-                    new EmbedBuilder()
-                            .setTitle("카운트 채널 변경")
-                            .setDescription("아래의 목록에서 변경할 채널을 지정해주세요!")
-                            .setColor(Color.YELLOW)
-                            .setTimestamp(Instant.now())
-                            .build())
-                    .addActionRow(menu).setEphemeral(true).queue();
-        } else {
-            MessageEmbed embed = new EmbedBuilder()
                     .setTitle("오류")
                     .setDescription("멤버 카운트 채널이 존재하지 않습니다.")
                     .setTimestamp(Instant.now())
                     .setColor(Color.RED)
                     .build();
-            event.replyEmbeds(embed).setEphemeral(true).queue();
+            event.replyEmbeds(embed.build()).setEphemeral(true).queue();
         }
     }
 

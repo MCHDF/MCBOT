@@ -42,6 +42,7 @@ public class MessageReceived extends ListenerAdapter {
 
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
+        // 메시지 수집 동의 여부
         if (!data.isAllowedCollectMessage()) {
             return;
         }
@@ -59,6 +60,7 @@ public class MessageReceived extends ListenerAdapter {
         String currDate = format.format(date);
         String channel = " [" + event.getGuild().getId() + "]";
 
+        // 스레드, 티켓, 일반 채팅을 구분
         if (event.getChannelType().isThread()) {
             channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
         } else if (Ticket.isTicket(event.getChannel().getType().equals(ChannelType.TEXT) ? event.getChannel().asTextChannel() : null)) {
@@ -67,6 +69,7 @@ public class MessageReceived extends ListenerAdapter {
             channel = channel + " [" + channel_id + "] [" + message_id + "] ";
         }
 
+        // 부스트 없는 일반 기준 최대치
         if (event.getMessage().getContentDisplay().length() == Message.MAX_CONTENT_LENGTH) {
             LOGGER.info("메시지 내용이 너무 길어요! (2000자 이상)");
             if (event.getChannelType().isThread()) {
@@ -87,17 +90,21 @@ public class MessageReceived extends ListenerAdapter {
             logg = currDate + channel + author_name + "||" + event.getMember().getNickname() + "||" + event.getMember().getId() + ": ";
         }
 
+        // 메시지
         if (!event.getMessage().getContentDisplay().isEmpty()) {
             System.out.println(logg + event.getMessage().getContentDisplay());
             Messages.cacheMessage(message, message_id, author_id, channel_id, createdDate);
         }
 
+        // 스티커
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
                 Attachments.cacheSticker(stic, author_id, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
                 System.out.println(logg + stic.getIconUrl());
             });
         }
+
+        // 첨부파일
         if (!event.getMessage().getAttachments().isEmpty()) {
             event.getMessage().getAttachments().forEach(attach -> {
                 Attachments.cacheAttachment(attach, message_id, channel_id, author_id, attach.getTimeCreated().toEpochSecond());
@@ -109,13 +116,6 @@ public class MessageReceived extends ListenerAdapter {
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
-            });
-        }
-
-        if (!event.getMessage().getEmbeds().isEmpty()) {
-            event.getMessage().getEmbeds().forEach(messageEmbed -> {
-                // 임베드 메시지는 봇이나 시스템 혹은 웹훅같은 일반 유저가 보낼 수 없는 메시지로 간주하고 캐싱을 진행하지 않음
-                System.out.println(logg + "(임베드 메시지에요! 자세한 정보는 " + messageEmbed.getUrl() + " )");
             });
         }
     }

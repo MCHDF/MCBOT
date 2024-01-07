@@ -38,6 +38,9 @@ public class XP extends ListenerAdapter {
                 event.replyFiles(FileUpload.fromData(file)).queue();
                 file.delete();
             }
+            case "xp_card_color" -> {
+                
+            }
         }
     }
 

@@ -102,8 +102,7 @@ public final class Main extends ListenerAdapter {
                         new CountChannel(),
                         new GuildDataManualSave(),
                         new GenericThread(),
-                        new GenericEvents(),
-                        new FilterManager()
+                        new GenericEvents()
                 )
 
                 .addEventListeners(

@@ -5,6 +5,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 import java.util.List;
+import java.util.TimerTask;
 
 public class ChatClear extends ListenerAdapter {
 
@@ -15,7 +16,7 @@ public class ChatClear extends ListenerAdapter {
             List<Message> msg = event.getChannel().getHistory().retrievePast(size).complete();
 
             event.getChannel().purgeMessages(msg);
-            event.reply("🗑️ 메시지 `" + size + "` 개를 삭제하였습니다. 🗑").setSuppressedNotifications(true).setEphemeral(true).queue();
+            event.getChannel().sendMessage("🗑️ 메시지 `" + size + "` 개를 삭제하였습니다. 🗑").setSuppressedNotifications(true).queue();
         }
     }
 }

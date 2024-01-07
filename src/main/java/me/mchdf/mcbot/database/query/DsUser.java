@@ -3,6 +3,7 @@ package me.mchdf.mcbot.database.query;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.users.UserData;
 import me.mchdf.mcbot.users.UserDataManager;
+import me.mchdf.mcbot.xp.XPCardColor;
 import net.dv8tion.jda.api.entities.User;
 
 import java.sql.Connection;
@@ -23,17 +24,18 @@ public class DsUser {
                 data.setName(rs.getString("name"));
                 data.setXP(rs.getInt("xp"));
                 data.setLevel(rs.getInt("level"));
+                data.setXPColor(XPCardColor.convertToHexColor(rs.getString("xp_card_bg")));
                 UserDataManager.getData().addUser(id, data);
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
-
+    
     public static void initNewUser(User user) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("INSERT INTO users VALUES (?,?,1,0);")
+                PreparedStatement statement = connection.prepareStatement("INSERT INTO users VALUES (?,?);")
         ) {
             statement.setString(1, user.getId());
             statement.setString(2, user.getName());
