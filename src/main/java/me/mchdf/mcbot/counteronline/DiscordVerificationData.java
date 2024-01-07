@@ -3,6 +3,7 @@ package me.mchdf.mcbot.counteronline;
 import java.util.Date;
 import java.util.List;
 
+@Deprecated
 public class DiscordVerificationData {
 
     public class MainClass {

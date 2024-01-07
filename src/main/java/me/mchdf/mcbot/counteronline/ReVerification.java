@@ -46,7 +46,7 @@ public class ReVerification extends ListenerAdapter {
             return;
         }
 
-        if (!event.getMessage().getContentDisplay().equals(".resync")) {
+        if (!event.getMessage().getContentDisplay().equals(".woebgoiuaehrubgvhglasidfhuog")) {
             return;
         }
 
