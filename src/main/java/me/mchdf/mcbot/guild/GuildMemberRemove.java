@@ -26,6 +26,7 @@ public class GuildMemberRemove extends ListenerAdapter {
         TextChannel logChannel = guildData.getEntryLogChannel();
         VoiceChannel countChannel = guildData.getCountChannel();
         User user = event.getUser();
+        guildData.removeMemberCount();
         if (logChannel != null) {
             Date date = new Date();
             String dateStr = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(date);
@@ -41,7 +42,6 @@ public class GuildMemberRemove extends ListenerAdapter {
                     .addField("[ Epoch ]", String.valueOf(date.getTime()), true)
                     .build();
             logChannel.sendMessageEmbeds(embed).queue();
-            guildData.removeMemberCount();
         }
 
         if (countChannel != null) {

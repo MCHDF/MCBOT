@@ -4,6 +4,8 @@ import me.mchdf.mcbot.database.SQLQuery;
 import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -12,7 +14,6 @@ import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
@@ -55,7 +56,7 @@ public class ReportManagement extends ListenerAdapter {
                             false)
                     .setFooter("Powered By MCBOT");
             channel.sendMessageEmbeds(builder.build())
-                    .setActionRow(Button.danger("report_ticket", "신고하기").withEmoji(Emoji.fromUnicode("🚨"))).queue();
+                    .setComponents(ActionRow.of(Button.danger("report_ticket", "신고하기").withEmoji(Emoji.fromUnicode("🚨")))).queue();
         }
     }
 

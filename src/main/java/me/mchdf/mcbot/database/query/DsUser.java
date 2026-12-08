@@ -35,11 +35,11 @@ public class DsUser {
     public static void initNewUser(User user) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("INSERT INTO users VALUES (?,?);")
+                PreparedStatement statement = connection.prepareStatement("INSERT INTO users (id, name) VALUES (?,?);")
         ) {
             statement.setString(1, user.getId());
             statement.setString(2, user.getName());
-            statement.executeQuery();
+            statement.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -51,7 +51,7 @@ public class DsUser {
                 PreparedStatement statement = connection.prepareStatement("DELETE FROM users WHERE id = ?;")
         ) {
             statement.setString(1, user.getId());
-            statement.executeQuery();
+            statement.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();
         }

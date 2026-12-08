@@ -52,7 +52,7 @@ public class GuildInfo extends ListenerAdapter {
 
             embed
                     .setThumbnail(GUILD.getIconUrl())
-                    .setImage(GUILD.getBannerUrl());
+                    .setImage(GUILD.getBannerUrl() + "?size=1024");
 
             event.replyEmbeds(embed.build()).setEphemeral(true).queue();
         }

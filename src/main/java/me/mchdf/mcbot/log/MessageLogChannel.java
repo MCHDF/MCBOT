@@ -3,14 +3,14 @@ package me.mchdf.mcbot.log;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
-import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu;
 
 import java.awt.*;
 import java.util.Objects;
@@ -19,7 +19,7 @@ public class MessageLogChannel extends ListenerAdapter {
 
     public static Button cancel = Button.danger("btn:msgLog_cancel", "🗑️");
 
-    public static void showMessageLogSetMain(SlashCommandInteractionEvent event) {
+    public static void showMessageLogSetter(SlashCommandInteractionEvent event) {
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
         Button msgDel = Button.primary("btn:msg_del_start", "삭제 로그 설정하기");
@@ -52,7 +52,7 @@ public class MessageLogChannel extends ListenerAdapter {
                     .addField("[ 채널 ]", "❌", true);
         }
 
-        event.replyEmbeds(builder.build()).setActionRow(msgAll, msgDel, msgUpdate, cancel).setEphemeral(true).queue();
+        event.replyEmbeds(builder.build()).setComponents(ActionRow.of(msgAll, msgDel, msgUpdate, cancel)).setEphemeral(true).queue();
 
     }
 
@@ -87,18 +87,22 @@ public class MessageLogChannel extends ListenerAdapter {
         if ((data.hasMessageDeleteLogChannel() && data.hasMessageUpdateLogChannel()) && (Objects.equals(data.getMessageDeleteLogChannelID(), data.getMessageUpdateLogChannelID()))) {
             builder
                     .addField("[ 통합 로그 ]", data.getMessageDeleteLogChannel().getAsMention(), true);
-            event.editMessageEmbeds(builder.build()).setActionRow(
-                    Button.primary("btn:msg_all_reset", "재설정").withEmoji(Emoji.fromUnicode("🔄️")),
-                    Button.secondary("btn:msg_all_disable", "비활성화").withEmoji(Emoji.fromUnicode("⛔")),
-                    cancel
+            event.editMessageEmbeds(builder.build()).setComponents(
+                    ActionRow.of(
+                            Button.primary("btn:msg_all_reset", "재설정").withEmoji(Emoji.fromUnicode("🔄️")),
+                            Button.secondary("btn:msg_all_disable", "비활성화").withEmoji(Emoji.fromUnicode("⛔")),
+                            cancel
+                    )
             ).queue();
         } else {
             builder
                     .addField("[ 삭제 로그 ]", data.hasMessageDeleteLogChannel() ? data.getMessageDeleteLogChannel().getAsMention() : "❌", true)
                     .addField("[ 수정 로그 ]", data.hasMessageUpdateLogChannel() ? data.getMessageUpdateLogChannel().getAsMention() : "❌", true);
-            event.editMessageEmbeds(builder.build()).setActionRow(
-                    Button.primary("btn:msg_all_set", "시작하기").withEmoji(Emoji.fromUnicode("🛠️")),
-                    cancel
+            event.editMessageEmbeds(builder.build()).setComponents(
+                    ActionRow.of(
+                            Button.primary("btn:msg_all_set", "시작하기").withEmoji(Emoji.fromUnicode("🛠️")),
+                            cancel
+                    )
             ).queue();
         }
     }

@@ -1,17 +1,16 @@
 package me.mchdf.mcbot.users;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
 import net.dv8tion.jda.api.entities.User;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 public class UserDataManager {
 
     private static UserDataManager userDataManager = null;
 
     private final HashMap<String, UserData> userDataMap;
-    private ObjectList<String> userList = new ObjectArrayList<>();
 
     private UserDataManager() {
         this.userDataMap = new HashMap<>();
@@ -34,12 +33,10 @@ public class UserDataManager {
 
     public void addUser(String id, UserData data) {
         this.userDataMap.put(id, data);
-        this.userList.add(id);
     }
 
     public void addUser(User user) {
-        this.userDataMap.put(user.getId(), new UserData(user));
-        this.userList.add(user.getId());
+        addUser(user.getId(), new UserData(user));
     }
 
     public void initUser(User user) {
@@ -47,13 +44,11 @@ public class UserDataManager {
     }
 
     public void removeUser(User user) {
-        this.userDataMap.remove(user.getId());
-        this.userList.remove(user.getId());
+        removeUser(user.getId());
     }
 
     public void removeUser(String id) {
         this.userDataMap.remove(id);
-        this.userList.remove(id);
     }
 
     public boolean contains(User user) {
@@ -64,8 +59,8 @@ public class UserDataManager {
         return this.userDataMap.containsKey(id);
     }
 
-    public ObjectList<String> getUserList() {
-        return this.userList;
+    public List<String> getUserList() {
+        return new ArrayList<>(this.userDataMap.keySet());
     }
 
 }

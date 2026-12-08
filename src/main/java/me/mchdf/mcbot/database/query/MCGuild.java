@@ -13,7 +13,6 @@ import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
-import net.dv8tion.jda.api.entities.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,6 +39,7 @@ public class MCGuild {
                 guildData.setEntryLogChannel(rs.getString("logCh_id"));
                 guildData.setMessageDeleteLogChannel(rs.getString("msg_delete"));
                 guildData.setMessageUpdateLogChannel(rs.getString("msg_update"));
+                guildData.setVoiceEntryLogChannel(rs.getString("voiceLogCh_id"));
                 if (rs.getBoolean("collect_message")) {
                     guildData.setAllowCollectMessage();
                 } else {
@@ -68,8 +68,9 @@ public class MCGuild {
         Member member = null;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT author FROM message WHERE id = '" + messageId + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT author FROM message WHERE id = ?;")
         ) {
+            statement.setString(1, messageId);
             ResultSet rs = statement.executeQuery();
             rs.next();
             member = guild.getMemberById(rs.getString("author"));
@@ -82,15 +83,18 @@ public class MCGuild {
     }
 
     public static void cacheGuild(Guild guild) {
-        Guild g = Main.bot.getGuildById(guild.getId());
-        User gOwner = Main.bot.retrieveUserById(g.getOwnerId()).complete();
-        String gName = guild.getName().replace("'", "\\'").replace("\"", "\\\"");
-        String gOName = gOwner.getName().replace("'", "\\'").replace("\"", "\\\"");
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES ('" + guild.getId() + "','" + gName + "','" + gOwner.getId() + "','" + gOName + "', " + guild.getMemberCount() + ")");
-                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE ('" + guild.getId() + "', null, null, null, null, null, null,false);")
+                PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES (?,?,?,?,0,0)");
+                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE (?,null,null,null,null,null,0);")
         ) {
+            st1.setString(1, guild.getId());
+            st1.setString(2, guild.getName());
+            st1.setString(3, guild.getOwnerId());
+            st1.setString(4, guild.getOwner().getEffectiveName());
+
+            st2.setString(1, guild.getId());
+
             st1.executeUpdate();
             st2.executeUpdate();
         } catch (SQLException e) {
@@ -119,9 +123,11 @@ public class MCGuild {
     public static void deleteGuild(Guild guild) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement st1 = connection.prepareStatement("DELETE FROM guilds WHERE id = '" + guild.getId() + "';");
-                PreparedStatement st2 = connection.prepareStatement("DELETE FROM guild_config WHERE guild_id = '" + guild.getId() + "';")
+                PreparedStatement st1 = connection.prepareStatement("DELETE FROM guilds WHERE id = ?;");
+                PreparedStatement st2 = connection.prepareStatement("DELETE FROM guild_config WHERE guild_id = ?;")
         ) {
+            st1.setString(1, guild.getId());
+            st2.setString(1, guild.getId());
             st1.executeUpdate();
             st2.executeUpdate();
         } catch (SQLException e) {

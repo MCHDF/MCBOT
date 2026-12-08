@@ -24,6 +24,7 @@ public class GuildMemberAdd extends ListenerAdapter {
         GuildData guildData = GuildDataManager.getData().fromGuild(event.getGuild());
         TextChannel logChannel = guildData.getEntryLogChannel();
         VoiceChannel countChannel = guildData.getCountChannel();
+        guildData.addMemberCount();
         if (logChannel != null) {
             Date date = new Date();
             String dateStr = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(date);
@@ -40,7 +41,6 @@ public class GuildMemberAdd extends ListenerAdapter {
                     .addField("[ Epoch ]", String.valueOf(date.getTime()), true)
                     .build();
             logChannel.sendMessageEmbeds(embed).queue();
-            guildData.addMemberCount();
         }
         if (countChannel != null) {
             countChannel.getManager().setName(guildData.getCountChannelTitle() + guildData.getMemberCount()).queue();

@@ -22,12 +22,18 @@ public class SQLQuery {
         e.printStackTrace();
     }
 
+    /*
+    *
+    * 신고 티켓
+    *
+    * */
     public static boolean isReportChannel(TextChannel channel) {
         boolean yes = false;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT channel_id from report WHERE channel_id = '" + channel.getId() + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT channel_id from report WHERE channel_id = ?;")
         ) {
+            statement.setString(1, channel.getId());
             ResultSet rs = statement.executeQuery();
             yes = rs.next();
             rs.close();
@@ -41,10 +47,13 @@ public class SQLQuery {
         try (
             final Connection connection = SQLDataSource.getConnection();
             PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO report VALUES('" + channel.getId() + "','" + user.getId() + "','" + date
-                    + "','" + thread_id + "');"
+                "INSERT INTO report VALUES(?,?,?,?);"
             )
         ) {
+            statement.setString(1, channel.getId());
+            statement.setString(2, user.getId());
+            statement.setString(3, date);
+            statement.setString(4, thread_id);
             statement.executeUpdate();
         } catch (SQLException e) {
             printQueryERROR(e);
@@ -55,8 +64,9 @@ public class SQLQuery {
         boolean yes = false;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT user_id FROM report WHERE user_id = '" + user.getId() + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT user_id FROM report WHERE user_id = ?;")
         ) {
+            statement.setString(1, user.getId());
             ResultSet rs = statement.executeQuery();
             yes = rs.next();
             rs.close();
@@ -72,8 +82,9 @@ public class SQLQuery {
         String author_id = null;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT user_id FROM report WHERE channel_id = '" + chID + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT user_id FROM report WHERE channel_id = ?;")
         ) {
+            statement.setString(1, chID);
             ResultSet rs = statement.executeQuery();
             if (rs.next()) {
                 author_id = rs.getString("user_id");
@@ -91,8 +102,9 @@ public class SQLQuery {
         long createAt = 0;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT createAt FROM report WHERE channel_id = '" + chID + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT createAt FROM report WHERE channel_id = ?;")
         ) {
+            statement.setString(1, chID);
             ResultSet rs = statement.executeQuery();
             if (rs.next()) {
                 createAt = rs.getLong("date");
@@ -108,9 +120,11 @@ public class SQLQuery {
     public static void deleteReportChannel(TextChannel channel) {
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement st1 = connection.prepareStatement("DELETE FROM report WHERE channel_id = '" + channel.getId() + "';");
-            PreparedStatement st2 = connection.prepareStatement("DELETE FROM ticket_thread WHERE channel_id = '" + channel.getId() + "';")
+            PreparedStatement st1 = connection.prepareStatement("DELETE FROM report WHERE channel_id = ?;");
+            PreparedStatement st2 = connection.prepareStatement("DELETE FROM ticket_thread WHERE channel_id = ?;")
         ) {
+            st1.setString(1, channel.getId());
+            st2.setString(1, channel.getId());
             st1.executeUpdate();
             st2.executeUpdate();
         } catch (SQLException e) {
@@ -122,8 +136,9 @@ public class SQLQuery {
         boolean chID = false;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT channel_id FROM report WHERE channel_id = '" + channel_id + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT channel_id FROM report WHERE channel_id = ?;")
         ) {
+            statement.setString(1, channel_id);
             ResultSet rs = statement.executeQuery();
             chID = rs.next();
             rs.close();
@@ -138,8 +153,9 @@ public class SQLQuery {
         ThreadChannel threadChannel = null;
         try (
             final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement("SELECT thread_id FROM report WHERE channel_id = '" + channel_id + "';")
+            PreparedStatement statement = connection.prepareStatement("SELECT thread_id FROM report WHERE channel_id = ?;")
         ) {
+            statement.setString(1, channel_id);
             ResultSet rs = statement.executeQuery();
             if (rs.next()) {
                 threadChannel = Main.bot.getThreadChannelById(rs.getString("thread_id"));

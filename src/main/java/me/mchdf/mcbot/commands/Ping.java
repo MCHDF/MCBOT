@@ -18,14 +18,12 @@ public class Ping extends ListenerAdapter {
             return;
         }
 
-        long rest = Main.bot.getRestPing().complete();
-
         MessageEmbed embed = new EmbedBuilder()
                 .setTitle("Ping!")
                 .setColor(Color.GREEN)
                 .setTimestamp(Instant.now())
                 .setDescription("저와의 거리는 이정도네요!")
-                .addField("Rest Ping", "```" + rest + "ms```", true)
+                .addField("Rest Ping", "```" + Main.bot.getRestPing() + "ms```", true)
                 .addField("Gateway Ping", "```" + Main.bot.getGatewayPing() + "ms```", true)
                 .setFooter("Powered by MCBOT")
                 .build();

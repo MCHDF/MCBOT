@@ -7,12 +7,13 @@ import me.mchdf.mcbot.users.UserData;
 import me.mchdf.mcbot.users.UserDataManager;
 import me.mchdf.mcbot.xp.XPManager;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
 
 import java.awt.*;
 
@@ -47,7 +48,7 @@ public class RSP extends ListenerAdapter {
                 .setAuthor(event.getUser().getName(), null, event.getUser().getAvatarUrl())
                 .addField("[ 선택하세요! ]", "✊✌️🖐️", true)
                 .addField("[ MCBOT ]", "✊✌️🖐️", true);
-        event.replyEmbeds(builder.build()).setActionRow(rock, scissor, paper).queue();
+        event.replyEmbeds(builder.build()).setComponents(ActionRow.of(rock, scissor, paper)).queue();
     }
 
     @Override

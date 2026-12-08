@@ -2,7 +2,10 @@ package me.mchdf.mcbot.guild;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,8 +20,8 @@ import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 public class GuildData {
 
     private final String guildId;
-    private Guild guild;
     private String entryChannel = null;
+    private String voiceEntryLogChannel = null;
     private String messageDeleteLogChannel = null;
     private String messageUpdateLogChannel = null;
     private String filterExceptionCh = null;
@@ -32,8 +35,8 @@ public class GuildData {
     private String ticketCa = null;
     private String ticketTh = null;
 
-    private List<String> swearWords = null;
-    private List<String> spamWords = null;
+    private List<String> swearWords = new ArrayList<>();
+    private List<String> spamWords = new ArrayList<>();
 
     private ObjectList<IMentionable> tmpIMentionablesRoleList = null;
     private IMentionable tmpImentionableChannel = null;
@@ -50,14 +53,6 @@ public class GuildData {
 
     public GuildData(String id) {
         this.guildId = id;
-    }
-
-    public void setGuild(String id) {
-        this.guild = Main.bot.getGuildById(id);
-    }
-
-    public Guild getGuild(String id) {
-        return this.guild;
     }
 
     public String getID() {
@@ -86,6 +81,42 @@ public class GuildData {
 
     public void removeMemberCount() {
         this.member_count--;
+    }
+
+    public void setVoiceEntryLogChannel(String id) {
+        this.voiceEntryLogChannel = id;
+    }
+
+    public void setVoiceEntryLogChannel(long id) {
+        this.voiceEntryLogChannel = String.valueOf(id);
+    }
+
+    public void setVoiceEntryLogChannel(TextChannel channel) {
+        this.voiceEntryLogChannel = channel.getId();
+    }
+
+    public String getVoiceEntryLogChannelID() {
+        if (this.voiceEntryLogChannel != null) {
+            return this.voiceEntryLogChannel;
+        } else {
+            return null;
+        }
+    }
+
+    public TextChannel getVoiceEntryLogChannel() {
+        if (this.voiceEntryLogChannel != null) {
+            return Main.bot.getTextChannelById(this.voiceEntryLogChannel);
+        } else {
+            return null;
+        }
+    }
+
+    public void removeVoiceEntryLogChannel() {
+        this.voiceEntryLogChannel = null;
+    }
+
+    public boolean hasVoiceEntryLogChannel() {
+        return voiceEntryLogChannel != null;
     }
 
     public void setEntryLogChannel(long id) {
@@ -157,11 +188,11 @@ public class GuildData {
         this.countChannel = null;
         this.countChannelTitle = null;
         try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement delete = connection.prepareStatement("DELETE FROM guild_count_member WHERE id = ?;")
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement delete = connection.prepareStatement("DELETE FROM guild_count_member WHERE id = ?;")
         ) {
             delete.setString(1, guildId);
-            delete.executeQuery();
+            delete.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -296,7 +327,7 @@ public class GuildData {
     }
 
     public void setSwearWords(List<String> list) {
-        this.swearWords = list;
+        this.swearWords = new ArrayList<>(Objects.requireNonNull(list, "list"));
     }
 
     public void addSwearWords(String swear) {
@@ -308,14 +339,7 @@ public class GuildData {
     }
 
     public List<String> getSwearList() {
-        if (this.swearWords == null) {
-            return null;
-        }
-        if (!this.swearWords.isEmpty()) {
-            return this.swearWords;
-        } else {
-            return null;
-        }
+        return Collections.unmodifiableList(new ArrayList<>(this.swearWords));
     }
 
     public String getSwearWord(String message) {
@@ -336,7 +360,7 @@ public class GuildData {
     }
 
     public boolean hasSwearList() {
-        return this.swearWords.isEmpty();
+        return !this.swearWords.isEmpty();
     }
 
     public boolean containSwearWord(String message) {
@@ -349,7 +373,7 @@ public class GuildData {
     }
 
     public void setSpamWords(List<String> list) {
-        this.spamWords = list;
+        this.spamWords = new ArrayList<>(Objects.requireNonNull(list, "list"));
     }
 
     public void addSpamWords(String word) {
@@ -361,18 +385,11 @@ public class GuildData {
     }
 
     public List<String> getSpamList() {
-        if (this.spamWords == null) {
-            return null;
-        }
-        if (!this.spamWords.isEmpty()) {
-            return this.spamWords;
-        } else {
-            return null;
-        }
+        return Collections.unmodifiableList(new ArrayList<>(this.spamWords));
     }
 
     public boolean hasSpamList() {
-        return this.spamWords.isEmpty();
+        return !this.spamWords.isEmpty();
     }
 
     public boolean containsSpamWords(String message) {

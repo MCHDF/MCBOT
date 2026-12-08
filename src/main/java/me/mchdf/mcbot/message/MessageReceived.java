@@ -63,7 +63,7 @@ public class MessageReceived extends ListenerAdapter {
         // 스레드, 티켓, 일반 채팅을 구분
         if (event.getChannelType().isThread()) {
             channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
-        } else if (Ticket.isTicket(event.getChannel().getType().equals(ChannelType.TEXT) ? event.getChannel().asTextChannel() : null)) {
+        } else if (Ticket.isTicket(event.getChannel())) {
             channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
         } else {
             channel = channel + " [" + channel_id + "] [" + message_id + "] ";
@@ -74,7 +74,7 @@ public class MessageReceived extends ListenerAdapter {
             LOGGER.info("메시지 내용이 너무 길어요! (2000자 이상)");
             if (event.getChannelType().isThread()) {
                 channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
-            } else if (Ticket.isTicket(event.getChannel().getType().equals(ChannelType.TEXT) ? event.getChannel().asTextChannel() : null)) {
+            } else if (Ticket.isTicket(event.getChannel())) {
                 channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
             } else {
                 channel = channel + " [" + channel_id + "] [" + message_id + "] ";
@@ -113,6 +113,7 @@ public class MessageReceived extends ListenerAdapter {
                     Files.createDirectories(Path.of(dir));
                     File file = attach.getProxy().downloadToFile(new File(dir + attach.getFileName())).get();
                     System.out.println(logg + file.getName());
+                    LOGGER.info("첨부파일 \'" + file.getName() + "\' 저장완료 (" + dir + ")");
                 } catch (Exception e) {
                     e.printStackTrace();
                 }

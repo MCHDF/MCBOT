@@ -3,6 +3,8 @@ package me.mchdf.mcbot.commands;
 import java.awt.Color;
 import java.time.Instant;
 
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,7 +15,6 @@ import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
 
 public class TicketSlash extends ListenerAdapter {
 
@@ -42,21 +43,39 @@ public class TicketSlash extends ListenerAdapter {
         switch (type) {
             case "slash:type:ticket:normal" -> {
                 checker.addField("[ 생성할 티켓 ]", "일반 문의", true);
-                event.replyEmbeds(checker.build()).addActionRow(
-                        Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo).setEphemeral(true).queue();
+                event.replyEmbeds(checker.build()).addComponents(
+                        ActionRow.of(
+                                Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                                ticketNo
+                        )
+                ).setEphemeral(true).queue();
             }
             case "slash:type:ticket:hansei" -> {
                 checker.addField("[ 생성할 티켓 ]", "이용 정지 소명", true);
-                event.replyEmbeds(checker.build()).addActionRow(
+                event.replyEmbeds(checker.build()).addComponents(
+                    ActionRow.of(
                         Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo).setEphemeral(true).queue();
+                        ticketNo
+                    )
+                ).setEphemeral(true).queue();
             }
             case "slash:type:ticket:chat" -> {
                 checker.addField("[ 생성할 티켓 ]", "채팅 정지 문의", true);
-                event.replyEmbeds(checker.build()).addActionRow(
-                        Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo).setEphemeral(true).queue();
+                event.replyEmbeds(checker.build()).addComponents(
+                        ActionRow.of(
+                                Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                                ticketNo
+                        )
+                ).setEphemeral(true).queue();
+            }
+            case "slash:type:ticket:serve" -> {
+                checker.addField("[ 생성할 티켓 ]", "스킨 지원 문의", true);
+                event.replyEmbeds(checker.build()).addComponents(
+                        ActionRow.of(
+                                Button.success("btn:serve_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                                ticketNo
+                        )
+                ).setEphemeral(true).queue();
             }
             default -> {
             }
@@ -82,6 +101,10 @@ public class TicketSlash extends ListenerAdapter {
                 break;
             case "btn:chat_ticket_yes":
                 TicketManagement.create(event, TicketType.GAME_CHAT);
+                event.editMessageEmbeds(builder.build()).setComponents().queue();
+                break;
+            case "btn:serve_ticket_yes":
+                TicketManagement.create(event, TicketType.SERVE);
                 event.editMessageEmbeds(builder.build()).setComponents().queue();
                 break;
             case "btn:ticket_create_no":

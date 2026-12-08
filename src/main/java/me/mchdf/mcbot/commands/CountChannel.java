@@ -4,18 +4,20 @@ import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
-import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu;
-import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu.SelectTarget;
-import net.dv8tion.jda.api.interactions.components.text.TextInput;
-import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+
+import net.dv8tion.jda.api.modals.Modal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +36,7 @@ public class CountChannel extends ListenerAdapter {
 
     final String MODAL_CHANGE_TITLE = "modal:count_change_title";
     final String INPUT_CHANNEL_TITLE = "input:count_channel_title";
-    EntitySelectMenu menu = EntitySelectMenu.create("etmenu:count_channel_select", SelectTarget.CHANNEL)
+    EntitySelectMenu menu = EntitySelectMenu.create("etmenu:count_channel_select", EntitySelectMenu.SelectTarget.CHANNEL)
             .setChannelTypes(ChannelType.VOICE).setPlaceholder("Select VoiceChannel").setMaxValues(1).build();
 
     @Override
@@ -53,7 +55,7 @@ public class CountChannel extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
-        switch (event.getComponent().getId()) {
+        switch (event.getComponent().getLabel()) {
             case "btn:count_change_yes" -> event.editMessageEmbeds(
                     new EmbedBuilder()
                             .setTitle("카운트 채널 변경")
@@ -61,7 +63,7 @@ public class CountChannel extends ListenerAdapter {
                             .setColor(Color.YELLOW)
                             .setTimestamp(Instant.now())
                             .build())
-                    .setActionRow(menu).queue();
+                    .setComponents(ActionRow.of(menu)).queue();
             case "btn:count_change_no" -> event.editMessageEmbeds(
                     new EmbedBuilder()
                             .setTitle("실행 취소")
@@ -128,9 +130,11 @@ public class CountChannel extends ListenerAdapter {
                             .addField("[ Channel ]", "<#" + data.getCountChannelID() + ">", true)
                             .setColor(Color.YELLOW)
                             .build())
-                    .addActionRow(
-                            Button.success("btn:count_change_yes", "채널 변경").withEmoji(Emoji.fromUnicode("🔄")),
-                            Button.danger("btn:count_change_no", "취소"))
+                    .addComponents(
+                            ActionRow.of(
+                                    Button.success("btn:count_change_yes", "채널 변경").withEmoji(Emoji.fromUnicode("🔄")),
+                                    Button.danger("btn:count_change_no", "취소"))
+                            )
                     .setEphemeral(true).queue();
         } else {
             event.replyEmbeds(
@@ -142,7 +146,7 @@ public class CountChannel extends ListenerAdapter {
                     .setTimestamp(Instant.now())
                     .build()
                 )
-                .addActionRow(menu).setEphemeral(true).queue();
+                .addComponents(ActionRow.of(menu)).setEphemeral(true).queue();
         }
     }
 
@@ -192,17 +196,18 @@ public class CountChannel extends ListenerAdapter {
 
     public void onCountChannelChangeName(SlashCommandInteractionEvent event) {
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
-        TextInput input = TextInput.create(INPUT_CHANNEL_TITLE, "변경할 채널 이름", TextInputStyle.SHORT)
+        TextInput input = TextInput.create(INPUT_CHANNEL_TITLE, TextInputStyle.SHORT)
+                .setPlaceholder("변경할 채널 이름")
                 .setRequired(true)
                 .setPlaceholder("ex) 유저 수 : ").build();
         Modal.Builder builder = Modal.create(MODAL_CHANGE_TITLE, "멤버 카운트 채널 이름 변경")
-                .addActionRow(input);
+                .addComponents(Label.of("이름 수정", input));
         if (data.hasCountChannel()) {
             event.replyModal(builder.build()).queue();
         } else {
             MessageEmbed embed = new EmbedBuilder()
                     .setTitle("오류")
-                    .setDescription("멤버 카운트 채널이 존재하지 않습니다.")
+                    .setDescription("멤버 카운트 채널이 존재하지 않습니다.\n\n멤버 카운트 채널을 먼저 설정해주세요.")
                     .setTimestamp(Instant.now())
                     .setColor(Color.RED)
                     .build();

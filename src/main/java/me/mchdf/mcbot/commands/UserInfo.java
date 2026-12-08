@@ -71,7 +71,7 @@ public class UserInfo extends ListenerAdapter {
             }
             embed
                     .build();
-            event.replyEmbeds(embed.build()).setSuppressedNotifications(true).queue();
+            event.replyEmbeds(embed.build()).setSuppressedNotifications(true).setEphemeral(true).queue();
         }
     }
 }

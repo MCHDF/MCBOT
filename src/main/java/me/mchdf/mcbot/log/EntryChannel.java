@@ -12,6 +12,9 @@ import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
 import net.dv8tion.jda.api.entities.IMentionable;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -20,15 +23,14 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
-import net.dv8tion.jda.api.interactions.components.selections.EntitySelectMenu;
+
+import javax.swing.*;
 
 public class EntryChannel extends ListenerAdapter {
 
     public static Button cancel = Button.danger("btn:entryCh_cancel", "취소").withEmoji(Emoji.fromUnicode("❌"));
 
-    public static void showEntrySettingInterface(SlashCommandInteractionEvent event) {
+    public static void showEntrySetter(SlashCommandInteractionEvent event) {
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
         EmbedBuilder builder = new EmbedBuilder();
 
@@ -38,7 +40,7 @@ public class EntryChannel extends ListenerAdapter {
                 .setFooter(event.getGuild().getName())
                 .setTimestamp(Instant.now())
                 .setThumbnail(event.getGuild().getIconUrl())
-                .setDescription("현재 서버에 입장/퇴장하는 유저들을 표시하는 로그 기능입니다.");
+                .setDescription("서버에 입장/퇴장하는 유저들을 표시하는 로그 기능입니다.");
 
         if (data.hasEntryLogChannel()) {
             builder
@@ -46,12 +48,12 @@ public class EntryChannel extends ListenerAdapter {
             Button re_set = Button.primary("btn:entryCh_reset", "채널 재설정").withEmoji(Emoji.fromUnicode("🔄"));
             Button remove = Button.danger("btn:entryCh_remove", "채널 비활성화").withEmoji(Emoji.fromUnicode("🗑️"));
             Button reRole = Button.primary("btn:entryCh_re_role", "역할 재설정").withEmoji(Emoji.fromUnicode("🔄"));
-            event.replyEmbeds(builder.build()).addActionRow(re_set, reRole, remove, cancel).setEphemeral(true).queue();
+            event.replyEmbeds(builder.build()).addComponents(ActionRow.of(re_set, reRole, remove, cancel)).setEphemeral(true).queue();
         } else {
             builder
                     .addField("[ 현재 설정된 채널 ]", "채널이 설정되어있지 않습니다.", true);
             Button create = Button.primary("btn:entryCh_set", "채널 설정").withEmoji(Emoji.fromUnicode("🛠️"));
-            event.replyEmbeds(builder.build()).addActionRow(create, cancel).setEphemeral(true).queue();
+            event.replyEmbeds(builder.build()).addComponents(ActionRow.of(create, cancel)).setEphemeral(true).queue();
         }
     }
 
@@ -126,7 +128,7 @@ public class EntryChannel extends ListenerAdapter {
                 .setThumbnail(event.getGuild().getIconUrl())
                 .setDescription("유저들의 입퇴장 로그를 표시할 채널을 선택해주세요!");
 
-        event.editMessageEmbeds(builder.build()).setActionRow(menu.build()).queue();
+        event.editMessageEmbeds(builder.build()).setComponents(ActionRow.of(menu.build())).queue();
     }
 
     public static void activeEntryLogChannel(EntitySelectInteractionEvent event, GuildData data) {
@@ -230,8 +232,10 @@ public class EntryChannel extends ListenerAdapter {
                 .setDescription("현재 설정된 채널을 비활성화 하시겠습니까?\n_다시 활성화를 하기 위해서는 채널을 다시 설정하여야합니다._")
                 .addField("[ 현재 설정된 채널 ]", data.getEntryLogChannel().getAsMention(), true);
 
-        event.editMessageEmbeds(builder.build()).setActionRow(
-                Button.danger("btn:entryCh_rm_confirm", "비활성화").withEmoji(Emoji.fromUnicode("❌")), cancel
+        event.editMessageEmbeds(builder.build()).setComponents(
+                ActionRow.of(
+                        Button.danger("btn:entryCh_rm_confirm", "비활성화").withEmoji(Emoji.fromUnicode("❌")), cancel
+                )
         ).queue();
     }
 

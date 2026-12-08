@@ -12,6 +12,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 import java.awt.*;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -32,7 +33,8 @@ public class MessageUpdate extends ListenerAdapter {
 
         TextChannel updateLogChannel = data.getMessageUpdateLogChannel();
 
-        String updateDate = String.valueOf(event.getMessage().getTimeEdited().toEpochSecond());
+        OffsetDateTime editedAt = event.getMessage().getTimeEdited();
+        String updateDate = String.valueOf(editedAt != null ? editedAt.toEpochSecond() : Instant.now().getEpochSecond());
         String updatedMessage = event.getMessage().getContentDisplay();
         Message m = event.getMessage();
 

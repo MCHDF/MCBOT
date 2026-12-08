@@ -19,7 +19,7 @@ public class Attachments {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Attachments.class);
 
-    public static List<String> getAttachments(String messageId) {
+    public static List<String> getAttachments(String messageId) throws SQLException {
         LOGGER.debug("첨부파일 정보 가져오는 중...");
         List<String> attachList = new ArrayList<>();
         try (
@@ -27,16 +27,14 @@ public class Attachments {
             PreparedStatement getter = connection.prepareStatement("SELECT name FROM attachments WHERE id = ?;")
         ) {
             getter.setString(1, messageId);
-            ResultSet rs = getter.executeQuery();
-            while (rs.next()) {
-                attachList.add(rs.getString("name"));
+            try (ResultSet rs = getter.executeQuery()) {
+                while (rs.next()) {
+                    attachList.add(rs.getString("name"));
+                }
             }
             LOGGER.debug("첨부파일 정보 가져오기 완료.");
             return attachList;
-        } catch (SQLException e) {
-            SQLQuery.printQueryERROR(e);
         }
-        return null;
     }
 
     public static void deleteAttachmentsCache(String messageId) {

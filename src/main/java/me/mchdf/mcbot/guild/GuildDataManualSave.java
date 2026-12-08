@@ -57,7 +57,7 @@ public class GuildDataManualSave extends ListenerAdapter {
             GuildDataManager guildManager = GuildDataManager.getData();
             for (String id : guildManager.getGuildList()) {
                 GuildData data = guildManager.fromGuild(id);
-                Guild guild = guildManager.getGuildList(id);
+                Guild guild = guildManager.getGuild(id);
                 User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
                 guild_config.setString(1, data.getEntryLogChannelID());
                 guild_config.setString(2, data.getMessageDeleteLogChannelID());
@@ -78,7 +78,7 @@ public class GuildDataManualSave extends ListenerAdapter {
                 guild_count.setString(1, data.getCountChannelID());
                 guild_count.setString(2, data.getCountChannelTitle());
                 guild_count.setBoolean(3, data.isMemberCountActivate());
-                guild_data.setString(4, data.getID());
+                guild_data.setString(4, guild.getId());
                 guild_count.executeUpdate();
             }
             LOGGER.info("Guild Data Save Done!");

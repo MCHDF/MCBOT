@@ -1,29 +1,18 @@
 package me.mchdf.mcbot;
 
 import me.mchdf.mcbot.commands.*;
-import me.mchdf.mcbot.context.CountWords;
-import me.mchdf.mcbot.context.UserContext;
-import me.mchdf.mcbot.counteronline.GenericThread;
-import me.mchdf.mcbot.forums.ForumPostLog;
+import me.mchdf.mcbot.context.*;
 import me.mchdf.mcbot.game.*;
-import me.mchdf.mcbot.glances.Glances;
-import me.mchdf.mcbot.guild.GuildDataManualSave;
-import me.mchdf.mcbot.guild.GuildJoin;
-import me.mchdf.mcbot.guild.GuildExit;
-import me.mchdf.mcbot.guild.GuildMemberAdd;
-import me.mchdf.mcbot.guild.GuildMemberRemove;
-import me.mchdf.mcbot.log.EntryChannel;
-import me.mchdf.mcbot.log.MessageLogChannel;
+import me.mchdf.mcbot.guild.*;
+import me.mchdf.mcbot.log.*;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.database.PiSQL;
-import me.mchdf.mcbot.message.MessageReceived;
-import me.mchdf.mcbot.message.MessageDelete;
-import me.mchdf.mcbot.message.MessageUpdate;
-import me.mchdf.mcbot.ticket.TicketMessageReceived;
-import me.mchdf.mcbot.ticket.TicketMessageUpdate;
+import me.mchdf.mcbot.message.*;
+import me.mchdf.mcbot.ticket.*;
 import me.mchdf.mcbot.utils.Config;
 
 import me.mchdf.mcbot.utils.GenericEvents;
+import me.mchdf.mcbot.voice.VoiceConnected;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.User;
@@ -56,8 +45,8 @@ public final class Main extends ListenerAdapter {
                         new MessageDelete(),
                         new MessageUpdate(),
 
-                        // Forum
-                        new ForumPostLog(),
+                        // Voice
+                        new VoiceConnected(),
 
                         // Ticket
                         new TicketManagement(),
@@ -76,11 +65,7 @@ public final class Main extends ListenerAdapter {
                         new Ping(),
                         new About(),
                         new UserInfo(),
-                        new ChatClear(),
-                        new Maintenance(),
                         new GuildInfo(),
-                        new Glances(),
-                        new OneShot(),
                         new TicketSlash()
                 )
 
@@ -98,10 +83,10 @@ public final class Main extends ListenerAdapter {
                 .addEventListeners(
                         new LogChannelManager(),
                         new EntryChannel(),
+                        new VoiceEntry(),
                         new MessageLogChannel(),
                         new CountChannel(),
                         new GuildDataManualSave(),
-                        new GenericThread(),
                         new GenericEvents()
                 )
 
@@ -124,7 +109,6 @@ public final class Main extends ListenerAdapter {
                             GatewayIntent.AUTO_MODERATION_CONFIGURATION,
                             GatewayIntent.AUTO_MODERATION_EXECUTION,
                             GatewayIntent.GUILD_PRESENCES,
-                            GatewayIntent.GUILD_EMOJIS_AND_STICKERS,
                             GatewayIntent.SCHEDULED_EVENTS)
                     .enableCache(
                             CacheFlag.ONLINE_STATUS,

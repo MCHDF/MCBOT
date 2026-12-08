@@ -10,6 +10,8 @@ import me.mchdf.mcbot.database.query.Ticket;
 import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -19,7 +21,6 @@ import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
 
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -45,23 +46,26 @@ public class TicketManagement extends ListenerAdapter {
                         .setTitle("CounterOnline Ticket Support")
                         .setColor(Color.GREEN)
                         .setDescription("""
-                                디스코드 티켓 문의 채널에 오신것을 환영합니다!
-                                티켓 서비스는 플레이어분의 문의를 다른 문의와 섞이지 않게 하여 좀 더 정확하고 빠른 확인 및 답변을 제공하고 있습니다.
+                                카운터온라인 티켓 채널에 오신것을 환영합니다!
+                                티켓 서비스는 플레이어분의 문의를 다른 문의와 섞이지 않게 하여 더 정확하고 빠른 확인 및 답변을 제공하고 있습니다.
                                 서비스를 이용하시기 전에, 아래의 유의 사항을 확인 하시기 바랍니다!""")
                         .addField("[ 유의사항 ]", """
-                                - 서버와 관련되지 않는 문의를 하거나 서비스를 오남용 하는 경우, 게임정지 및 디스코드 인증 회수 처리합니다.
-                                - 정지 해제를 위한 소명문 제출은 `이용 정지 소명`을 이용해주시기 바랍니다.
-                                - 채팅 정지로 인한 문제는 `채팅 정지 문의`를 이용해주시기 바랍니다.\
+                                - 서버와 관련되지 않는 문의를 하거나 서비스를 오남용 하는 경우, 타임아웃 혹은 게임정지 및 디스코드 인증 회수 처리합니다.
+                                - 문의하시려는 내용에 맞는 티켓을 열어주시기 바랍니다.
                                 """, false)
                         .addField("[ 📩 ]", "일반 문의", true)
                         .addField("[ 📝 ]", "이용 정지 소명", true)
                         .addField("[ 😶 ]", "채팅 정지 문의", true)
-                        .setFooter("Contact - mchdf");
+                        .addField("[ 🖌️ ]", "스킨 지원 문의", true)
+                        .setFooter("Contact - @mchdf");
                 channel.sendMessageEmbeds(builder.build())
-                        .setActionRow(
+                        .addComponents(
+                                ActionRow.of(
                                 Button.primary("btn:manage:ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
                                 Button.primary("btn:manage:ticket-hansei", "이용 정지 소명").withEmoji(Emoji.fromUnicode("📝")),
-                                Button.primary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶")))
+                                Button.primary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶")),
+                                Button.primary("btn:manage:ticket-serve", "스킨 지원 문의").withEmoji(Emoji.fromUnicode("🖌️")).asDisabled()
+                        ))
                         .queue();
                 event.reply("티켓 안내문 생성이 완료되었습니다.").setEphemeral(true).queue();
             }
@@ -81,19 +85,32 @@ public class TicketManagement extends ListenerAdapter {
         Button ticketNo = Button.danger("btn:ticket_create_no", "아니오").withEmoji(Emoji.fromUnicode("❎"));
 
         switch (button) {
-            case "btn:manage:ticket-support" -> event.replyEmbeds(checker).addActionRow(
+            case "btn:manage:ticket-support" -> event.replyEmbeds(checker).addComponents(
+                    ActionRow.of(
                             Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                            ticketNo)
+                            ticketNo
+                    ))
                     .setEphemeral(true)
                     .queue();
-            case "btn:manage:ticket-hansei" -> event.replyEmbeds(checker).addActionRow(
+            case "btn:manage:ticket-hansei" -> event.replyEmbeds(checker).addComponents(
+                    ActionRow.of(
                             Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                            ticketNo)
+                            ticketNo
+                    ))
                     .setEphemeral(true)
                     .queue();
-            case "btn:manage:ticket-chat" -> event.replyEmbeds(checker).addActionRow(
+            case "btn:manage:ticket-chat" -> event.replyEmbeds(checker).addComponents(
+                    ActionRow.of(
                             Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                            ticketNo)
+                            ticketNo
+                    ))
+                    .setEphemeral(true)
+                    .queue();
+            case "btn:manage:ticket-serve" -> event.replyEmbeds(checker).addComponents(
+                    ActionRow.of(
+                            Button.success("btn:serve_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                            ticketNo
+                    ))
                     .setEphemeral(true)
                     .queue();
             case "btn:manage:ticket-close" -> Ticket.closeByButton(event);
@@ -119,6 +136,7 @@ public class TicketManagement extends ListenerAdapter {
             case SUPPORT -> "문의-" + event.getUser().getName();
             case HANSEI -> "이용 정지 소명-" + event.getUser().getName();
             case GAME_CHAT -> "Chat-" + event.getUser().getName();
+            case SERVE -> "지원-" + event.getUser().getName();
         };
 
         Category category = event.getGuild().getCategoryById("848908054569418782");
@@ -193,7 +211,7 @@ public class TicketManagement extends ListenerAdapter {
                                 - 운영진의 확인이 조금 늦을 수 있습니다. 이 점, 양해 부탁드립니다.
                                 """, false)
                         .setDescription("문의하시기 전에 아래의 유의 사항을 꼭 읽어주시기 바랍니다.");
-                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsMention());
+                LOGGER.info("'{}' 님이 '이용 정지' 티켓을 생성함", event.getUser().getAsMention());
             }
             case GAME_CHAT -> {
                 threadName = "채금-" + event.getUser().getGlobalName() + "-" + createAt + "-" + ticketAuthor;
@@ -211,12 +229,34 @@ public class TicketManagement extends ListenerAdapter {
                                         """,
                                 false)
                         .setDescription("문의하시기 전에 아래의 유의 사항을 꼭 읽어주시기 바랍니다.");
-                LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsMention());
+                LOGGER.info("'{}' 님이 '채금' 티켓을 생성함", event.getUser().getAsMention());
+            }
+            case SERVE -> {
+                threadName = "지원-" + event.getUser().getGlobalName() + "-" + createAt + "-" + ticketAuthor;
+                threadChannel = createTicketThread(event, threadName);
+                channel = createTicketChannel(event, TicketType.SERVE);
+                Ticket.createTicket(channel, event.getUser(), TicketType.SERVE, threadChannel.getId());
+                builder
+                        .setTitle("스킨, 모델 지원 문의 티켓을 오픈하였습니다.")
+                        .setColor(Color.GREEN)
+                        .setTimestamp(new Date().toInstant())
+                        .setFooter("Powered By MCBOT")
+                        .addField("[ 유의 사항 ]", """
+                                        - 해당 티켓은 담당 운영진의 확인 및 서버 적용 전까지 닫지 않습니다.
+                                        - 스킨 지원을 하실때에는 `원본무기, 제출하신 스킨 이름` 을 작성해주시고 해당 모델링 파일을 `(bbmodel)` 파일로 제출해주세요.
+                                        - 스킨 지원 조건은 아래와 같습니다.
+                                        """,
+                                false)
+                        .addField("[ 지원 조건 ]", "```엘리먼트 - 200개 이하\n텍스쳐 - 1024px 이하```", false)
+                        .addField("\u0020", "- 본 조건으로 모델링 심사 제한이 설정되어 있지만, 일부 추가적인 조건으로 인해 제출하신 모델링 심사가 제한될 수 있습니다.", false)
+                        .setDescription("문의하시기 전에 아래의 유의 사항을 꼭 읽어주시기 바랍니다.");
+                LOGGER.info("'{}' 님이 '지원' 티켓을 생성함", event.getUser().getAsMention());
             }
             default -> {
             }
         }
         channel.sendMessage(event.getMember().getAsMention()).queue();
-        channel.sendMessageEmbeds(builder.build()).setActionRow(closeBtn).queue();
+        channel.sendMessageEmbeds(builder.build()).addComponents(ActionRow.of(closeBtn)).queue();
+
     }
 }

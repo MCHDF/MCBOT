@@ -11,6 +11,8 @@ import me.mchdf.mcbot.database.SQLQuery;
 import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.*;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
+import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
@@ -54,11 +56,11 @@ public class Ticket {
             } else {
                 thread_close = "**운영진 " + member.getUser().getName() + "님이 티켓을 닫았습니다.**";
             }
-            if (Ticket.isTicket(event.getChannel().asTextChannel())) {
+            if (Ticket.isTicket(event.getChannel())) {
                 if (Ticket.hasTicketThread(event.getChannel().getId())) {
                     thread.sendMessage(thread_close).queue();
                 }
-                Ticket.deleteTicket(event.getChannel().asTextChannel());
+                Ticket.deleteTicket(event.getChannel());
             } else {
                 return;
             }
@@ -109,8 +111,9 @@ public class Ticket {
 
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("SELECT thread_message from ticket_thread WHERE ticket_message = '" + messageId + "';")
+                PreparedStatement statement = connection.prepareStatement("SELECT thread_message from ticket_thread WHERE ticket_message = ?;")
         ) {
+            statement.setString(1, messageId);
             ResultSet rs = statement.executeQuery();
             if (rs.next()) {
                 threadChannel.editMessageById(rs.getString("thread_message"), updatedMessage).queue();
@@ -120,7 +123,11 @@ public class Ticket {
         }
     }
 
-    public static void deleteTicket(TextChannel channel) {
+    public static void deleteTicket(MessageChannel channel) {
+        if (channel == null || channel.getType() != ChannelType.TEXT) {
+            return;
+        }
+
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement del_channel = connection.prepareStatement("DELETE FROM ticket_channel WHERE channel_id = ?;");
@@ -148,6 +155,25 @@ public class Ticket {
             SQLQuery.printQueryERROR(e);
         }
         return false;
+    }
+
+    public static boolean isTicket(MessageChannel channel) {
+        if (channel == null || channel.getType() != ChannelType.TEXT) {
+            return false;
+        }
+
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement check = connection.prepareStatement(
+                        "SELECT channel_id FROM ticket_channel WHERE channel_id = ?;"
+                )
+        ) {
+            check.setString(1, channel.getId());
+            return check.executeQuery().next();
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+            return false;
+        }
     }
 
     public static boolean hasTicket(User user, TicketType type) {

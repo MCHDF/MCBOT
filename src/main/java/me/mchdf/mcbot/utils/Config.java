@@ -17,6 +17,4 @@ public class Config {
 
     public static final String OWNER_ID = dotenv.get("OWNER");
 
-    public static final String FILTER_PATH = dotenv.get("FILTER_PATH");
-
 }

@@ -3,6 +3,7 @@ package me.mchdf.mcbot.ticket;
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.query.Ticket;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -23,10 +24,10 @@ public class TicketMessageReceived extends ListenerAdapter {
 
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
-        if (event.getAuthor().isBot() || event.isWebhookMessage() || !event.isFromGuild() || event.isFromThread()) {
+        if (event.getAuthor().isBot() || event.isWebhookMessage() || !event.isFromGuild() || event.isFromThread() || event.getChannelType() != ChannelType.TEXT) {
             return;
         }
-
+        
         TextChannel textChannel = event.getChannel().asTextChannel();
 
         if (Ticket.isTicket(textChannel) && Ticket.hasTicketThread(textChannel.getId())) {

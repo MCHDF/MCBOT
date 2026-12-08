@@ -32,4 +32,29 @@ public class Channel {
             e.printStackTrace();
         }
     }
+
+    public static void updateVoiceEntryLogChannel(String guildId, String channelId) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("UPDATE guild_config SET voicelogCh_id = ? WHERE guild_id = ?;")
+        ) {
+            statement.setString(1, channelId);
+            statement.setString(2, guildId);
+            statement.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void removeVoiceEntryLogChannel(String guildId) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("UPDATE guild_config SET voiceLogCh_id=null WHERE guild_id = ?;")
+        ) {
+            statement.setString(1, guildId);
+            statement.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 }

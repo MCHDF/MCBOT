@@ -14,7 +14,7 @@ import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.net.URL;
+import java.net.URI;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -133,7 +133,7 @@ public class XPManager extends ListenerAdapter {
 
             if (user.getAvatar() != null) {
 
-                BufferedImage avatar = ImageIO.read(new URL(user.getAvatar().getUrl(1024)));
+                BufferedImage avatar = ImageIO.read(new File(new URI(user.getAvatar().getUrl(1024))));
                 Shape clip = new Ellipse2D.Double(45, 40, 245, 245);
                 Image tmp = avatar.getScaledInstance(245, 245, Image.SCALE_SMOOTH);
                 graphics.setClip(clip);

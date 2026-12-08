@@ -34,9 +34,9 @@ public class About extends ListenerAdapter {
         User bot = Main.bot.getSelfUser();
         String createdAt = info.getTimeCreated().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         MessageEmbed embed = new EmbedBuilder()
-                .setTitle(bot.getGlobalName() + "에 대해...")
+                .setTitle(bot.getName() + "에 대해...")
                 .setDescription("여러가지 소소한 유틸과 재미를 위한 서비스를 제공하고 있어요!")
-                .addField("[ 봇 ]", "**" + bot.getGlobalName() + "**", true)
+                .addField("[ 봇 ]", "**" + bot.getAsTag() + "**", true)
                 .addField("[ 소유자 ]", "**" + info.getOwner().getName() + "**", true)
                 .addField("[ 지역 ]", "🇰🇷", true)
                 .addField("[ 길드 ]", "**" + guilds + "**개", true)

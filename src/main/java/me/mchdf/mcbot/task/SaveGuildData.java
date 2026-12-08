@@ -28,7 +28,7 @@ public class SaveGuildData {
                     GuildDataManager guildManager = GuildDataManager.getData();
                     guildManager.getGuildList().forEach(id -> {
                         GuildData data = guildManager.fromGuild(id);
-                        Guild guild = guildManager.getGuildList(id);
+                        Guild guild = guildManager.getGuild(id);
                         saveConfigPerGuild(data);
                         saveGuildData(guild);
                         saveCountConfig(data);
@@ -39,7 +39,7 @@ public class SaveGuildData {
                 }
             }
         };
-        timer.schedule(timerTask, 1000L, 60000L);
+        timer.schedule(timerTask, 1000L, 30000L);
     }
 
     public void saveConfigPerGuild(GuildData data) {
@@ -50,6 +50,7 @@ public class SaveGuildData {
                         "msg_delete=?, " +
                         "msg_update=?, " +
                         "exceptionCh_id=?, " +
+                        "voiceLogCh_id=?, " +
                         "collect_message=? " +
                         "WHERE guild_id=?;")
         ) {
@@ -57,8 +58,9 @@ public class SaveGuildData {
             guild_config.setString(2, data.getMessageDeleteLogChannelID());
             guild_config.setString(3, data.getMessageUpdateLogChannelID());
             guild_config.setString(4, data.getFilterExceptionChannelID());
-            guild_config.setBoolean(5, data.isAllowedCollectMessage());
-            guild_config.setString(6, data.getID());
+            guild_config.setString(5, data.getVoiceEntryLogChannelID());
+            guild_config.setBoolean(6, data.isAllowedCollectMessage());
+            guild_config.setString(7, data.getID());
             guild_config.executeUpdate();
 
         } catch (SQLException e) {
@@ -112,5 +114,4 @@ public class SaveGuildData {
         }
     }
 }
-
 

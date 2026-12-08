@@ -10,16 +10,16 @@ public class XPCardColor {
     public static final String DEFAULT = "#181818";
     public static final String RED = "#F73A3A";
     public static final String ORANGE = "#FFA03C";
-    public static final String YELLOW = "";
-    public static final String GREEN = "";
-    public static final String AQUA = "";
-    public static final String BLUE = "";
-    public static final String PURPLE = "";
-    public static final String MAGENTA = "";
-    public static final String PINK = "";
-    public static final String BROWN = "";
-    public static final String BLACK = "";
-    public static final String WHITE = "";
+    public static final String YELLOW = "#FFFF00";
+    public static final String GREEN = "#00FF00";
+    public static final String AQUA = "#00FFFF";
+    public static final String BLUE = "#0000FF";
+    public static final String PURPLE = "#800080";
+    public static final String MAGENTA = "#FF00FF";
+    public static final String PINK = "#FF69B4";
+    public static final String BROWN = "#A52A2A";
+    public static final String BLACK = "#000000";
+    public static final String WHITE = "#FFFFFF";
 
     public static String convertToHexColor(String color) {
         Map<String, String> hexColor = new HashMap<>();

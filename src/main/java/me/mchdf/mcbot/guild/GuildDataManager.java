@@ -1,49 +1,37 @@
 package me.mchdf.mcbot.guild;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import me.mchdf.mcbot.Main;
 import net.dv8tion.jda.api.entities.Guild;
 
 public class GuildDataManager {
 
-    private static GuildDataManager guildManager = null;
+    private static final GuildDataManager INSTANCE = new GuildDataManager();
 
-    private final HashMap<String, GuildData> guildMap;
-    private final List<String> guildList;
+    private final Map<String, GuildData> guildMap;
 
     private GuildDataManager() {
-        this.guildMap = new HashMap<>();
-        this.guildList = new ArrayList<>();
+        this.guildMap = new LinkedHashMap<>();
     }
 
     public static GuildDataManager getData() {
-        if (guildManager == null) {
-            guildManager = new GuildDataManager();
-        }
-        return guildManager;
+        return INSTANCE;
     }
 
     public void addGuild(String id, GuildData guildData) {
         this.guildMap.put(id, guildData);
-        this.guildList.add(id);
     }
 
     public void addGuild(long id, GuildData guildData) {
-        this.guildMap.put(String.valueOf(id), guildData);
-        this.guildList.add(String.valueOf(id));
+        addGuild(String.valueOf(id), guildData);
     }
 
     public void addGuild(Guild guild, GuildData guildData) {
-        this.guildMap.put(guild.getId(), guildData);
-        this.guildList.add(guild.getId());
-    }
-
-    public void removeGuild(Guild guild, GuildData guildData) {
-        this.guildMap.remove(guild.getId());
-        this.guildList.remove(guild.getId());
+        addGuild(guild.getId(), guildData);
     }
 
     public GuildData fromGuild(String id) {
@@ -63,11 +51,11 @@ public class GuildDataManager {
     }
 
     public void removeGuildData(long id) {
-        this.guildMap.remove(String.valueOf(id));
+        removeGuildData(String.valueOf(id));
     }
 
     public void removeGuildData(Guild guild) {
-        this.guildMap.remove(guild.getId());
+        removeGuildData(guild.getId());
     }
 
     public boolean contains(String id) {
@@ -83,15 +71,10 @@ public class GuildDataManager {
     }
 
     public List<String> getGuildList() {
-        return this.guildList;
+        return new ArrayList<>(this.guildMap.keySet());
     }
 
-    public Guild getGuildList(String id) {
-        Guild guild = null;
-        try {
-            guild = Main.bot.getGuildById(id);
-        } catch (Exception ignored) {
-        }
-        return guild;
+    public Guild getGuild(String id) {
+        return Main.bot.getGuildById(id);
     }
 }

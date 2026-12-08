@@ -2,6 +2,7 @@ package me.mchdf.mcbot.message;
 
 import java.awt.Color;
 import java.io.File;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 
@@ -49,11 +50,17 @@ public class MessageDelete extends ListenerAdapter {
             }
 
             String message = Messages.getMessage(messageId);
-            List<String> attachName = Attachments.getAttachments(messageId);
+            List<String> attachName;
+            try {
+                attachName = Attachments.getAttachments(messageId);
+            } catch (SQLException e) {
+                LOGGER.error("첨부파일 정보를 조회하지 못했습니다. 메시지 삭제 로그 처리를 중단합니다. ({})", messageId, e);
+                return;
+            }
 
             if (message == null) {
                 message = "None";
-                if (attachName == null) {
+                if (attachName.isEmpty()) {
                     LOGGER.debug("메시지, 파일 모두 존재하지 않음 (" + messageId + ")");
                     return;
                 }
@@ -119,31 +126,31 @@ public class MessageDelete extends ListenerAdapter {
                         }
 
                         if (file.delete()) {
-                            LOGGER.debug("파일 삭제 완료");
+                            LOGGER.debug("\"" + dir + "\" 파일 삭제 완료");
                         }
                     } catch (Exception ignored) {
 
                     }
                 });
                 if (msg_folder.delete()) {
-                    LOGGER.debug("메시지 폴더 삭제 완료 (" + event.getMessageId() + ")");
+                    LOGGER.info("메시지 폴더 삭제 완료 (" + event.getMessageId() + ")");
                 }
 
                 if (channel_folder.listFiles().length == 0 && channel_folder.isDirectory()) {
-                    LOGGER.debug("채널 폴더가 비어있음을 확인.");
+                    LOGGER.info("채널 폴더가 비어있음을 확인.");
                     if (channel_folder.delete()) {
-                        LOGGER.debug("채널 폴더 삭제 완료");
+                        LOGGER.info("채널 폴더 삭제 완료");
                     }
                 }
 
                 if (guild_folder.listFiles().length == 0 && guild_folder.isAbsolute()) {
-                    LOGGER.debug("길드 폴더가 비어있음을 확인.");
+                    LOGGER.info("길드 폴더가 비어있음을 확인.");
                     if (guild_folder.delete()) {
-                        LOGGER.debug("길드 폴더 삭제 완료");
+                        LOGGER.info("길드 폴더 삭제 완료");
                     }
                 }
             }
-            LOGGER.debug(event.getMessageId());
+            LOGGER.info(event.getMessageId());
         } catch (Exception e) {
             e.printStackTrace();
         }

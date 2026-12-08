@@ -24,14 +24,19 @@ public class TicketThreadLife {
             public void run() {
                 try (
                         Connection connection = SQLDataSource.getConnection();
-                        PreparedStatement statement = connection.prepareStatement("SELECT * FROM ticket_channel;")
-                ) {
+                        PreparedStatement statement = connection.prepareStatement("SELECT * FROM ticket_channel;")) {
                     ResultSet rs = statement.executeQuery();
-                    if (rs.next()) {
+
+                    while (rs.next()) {
                         ThreadChannel channel = Main.bot.getThreadChannelById(rs.getString("thread_id"));
-                        channel.getManager().setArchived(false).setLocked(false).queue();
-                        LOGGER.debug("스레드 비아카이브 완료 (" + channel.getId() + ")");
+                        if (channel != null) {
+                            channel.getManager().setArchived(false).setLocked(false).queue();
+                            LOGGER.debug("스레드 비아카이브 완료 (" + channel.getId() + ")");
+                        } else {
+                            LOGGER.debug("스레드 존재하지 않음 (" + rs.getString("thread_id") + ")");
+                        }
                     }
+
                 } catch (SQLException e) {
                     LOGGER.error("스레드 비아카이브 문제 발생");
                     throw new RuntimeException(e);
@@ -40,5 +45,5 @@ public class TicketThreadLife {
         };
         timer.schedule(task, TimeUnit.MILLISECONDS.convert(1, TimeUnit.DAYS));
     }
-    
+
 }
