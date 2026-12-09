@@ -17,4 +17,7 @@ public class Config {
 
     public static final String OWNER_ID = dotenv.get("OWNER");
 
+    /** 지원 서버 초대 링크 (선택, 없으면 /about 에서 버튼 숨김) */
+    public static final String SUPPORT_URL = dotenv.get("SUPPORT_URL");
+
 }

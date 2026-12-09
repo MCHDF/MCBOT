@@ -119,6 +119,7 @@ public final class Main extends ListenerAdapter {
                             CacheFlag.MEMBER_OVERRIDES);
             builder.setEventPassthrough(true);
             bot = builder.build();
+            bot.setRequiredScopes("applications.commands");
             LOGGER.info("BOT build done.");
             owner = bot.retrieveApplicationInfo().complete().getOwner();
             LOGGER.debug(bot.getEventManager().getRegisteredListeners().toString());

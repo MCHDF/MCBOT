@@ -9,7 +9,8 @@ version ='1.0.0'
 jar {
     finalizedBy shadowJar
     manifest {
-        attributes 'Main-Class': 'me.mchdf.mcbot.Main'
+        attributes 'Main-Class': 'me.mchdf.mcbot.Main',
+                'Implementation-Version': project.version
     }
 }
 
