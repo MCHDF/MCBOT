@@ -1,91 +1,225 @@
 package me.mchdf.mcbot.database.query;
 
-import me.mchdf.mcbot.database.SQLDataSource;
-import me.mchdf.mcbot.database.SQLQuery;
-import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.sticker.Sticker;
-
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class Attachments {
+import me.mchdf.mcbot.database.SQLDataSource;
+import me.mchdf.mcbot.database.SQLQuery;
+import me.mchdf.mcbot.utils.Config;
+import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.sticker.Sticker;
+import net.dv8tion.jda.api.entities.sticker.StickerItem;
+import net.dv8tion.jda.api.utils.FileProxy;
+
+/**
+ * 첨부파일 저장소 ({@code message_attachments}).
+ * <p>
+ * 일반 첨부파일과 스티커를 모두 다루며, {@link Kind}로 구분합니다.
+ * 파일은 {@code ATTACHMENT_DIR/<길드>/<채널>/<메시지>/<Discord ID>_<파일 이름>}에 저장하고,
+ * DB에는 저장 루트 기준 상대경로를 기록합니다.
+ * 메시지가 삭제돼도 파일은 지우지 않습니다. (보관 기간 정책은 별도)
+ */
+public final class Attachments {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Attachments.class);
+    private static final int MAX_FILE_NAME = 150;
 
-    public static List<String> getAttachments(String messageId) throws SQLException {
-        LOGGER.debug("첨부파일 정보 가져오는 중...");
-        List<String> attachList = new ArrayList<>();
+    private Attachments() {
+    }
+
+    public enum Kind {ATTACHMENT, STICKER}
+
+    public record StoredAttachment(
+            long id,
+            long messageId,
+            @Nullable Long discordId,
+            @NotNull Kind kind,
+            @NotNull String fileName,
+            @Nullable String url,
+            @Nullable String contentType,
+            @Nullable Long sizeBytes,
+            @Nullable String storagePath,
+            @Nullable Instant purgedAt
+    ) {
+        /** 디스크에 남아 있는 파일. 저장되지 않았거나 지워졌으면 비어 있음. */
+        public @NotNull Optional<Path> file() {
+            Path root = root();
+            if (root == null || storagePath == null || purgedAt != null) return Optional.empty();
+            Path path = root.resolve(storagePath).normalize();
+            return path.startsWith(root) && Files.isRegularFile(path) ? Optional.of(path) : Optional.empty();
+        }
+    }
+
+    /**
+     * 메시지의 첨부파일과 스티커를 기록하고, 저장 루트가 설정돼 있으면 파일을 내려받습니다.
+     * {@link Messages#save(Message)} 다음에 호출해야 합니다. (외래 키)
+     */
+    public static void save(@NotNull Message message) {
+        for (Message.Attachment attachment : message.getAttachments()) {
+            Optional<Long> rowId = insert(message.getIdLong(), attachment.getIdLong(), Kind.ATTACHMENT,
+                    attachment.getFileName(), null, attachment.getContentType(), (long) attachment.getSize());
+            rowId.ifPresent(id -> download(id, message, attachment.getIdLong(), attachment.getFileName(), attachment.getProxy()));
+        }
+
+        for (StickerItem sticker : message.getStickers()) {
+            Sticker.StickerFormat format = sticker.getFormatType();
+            String fileName = sticker.getName() + "." + format.getExtension();
+            Optional<Long> rowId = insert(message.getIdLong(), sticker.getIdLong(), Kind.STICKER,
+                    fileName, sticker.getIconUrl(), contentType(format), null);
+            if (format != Sticker.StickerFormat.UNKNOWN) {
+                rowId.ifPresent(id -> download(id, message, sticker.getIdLong(), fileName, sticker.getIcon()));
+            }
+        }
+    }
+
+    public static @NotNull List<StoredAttachment> findByMessage(long messageId) {
+        List<StoredAttachment> result = new ArrayList<>();
         try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement getter = connection.prepareStatement("SELECT name FROM attachments WHERE id = ?;")
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement(
+                        "SELECT id, message_id, discord_id, kind, file_name, url, content_type, size_bytes, storage_path, purged_at "
+                                + "FROM message_attachments WHERE message_id = ? ORDER BY id")
         ) {
-            getter.setString(1, messageId);
-            try (ResultSet rs = getter.executeQuery()) {
+            select.setLong(1, messageId);
+            try (ResultSet rs = select.executeQuery()) {
                 while (rs.next()) {
-                    attachList.add(rs.getString("name"));
+                    LocalDateTime purgedAt = rs.getObject("purged_at", LocalDateTime.class);
+                    result.add(new StoredAttachment(
+                            rs.getLong("id"),
+                            rs.getLong("message_id"),
+                            rs.getObject("discord_id", Long.class),
+                            Kind.valueOf(rs.getString("kind")),
+                            rs.getString("file_name"),
+                            rs.getString("url"),
+                            rs.getString("content_type"),
+                            rs.getObject("size_bytes", Long.class),
+                            rs.getString("storage_path"),
+                            purgedAt == null ? null : purgedAt.toInstant(ZoneOffset.UTC)
+                    ));
                 }
             }
-            LOGGER.debug("첨부파일 정보 가져오기 완료.");
-            return attachList;
-        }
-    }
-
-    public static void deleteAttachmentsCache(String messageId) {
-        LOGGER.debug("첨부파일 캐시 삭제 중...");
-        try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement deletter = connection.prepareStatement("DELETE FROM attachments WHERE id = ?")
-        ) {
-            deletter.setString(1, messageId);
-            deletter.execute();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
+        return result;
     }
 
-    public static void cacheAttachment(Message.Attachment attachment, String message_Id, String channel_id, String author_id, long date) {
-        LOGGER.debug("첨부파일 캐싱 중...");
+    /** @return 새로 기록했으면 행 ID, 이미 기록돼 있으면 비어 있음 */
+    private static Optional<Long> insert(long messageId, long discordId, Kind kind, String fileName,
+                                         @Nullable String url, @Nullable String contentType, @Nullable Long size) {
         try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, author, channel, attachId, name, date) VALUES(?,?,?,?,?,?);")
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement insert = connection.prepareStatement(
+                        "INSERT IGNORE INTO message_attachments (message_id, discord_id, kind, file_name, url, content_type, size_bytes) "
+                                + "VALUES (?,?,?,?,?,?,?)",
+                        Statement.RETURN_GENERATED_KEYS)
         ) {
-            
-            insert.setString(1, message_Id);
-            insert.setString(2, author_id);
-            insert.setString(3, channel_id);
-            insert.setLong(4, attachment.getIdLong());
-            insert.setString(5, attachment.getFileName());
-            insert.setLong(6, date);
-            insert.executeUpdate();
-            LOGGER.debug("첨부파일 캐싱 완료");
+            insert.setLong(1, messageId);
+            insert.setLong(2, discordId);
+            insert.setString(3, kind.name());
+            insert.setString(4, truncate(fileName, 255));
+            insert.setString(5, url);
+            insert.setString(6, contentType);
+            if (size == null) insert.setNull(7, Types.BIGINT);
+            else insert.setLong(7, size);
+            if (insert.executeUpdate() == 0) return Optional.empty();
+            try (ResultSet keys = insert.getGeneratedKeys()) {
+                if (keys.next()) return Optional.of(keys.getLong(1));
+            }
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
+        return Optional.empty();
     }
 
-    public static void cacheSticker(Sticker sticker, String message_Id, String channel_id, String author_id, long date) {
-        System.out.println(sticker.getIconUrl());
-        long stickerId = sticker.getIdLong();
+    private static void download(long rowId, Message message, long discordId, String fileName, FileProxy proxy) {
+        Path root = root();
+        if (root == null) return;
+
+        String relative = message.getGuildId() + "/" + message.getChannelId() + "/" + message.getId() + "/"
+                + discordId + "_" + sanitize(fileName);
+        Path target = root.resolve(relative).normalize();
+        if (!target.startsWith(root)) {
+            LOGGER.warn("저장 루트 밖의 경로는 쓰지 않습니다: {}", relative);
+            return;
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                Files.createDirectories(target.getParent());
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }).thenCompose(ignored -> proxy.downloadToPath(target)).whenComplete((path, error) -> {
+            if (error != null) {
+                LOGGER.error("첨부파일을 내려받지 못했습니다. ({})", relative, error);
+                return;
+            }
+            markStored(rowId, relative, path);
+            LOGGER.info("첨부파일 저장 완료 ({})", relative);
+        });
+    }
+
+    private static void markStored(long rowId, String relative, Path path) {
         try (
-            final Connection connection = SQLDataSource.getConnection();
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO attachments(id, author, channel, attachId, name, date) VALUES(?,?,?,?,?,?);")
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(
+                        "UPDATE message_attachments SET storage_path = ?, size_bytes = ?, stored_at = ? WHERE id = ?")
         ) {
-            insert.setString(1, message_Id);
-            insert.setString(2, author_id);
-            insert.setString(3, channel_id);
-            insert.setLong(4, stickerId);
-            insert.setString(5, sticker.getIconUrl());
-            insert.setLong(6, date);
-            insert.executeUpdate();
+            update.setString(1, relative);
+            update.setLong(2, Files.size(path));
+            update.setObject(3, LocalDateTime.now(ZoneOffset.UTC));
+            update.setLong(4, rowId);
+            update.executeUpdate();
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
+        } catch (Exception e) {
+            LOGGER.error("첨부파일 저장 기록 실패 ({})", relative, e);
         }
+    }
+
+    static @Nullable Path root() {
+        String dir = Config.ATTACHMENT_DIR;
+        if (dir == null || dir.isBlank()) return null;
+        return Path.of(dir).toAbsolutePath().normalize();
+    }
+
+    /** 경로 구분자, 제어 문자 등을 '_'로 바꾸고 길이를 제한합니다. */
+    static String sanitize(String fileName) {
+        String cleaned = fileName.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").replaceAll("^\\.+", "_").strip();
+        if (cleaned.isEmpty()) cleaned = "file";
+        return truncate(cleaned, MAX_FILE_NAME);
+    }
+
+    private static String truncate(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+
+    private static @Nullable String contentType(Sticker.StickerFormat format) {
+        return switch (format) {
+            case PNG -> "image/png";
+            case APNG -> "image/apng";
+            case GIF -> "image/gif";
+            case LOTTIE -> "application/json";
+            default -> null;
+        };
     }
 }

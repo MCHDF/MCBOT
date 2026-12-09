@@ -1,8 +1,5 @@
 package me.mchdf.mcbot.message;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
@@ -80,28 +77,9 @@ public class MessageReceived extends ListenerAdapter {
             System.out.println(logg + message);
         }
 
-        // 스티커
-        if (!event.getMessage().getStickers().isEmpty()) {
-            event.getMessage().getStickers().forEach(stic -> {
-                Attachments.cacheSticker(stic, message_id, channel_id, author_id, stic.getTimeCreated().toEpochSecond());
-                System.out.println(logg + stic.getIconUrl());
-            });
-        }
-
-        // 첨부파일
-        if (!event.getMessage().getAttachments().isEmpty()) {
-            event.getMessage().getAttachments().forEach(attach -> {
-                Attachments.cacheAttachment(attach, message_id, channel_id, author_id, attach.getTimeCreated().toEpochSecond());
-                String dir = "/home/mchdf/discord/" + event.getGuild().getId() + "/" + event.getChannel().getId() + "/" + event.getMessageId() + "/";
-                try {
-                    Files.createDirectories(Path.of(dir));
-                    File file = attach.getProxy().downloadToFile(new File(dir + attach.getFileName())).get();
-                    System.out.println(logg + file.getName());
-                    LOGGER.info("첨부파일 \'" + file.getName() + "\' 저장완료 (" + dir + ")");
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            });
-        }
+        // 첨부파일 · 스티커 (기록 후 비동기로 내려받음)
+        Attachments.save(event.getMessage());
+        event.getMessage().getStickers().forEach(sticker -> System.out.println(logg + "[스티커] " + sticker.getName()));
+        event.getMessage().getAttachments().forEach(attach -> System.out.println(logg + "[첨부] " + attach.getFileName()));
     }
 }

@@ -20,4 +20,7 @@ public class Config {
     /** 지원 서버 초대 링크 (선택, 없으면 /about 에서 버튼 숨김) */
     public static final String SUPPORT_URL = dotenv.get("SUPPORT_URL");
 
+    /** 첨부파일 저장 루트 (선택, 없으면 파일을 내려받지 않고 기록만 남김) */
+    public static final String ATTACHMENT_DIR = dotenv.get("ATTACHMENT_DIR");
+
 }
