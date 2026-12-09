@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.NotNull;
@@ -16,6 +17,8 @@ import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.components.container.ContainerChildComponent;
 import net.dv8tion.jda.api.components.filedisplay.FileDisplay;
+import net.dv8tion.jda.api.components.mediagallery.MediaGallery;
+import net.dv8tion.jda.api.components.mediagallery.MediaGalleryItem;
 import net.dv8tion.jda.api.components.section.Section;
 import net.dv8tion.jda.api.components.separator.Separator;
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
@@ -62,33 +65,82 @@ public class LogCards extends ListenerAdapter {
     // ------------------------------------------------------------------ message
 
     /**
+     * 카드 안에 다시 올릴 첨부.
+     *
+     * @param upload  올릴 파일 (이름은 {@link #uploadName}으로 정리된 것)
+     * @param media   이미지·영상이면 갤러리로, 아니면 파일로 붙임
+     * @param spoiler 원본이 스포일러였으면 로그에서도 가림
+     */
+    public record CardFile(FileUpload upload, boolean media, boolean spoiler) {
+    }
+
+    /** 보관하지 못한 첨부. 이름과 크기, 이유만 남김 */
+    public record SkippedFile(String name, @Nullable Long sizeBytes, String reason) {
+    }
+
+    /**
      * 메시지 삭제
      *
-     * @param author      작성자 (조회 실패 시 null)
-     * @param deleter     감사 로그에서 찾은 삭제한 사람 (본인 삭제 · 찾지 못함이면 null)
-     * @param uploaded    카드 뒤에 이어서 올릴 첨부 수
-     * @param skipped     올리지 못한 첨부 설명
+     * @param author   작성자 (조회 실패 시 null)
+     * @param deleter  감사 로그에서 찾은 삭제한 사람 (본인 삭제 · 찾지 못함이면 null)
+     * @param total    원본 메시지의 첨부 수 (스티커 포함)
+     * @param files    카드 안에 붙일 첨부 (최대 10개)
+     * @param followUp 카드에 다 담지 못해 아래에 이어서 올릴 첨부 수
+     * @param skipped  보관하지 못한 첨부
      */
     public static Container messageDeleted(GuildChannel channel, long authorId, @Nullable User author, @Nullable User deleter,
                                            @Nullable String content, List<String> revisions, OffsetDateTime createdAt,
-                                           int uploaded, List<String> skipped) {
+                                           int total, List<CardFile> files, int followUp, List<SkippedFile> skipped) {
+        String title = "메시지 삭제됨";
+        if (total > 0) {
+            title += skipped.isEmpty()
+                    ? " · 첨부 " + total + "개"
+                    : " · 첨부 " + total + "개 중 " + (total - skipped.size()) + "개 보관";
+        }
+
         List<ContainerChildComponent> children = new ArrayList<>();
-        children.add(header(author, "메시지 삭제됨",
+        children.add(header(author, title,
                 "작성자 <@" + authorId + "> · 채널 " + channel.getAsMention()));
         children.add(Separator.createDivider(Separator.Spacing.SMALL));
         children.add(TextDisplay.of(quoteBlock(content, CONTENT_LIMIT)));
         if (!revisions.isEmpty()) {
             children.add(TextDisplay.of("**수정 전 내용**\n" + truncate(numbered(revisions), HISTORY_LIMIT)));
         }
-        if (uploaded > 0) {
-            children.add(TextDisplay.of("-# 📎 첨부 " + uploaded + "개는 아래에 이어서 올려요"));
+
+        List<MediaGalleryItem> gallery = files.stream()
+                .filter(CardFile::media)
+                .map(file -> MediaGalleryItem.fromFile(file.upload()).withSpoiler(file.spoiler()))
+                .toList();
+        if (!gallery.isEmpty()) {
+            children.add(MediaGallery.of(gallery));
         }
+        files.stream()
+                .filter(file -> !file.media())
+                .map(file -> FileDisplay.fromFile(file.upload()).withSpoiler(file.spoiler()))
+                .forEach(children::add);
+        if (followUp > 0) {
+            children.add(TextDisplay.of("-# 📎 나머지 첨부 " + followUp + "개는 아래에 이어서 올려요"));
+        }
+
         if (!skipped.isEmpty()) {
-            children.add(TextDisplay.of("-# 올리지 못한 첨부: " + truncate(String.join(", ", skipped), 500)));
+            String lines = skipped.stream()
+                    .map(file -> "-# " + file.name() + (file.sizeBytes() != null ? " · " + formatSize(file.sizeBytes()) : "")
+                            + " · " + file.reason())
+                    .collect(Collectors.joining("\n"));
+            children.add(TextDisplay.of("⚠️ **" + skipped.size() + "개 파일은 보관하지 못했어요**\n" + truncate(lines, 600)));
         }
-        children.add(TextDisplay.of("-# "
+
+        List<String> notes = new ArrayList<>();
+        if (!gallery.isEmpty() && gallery.size() < files.size()) {
+            notes.add("-# 이미지는 갤러리로, 나머지는 파일로 다시 올렸어요");
+        }
+        if (files.stream().anyMatch(CardFile::spoiler)) {
+            notes.add("-# 원본에서 스포일러였던 첨부는 로그에서도 가려서 올려요");
+        }
+        notes.add("-# "
                 + (deleter != null ? "삭제한 사람 " + deleter.getAsMention() + " · " : "")
-                + "작성 " + timestamp(createdAt.toInstant(), 'f') + " · 삭제 " + timestamp(Instant.now(), 't')));
+                + "작성 " + timestamp(createdAt.toInstant(), 'f') + " · 삭제 " + timestamp(Instant.now(), 't'));
+        children.add(TextDisplay.of(String.join("\n", notes)));
         children.add(ActionRow.of(
                 userInfoButton(authorId),
                 Button.link(channel.getJumpUrl(), "채널로 이동")));
@@ -252,6 +304,31 @@ public class LogCards extends ListenerAdapter {
             sb.append(i + 1).append(". ").append(content == null || content.isBlank() ? "(내용 없음)" : content.replace("\n", " ")).append('\n');
         }
         return sb.toString().strip();
+    }
+
+    /** 2.4 MB, 12 KB 처럼 사람이 읽기 쉬운 크기 */
+    public static String formatSize(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return Math.round(bytes / 1024.0) + " KB";
+        double mb = bytes / (1024.0 * 1024.0);
+        return (mb < 100 ? String.format("%.1f", mb) : String.valueOf(Math.round(mb))) + " MB";
+    }
+
+    /**
+     * 카드에서 {@code attachment://이름}으로 가리킬 파일 이름.
+     * Discord가 업로드할 때 바꾸는 공백·특수 문자를 미리 '_'로 바꿔서 참조가 어긋나지 않게 하고,
+     * 같은 이름이 있으면 앞에 번호를 붙입니다.
+     *
+     * @param used 이미 쓴 이름 (이 메서드가 새 이름을 추가함)
+     */
+    public static String uploadName(String fileName, Set<String> used) {
+        String name = fileName.replaceAll("[^\\p{L}\\p{N}._-]", "_");
+        if (name.isEmpty() || name.chars().allMatch(c -> c == '.' || c == '_')) name = "file" + name;
+        String candidate = name;
+        for (int i = 2; !used.add(candidate.toLowerCase()); i++) {
+            candidate = i + "_" + name;
+        }
+        return candidate;
     }
 
     static String truncate(String text, int max) {
