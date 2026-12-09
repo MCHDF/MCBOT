@@ -1,7 +1,7 @@
 package me.mchdf.mcbot.message;
 
-import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildDataManager;
+import me.mchdf.mcbot.log.LogEvent;
+import me.mchdf.mcbot.log.LogRouter;
 import me.mchdf.mcbot.database.query.Messages;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
@@ -35,11 +35,7 @@ public class MessageUpdate extends ListenerAdapter {
             return;
         }
 
-        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
-        if (data == null || !data.hasMessageUpdateLogChannel()) {
-            return;
-        }
-        TextChannel updateLogChannel = data.getMessageUpdateLogChannel();
+        TextChannel updateLogChannel = LogRouter.target(event.getGuild(), LogEvent.MESSAGE_UPDATE, false, event.getGuildChannel());
         if (updateLogChannel == null) {
             return;
         }

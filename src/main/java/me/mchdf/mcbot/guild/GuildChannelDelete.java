@@ -2,7 +2,9 @@ package me.mchdf.mcbot.guild;
 
 import java.time.Instant;
 
+import me.mchdf.mcbot.database.query.LogConfigs;
 import me.mchdf.mcbot.database.query.Messages;
+import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
@@ -25,8 +27,22 @@ public class GuildChannelDelete extends ListenerAdapter{
             LOGGER.info("채널 삭제로 메시지 {}건을 삭제로 기록 ({})", deleted, event.getChannel().getId());
         }
 
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild().getId());
+
+        // 로그 설정(기본 채널 · 카테고리 채널 · 제외 채널)에 쓰이던 채널이면 설정에서 뺌
+        if (data != null) {
+            long channelId = event.getChannel().getIdLong();
+            LogConfig config = data.getLogConfig();
+            if (config.isUsing(channelId)) {
+                LogConfig updated = config.withoutChannel(channelId);
+                if (LogConfigs.save(event.getGuild().getIdLong(), updated, null)) {
+                    data.setLogConfig(updated);
+                    LOGGER.info("채널 삭제로 로그 설정에서 제외 (guild {}, channel {})", event.getGuild().getId(), channelId);
+                }
+            }
+        }
+
         if (event.getChannelType() == ChannelType.VOICE) {
-            GuildData data = GuildDataManager.getData().fromGuild(event.getGuild().getId());
             VoiceChannel vChannel = event.getChannel().asVoiceChannel();
             if (data != null && vChannel.getId().equals(data.getCountChannelID())) {
                 data.removeCountChannel();

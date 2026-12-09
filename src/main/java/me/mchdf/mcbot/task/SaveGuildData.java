@@ -45,22 +45,15 @@ public class SaveGuildData {
     public void saveConfigPerGuild(GuildData data) {
         try (
                 Connection connection = SQLDataSource.getConnection();
+                // 로그 채널은 guild_log_channels에 즉시 저장되므로 여기서 다루지 않음
                 PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET " +
-                        "logCh_id=?, " +
-                        "msg_delete=?, " +
-                        "msg_update=?, " +
                         "exceptionCh_id=?, " +
-                        "voiceLogCh_id=?, " +
                         "collect_message=? " +
                         "WHERE guild_id=?;")
         ) {
-            guild_config.setString(1, data.getEntryLogChannelID());
-            guild_config.setString(2, data.getMessageDeleteLogChannelID());
-            guild_config.setString(3, data.getMessageUpdateLogChannelID());
-            guild_config.setString(4, data.getFilterExceptionChannelID());
-            guild_config.setString(5, data.getVoiceEntryLogChannelID());
-            guild_config.setBoolean(6, data.isAllowedCollectMessage());
-            guild_config.setString(7, data.getID());
+            guild_config.setString(1, data.getFilterExceptionChannelID());
+            guild_config.setBoolean(2, data.isAllowedCollectMessage());
+            guild_config.setString(3, data.getID());
             guild_config.executeUpdate();
 
         } catch (SQLException e) {

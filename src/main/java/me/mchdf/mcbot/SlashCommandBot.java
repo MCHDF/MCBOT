@@ -4,11 +4,13 @@ import me.mchdf.mcbot.context.ContextMenuBot;
 import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.interactions.InteractionContextType;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -78,12 +80,9 @@ public class SlashCommandBot {
                 Commands.slash("love", "두구두구두구"),
                 Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
                         .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")),
-                Commands.slash("log", "로그를 표시할 채널을 관리합니다.")
-                        .addOptions(new OptionData(OptionType.STRING, "type", "설정을 시작할 로그 유형을 선택해주세요.")
-                                .addChoice("입퇴장 로그", "log_entry")
-                                .addChoice("메시지 로그", "log_message")
-                                .addChoice("보이스 입퇴장 로그", "log_voice")
-                                .setRequired(true))
+                Commands.slash("log", "서버 로그를 관리합니다.")
+                        .addSubcommands(new SubcommandData("setup", "로그 채널 설정 패널을 엽니다."))
+                        .setContexts(InteractionContextType.GUILD)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("countch-manager", "멤버 카운트 채널에 대한 설정을 진행합니다.")
                         .addOptions(new OptionData(OptionType.STRING, "option", "Select Job")

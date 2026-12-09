@@ -36,10 +36,6 @@ public class MCGuild {
             while (rs.next()) {
                 GuildData guildData = new GuildData(rs.getString("guild_id"));
                 String guild_id = rs.getString("guild_id");
-                guildData.setEntryLogChannel(rs.getString("logCh_id"));
-                guildData.setMessageDeleteLogChannel(rs.getString("msg_delete"));
-                guildData.setMessageUpdateLogChannel(rs.getString("msg_update"));
-                guildData.setVoiceEntryLogChannel(rs.getString("voiceLogCh_id"));
                 if (rs.getBoolean("collect_message")) {
                     guildData.setAllowCollectMessage();
                 } else {
@@ -58,6 +54,14 @@ public class MCGuild {
                 data.setCountChannelTitle(countCh.getString("channel_title"));
                 data.setMemberCountActivate(countCh.getBoolean("activation"));
             }
+            LogConfigs.loadAll().forEach((guildId, config) -> {
+                GuildData data = guildManager.fromGuild(guildId);
+                if (data == null) {
+                    LOGGER.warn("로그 설정이 있지만 길드 데이터가 없음 (guild {})", guildId);
+                    return;
+                }
+                data.setLogConfig(config);
+            });
             LOGGER.debug("Found " + count + " Guild Objects and All Loaded!");
         } catch (SQLException e) {
             e.printStackTrace();
@@ -133,5 +137,6 @@ public class MCGuild {
         } catch (SQLException e) {
             e.printStackTrace();
         }
+        LogConfigs.removeGuild(guild.getIdLong());
     }
 }

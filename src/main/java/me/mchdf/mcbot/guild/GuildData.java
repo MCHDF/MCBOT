@@ -9,21 +9,17 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import it.unimi.dsi.fastutil.objects.ObjectList;
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
+import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.Guild;
-import net.dv8tion.jda.api.entities.IMentionable;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 
 public class GuildData {
 
     private final String guildId;
-    private String entryChannel = null;
-    private String voiceEntryLogChannel = null;
-    private String messageDeleteLogChannel = null;
-    private String messageUpdateLogChannel = null;
+    private volatile LogConfig logConfig = LogConfig.defaults();
     private String filterExceptionCh = null;
     private String countChannel = null;
     private String countChannelTitle = null;
@@ -38,9 +34,6 @@ public class GuildData {
     private List<String> swearWords = new ArrayList<>();
     private List<String> spamWords = new ArrayList<>();
 
-    private ObjectList<IMentionable> tmpIMentionablesRoleList = null;
-    private IMentionable tmpImentionableChannel = null;
-    private String tmpRoleSet = null;
     private int fun_count;
 
     public GuildData(Guild guild) {
@@ -83,77 +76,18 @@ public class GuildData {
         this.member_count--;
     }
 
-    public void setVoiceEntryLogChannel(String id) {
-        this.voiceEntryLogChannel = id;
+    // ------------------------------------------------------------------ 로그 설정
+
+    /** 현재 로그 설정 (저장은 LogConfigs가 즉시 처리하고, 성공한 뒤에 여기에 반영) */
+    public LogConfig getLogConfig() {
+        return this.logConfig;
     }
 
-    public void setVoiceEntryLogChannel(long id) {
-        this.voiceEntryLogChannel = String.valueOf(id);
+    public void setLogConfig(LogConfig config) {
+        this.logConfig = Objects.requireNonNull(config, "config");
     }
 
-    public void setVoiceEntryLogChannel(TextChannel channel) {
-        this.voiceEntryLogChannel = channel.getId();
-    }
-
-    public String getVoiceEntryLogChannelID() {
-        if (this.voiceEntryLogChannel != null) {
-            return this.voiceEntryLogChannel;
-        } else {
-            return null;
-        }
-    }
-
-    public TextChannel getVoiceEntryLogChannel() {
-        if (this.voiceEntryLogChannel != null) {
-            return Main.bot.getTextChannelById(this.voiceEntryLogChannel);
-        } else {
-            return null;
-        }
-    }
-
-    public void removeVoiceEntryLogChannel() {
-        this.voiceEntryLogChannel = null;
-    }
-
-    public boolean hasVoiceEntryLogChannel() {
-        return voiceEntryLogChannel != null;
-    }
-
-    public void setEntryLogChannel(long id) {
-        this.entryChannel = String.valueOf(id);
-    }
-
-    public void setEntryLogChannel(String id) {
-        this.entryChannel = id;
-    }
-
-    public void setEntryLogChannel(TextChannel channel) {
-        this.entryChannel = channel.getId();
-    }
-
-    public String getEntryLogChannelID() {
-        if (this.entryChannel != null) {
-            return this.entryChannel;
-        } else {
-            return null;
-        }
-    }
-
-    public TextChannel getEntryLogChannel() {
-        if (this.entryChannel != null) {
-            return Main.bot.getTextChannelById(this.entryChannel);
-        } else {
-            return null;
-        }
-    }
-
-    public void removeEntryLogChannel() {
-        this.entryChannel = null;
-    }
-
-    public boolean hasEntryLogChannel() {
-        return this.entryChannel != null;
-    }
+    // ------------------------------------------------------------------ 카운트 채널
 
     public void setCountChannel(String id) {
         this.countChannel = id;
@@ -200,78 +134,6 @@ public class GuildData {
 
     public boolean hasCountChannel() {
         return this.countChannel != null;
-    }
-
-    public void setMessageDeleteLogChannel(String id) {
-        this.messageDeleteLogChannel = id;
-    }
-
-    public void setMessageDeleteLogChannel(long id) {
-        this.messageDeleteLogChannel = String.valueOf(id);
-    }
-
-    public void setMessageDeleteLogChannel(TextChannel channel) {
-        this.messageDeleteLogChannel = channel.getId();
-    }
-
-    public TextChannel getMessageDeleteLogChannel() {
-        if (this.messageDeleteLogChannel != null) {
-            return Main.bot.getTextChannelById(this.messageDeleteLogChannel);
-        } else {
-            return null;
-        }
-    }
-
-    public String getMessageDeleteLogChannelID() {
-        if (this.messageDeleteLogChannel != null) {
-            return this.messageDeleteLogChannel;
-        } else {
-            return null;
-        }
-    }
-
-    public void removeMessageDeleteLogChannel() {
-        this.messageDeleteLogChannel = null;
-    }
-
-    public boolean hasMessageDeleteLogChannel() {
-        return this.messageDeleteLogChannel != null;
-    }
-
-    public void setMessageUpdateLogChannel(String id) {
-        this.messageUpdateLogChannel = id;
-    }
-
-    public void setMessageUpdateLogChannel(long id) {
-        this.messageUpdateLogChannel = String.valueOf(id);
-    }
-
-    public void setMessageUpdateLogChannel(TextChannel channel) {
-        this.messageUpdateLogChannel = channel.getId();
-    }
-
-    public TextChannel getMessageUpdateLogChannel() {
-        if (this.messageUpdateLogChannel != null) {
-            return Main.bot.getTextChannelById(this.messageUpdateLogChannel);
-        } else {
-            return null;
-        }
-    }
-
-    public String getMessageUpdateLogChannelID() {
-        if (this.messageUpdateLogChannel != null) {
-            return this.messageUpdateLogChannel;
-        } else {
-            return null;
-        }
-    }
-
-    public void removeMessageUpdateLogChannel() {
-        this.messageUpdateLogChannel = null;
-    }
-
-    public boolean hasMessageUpdateLogChannel() {
-        return this.messageUpdateLogChannel != null;
     }
 
     public void setCountChannelTitle(String title) {
@@ -433,50 +295,6 @@ public class GuildData {
 
     public boolean hasTicketThread() {
         return this.ticketTh != null ? true : false;
-    }
-
-    public void setTmpIMentionablesRoleList(ObjectList<IMentionable> list) {
-        this.tmpIMentionablesRoleList = list;
-    }
-
-    public ObjectList<IMentionable> getTmpIMentionablesRoleList() {
-        return this.tmpIMentionablesRoleList;
-    }
-
-    public boolean cleanTmpIMentionablesRoleList() {
-        try {
-            this.tmpIMentionablesRoleList = null;
-            return true;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    public void setTmpRoleSet(String set) {
-        this.tmpRoleSet = set;
-    }
-
-    public String getTmpRoleSet() {
-        return this.tmpRoleSet;
-    }
-
-    public boolean cleanTmpRoleSet() {
-        try {
-            this.tmpRoleSet = null;
-            return true;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    public IMentionable getTmpImentionableChannel() {
-        return tmpImentionableChannel;
-    }
-
-    public void setTmpImentionableChannel(IMentionable imentionableChannel) {
-        this.tmpImentionableChannel = imentionableChannel;
     }
 
     public int getFun_count() {

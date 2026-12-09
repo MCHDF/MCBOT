@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import me.mchdf.mcbot.log.LogConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -76,5 +78,14 @@ class GuildDataTest {
         assertTrue(spamWords.isEmpty());
         assertEquals(List.of("bad"), data.getSwearList());
         assertEquals(List.of("spam"), data.getSpamList());
+    }
+
+    @Test
+    void logConfigStartsEmptyAndRejectsNull() {
+        GuildData data = new GuildData("1");
+
+        assertEquals(LogConfig.defaults(), data.getLogConfig());
+        assertEquals(0, data.getLogConfig().enabledCount());
+        assertThrows(NullPointerException.class, () -> data.setLogConfig(null));
     }
 }

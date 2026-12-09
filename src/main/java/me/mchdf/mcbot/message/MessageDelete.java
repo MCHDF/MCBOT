@@ -21,8 +21,8 @@ import me.mchdf.mcbot.database.query.Attachments;
 import me.mchdf.mcbot.database.query.Attachments.StoredAttachment;
 import me.mchdf.mcbot.database.query.Messages;
 import me.mchdf.mcbot.database.query.Messages.StoredMessage;
-import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildDataManager;
+import me.mchdf.mcbot.log.LogEvent;
+import me.mchdf.mcbot.log.LogRouter;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
@@ -77,7 +77,7 @@ public class MessageDelete extends ListenerAdapter {
         // 로그 채널 설정과 관계없이 삭제 시각은 항상 기록 (행과 파일은 지우지 않음)
         Messages.markDeleted(messageId, Instant.now());
 
-        TextChannel logCh = deleteLogChannel(event.getGuild());
+        TextChannel logCh = LogRouter.target(event.getGuild(), LogEvent.MESSAGE_DELETE, false, event.getGuildChannel());
         if (logCh == null) {
             return;
         }
@@ -119,7 +119,7 @@ public class MessageDelete extends ListenerAdapter {
         Messages.markDeleted(storedIds, Instant.now());
         LOGGER.debug("메시지 일괄 삭제 {}건 ({})", storedIds.size(), event.getChannel().getId());
 
-        TextChannel logCh = deleteLogChannel(event.getGuild());
+        TextChannel logCh = LogRouter.target(event.getGuild(), LogEvent.MESSAGE_BULK_DELETE, false, event.getChannel());
         if (logCh == null) {
             return;
         }
@@ -131,14 +131,6 @@ public class MessageDelete extends ListenerAdapter {
                     LOGGER.error("메시지 일괄 삭제 로그 처리 실패 ({})", event.getChannel().getId(), error);
                     return null;
                 });
-    }
-
-    private static @Nullable TextChannel deleteLogChannel(Guild guild) {
-        GuildData data = GuildDataManager.getData().fromGuild(guild);
-        if (data == null || !data.hasMessageDeleteLogChannel()) {
-            return null;
-        }
-        return data.getMessageDeleteLogChannel();
     }
 
     private void sendLog(Guild guild, MessageChannelUnion channel, TextChannel logCh, StoredMessage stored,

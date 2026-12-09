@@ -5,6 +5,8 @@ import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.util.Date;
 
+import me.mchdf.mcbot.log.LogEvent;
+import me.mchdf.mcbot.log.LogRouter;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
@@ -23,7 +25,10 @@ public class GuildMemberRemove extends ListenerAdapter {
     @Override
     public void onGuildMemberRemove(@NotNull GuildMemberRemoveEvent event) {
         GuildData guildData = GuildDataManager.getData().fromGuild(event.getGuild());
-        TextChannel logChannel = guildData.getEntryLogChannel();
+        if (guildData == null) {
+            return;
+        }
+        TextChannel logChannel = LogRouter.target(event.getGuild(), LogEvent.MEMBER_LEAVE, event.getUser().isBot());
         VoiceChannel countChannel = guildData.getCountChannel();
         User user = event.getUser();
         guildData.removeMemberCount();

@@ -5,6 +5,8 @@ import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.util.Date;
 
+import me.mchdf.mcbot.log.LogEvent;
+import me.mchdf.mcbot.log.LogRouter;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -22,7 +24,10 @@ public class GuildMemberAdd extends ListenerAdapter {
     @Override
     public void onGuildMemberJoin(@NotNull GuildMemberJoinEvent event) {
         GuildData guildData = GuildDataManager.getData().fromGuild(event.getGuild());
-        TextChannel logChannel = guildData.getEntryLogChannel();
+        if (guildData == null) {
+            return;
+        }
+        TextChannel logChannel = LogRouter.target(event.getGuild(), LogEvent.MEMBER_JOIN, event.getUser().isBot());
         VoiceChannel countChannel = guildData.getCountChannel();
         guildData.addMemberCount();
         if (logChannel != null) {

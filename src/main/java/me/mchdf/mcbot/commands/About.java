@@ -82,7 +82,7 @@ public class About extends ListenerAdapter {
                         + "- 버튼은 게임을 시작한 사람만 누를 수 있어요."),
         LOG("log", "📝", "입퇴장 · 메시지 · 보이스 기록을 원하는 채널에 남겨요.",
                 List.of("log"),
-                "로그 유형을 고른 뒤 안내에 따라 채널을 지정하면 끝이에요.\n"
+                "카테고리를 켜고 채널을 고른 뒤 **저장**하면 기록이 시작돼요.\n"
                         + "- 서버 **관리자** 권한이 필요해요.");
 
         final String key;
@@ -183,7 +183,7 @@ public class About extends ListenerAdapter {
             for (String name : category.commands) {
                 Command command = commands.get(name);
                 if (command == null) continue;
-                body.append("- ").append(command.getAsMention())
+                body.append("- ").append(mention(command))
                         .append(" · ").append(command.getDescription()).append('\n');
             }
             event.replyComponents(Container.of(TextDisplay.of(body.toString().strip())).withAccentColor(ACCENT))
@@ -268,7 +268,17 @@ public class About extends ListenerAdapter {
     /** 등록된 명령어는 클릭 가능한 멘션으로, 없으면 일반 텍스트로 표시 */
     private static String mentions(Map<String, Command> commands, List<String> names) {
         return names.stream()
-                .map(name -> commands.containsKey(name) ? commands.get(name).getAsMention() : "`/" + name + "`")
+                .map(name -> commands.containsKey(name) ? mention(commands.get(name)) : "`/" + name + "`")
+                .collect(Collectors.joining(" "));
+    }
+
+    /** 하위 명령어가 있으면 상위 명령어 멘션은 눌러도 실행되지 않으므로 하위 명령어를 멘션 */
+    private static String mention(Command command) {
+        if (command.getSubcommands().isEmpty()) {
+            return command.getAsMention();
+        }
+        return command.getSubcommands().stream()
+                .map(Command.Subcommand::getAsMention)
                 .collect(Collectors.joining(" "));
     }
 

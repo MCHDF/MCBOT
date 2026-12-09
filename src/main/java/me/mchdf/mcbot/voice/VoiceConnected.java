@@ -1,7 +1,12 @@
 package me.mchdf.mcbot.voice;
 
-import me.mchdf.mcbot.guild.GuildData;
-import me.mchdf.mcbot.guild.GuildDataManager;
+import java.awt.Color;
+import java.time.Instant;
+
+import org.jetbrains.annotations.NotNull;
+
+import me.mchdf.mcbot.log.LogEvent;
+import me.mchdf.mcbot.log.LogRouter;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -9,54 +14,52 @@ import net.dv8tion.jda.api.entities.channel.unions.AudioChannelUnion;
 import net.dv8tion.jda.api.events.guild.voice.GuildVoiceUpdateEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
-import java.awt.*;
-import java.time.Instant;
-
+/**
+ * 음성 채널 입장 · 퇴장 · 이동 로그.
+ */
 public class VoiceConnected extends ListenerAdapter {
 
     @Override
-    public void onGuildVoiceUpdate(GuildVoiceUpdateEvent event) {
-        if (GuildDataManager.getData().fromGuild(event.getGuild()) == null) {
-            return;
-        }
-
-        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
-        if (!data.hasVoiceEntryLogChannel()) {
-            return;
-        }
-        TextChannel logChannel = data.getVoiceEntryLogChannel();
+    public void onGuildVoiceUpdate(@NotNull GuildVoiceUpdateEvent event) {
         Member member = event.getMember();
+        boolean bot = member.getUser().isBot() || member.getUser().isSystem();
+        AudioChannelUnion joined = event.getChannelJoined();
+        AudioChannelUnion left = event.getChannelLeft();
+
+        if (joined != null && left != null) {
+            // 이동은 한 건으로 기록 (두 채널이 모두 제외 채널일 때만 생략)
+            TextChannel logChannel = LogRouter.target(event.getGuild(), LogEvent.VOICE_MOVE, bot, left, joined);
+            if (logChannel != null) {
+                send(logChannel, member, "**" + member.getUser().getName() + "** 님이 " + left.getAsMention() + " → " + joined.getAsMention() + " 채널로 이동함.",
+                        "Channel = " + left.getId() + " -> " + joined.getId(), Color.blue);
+            }
+        } else if (joined != null) {
+            TextChannel logChannel = LogRouter.target(event.getGuild(), LogEvent.VOICE_JOIN, bot, joined);
+            if (logChannel != null) {
+                send(logChannel, member, "**" + member.getUser().getName() + "** 님이 " + joined.getAsMention() + " 채널에 입장함.",
+                        "Channel = " + joined.getId(), Color.green);
+            }
+        } else if (left != null) {
+            TextChannel logChannel = LogRouter.target(event.getGuild(), LogEvent.VOICE_LEAVE, bot, left);
+            if (logChannel != null) {
+                send(logChannel, member, "**" + member.getUser().getName() + "** 님이 " + left.getAsMention() + " 채널에서 퇴장함.",
+                        "Channel = " + left.getId(), Color.red);
+            }
+        }
+    }
+
+    private static void send(TextChannel logChannel, Member member, String description, String channelIds, Color color) {
         String nickName = member.getNickname() != null ? member.getNickname() : "";
-        String name = member.getUser().getName();
-        AudioChannelUnion joinedChannel = event.getChannelJoined();
-        AudioChannelUnion leftedChannel = event.getChannelLeft();
-        if (joinedChannel != null) {
-            logChannel.sendMessageEmbeds(
-                    new EmbedBuilder()
-                            .setAuthor(name, member.getAvatarUrl(), member.getAvatarUrl())
-                            .setDescription("**" + name + "** 님이 " + joinedChannel.getAsMention() + " 채널에 입장함.")
-                            .addField("**User**", member.getAsMention() + " " + nickName, false)
-                            .addField("**Channel**", joinedChannel.getAsMention(), false)
-                            .addField("**ID**", "```javascript\n" + "User = " + member.getId() + "\nChannel = " + joinedChannel.getId() + "```", false)
-                            .setFooter(event.getGuild().getName())
-                            .setTimestamp(Instant.now())
-                            .setColor(Color.green)
-                            .build()
-            ).queue();
-        }
-        if (leftedChannel != null) {
-            logChannel.sendMessageEmbeds(
-                    new EmbedBuilder()
-                            .setAuthor(name, member.getAvatarUrl(), member.getAvatarUrl())
-                            .setDescription("**" + name + "** 님이 " + leftedChannel.getAsMention() + " 채널에서 퇴장함.")
-                            .addField("**User**", member.getAsMention() + " " + nickName, false)
-                            .addField("**Channel**", leftedChannel.getAsMention(), false)
-                            .addField("**ID**", "```javascript\n" + "User = " + member.getId() + "\nChannel = " + leftedChannel.getId() + "```", false)
-                            .setFooter(event.getGuild().getName())
-                            .setTimestamp(Instant.now())
-                            .setColor(Color.red)
-                            .build()
-            ).queue();
-        }
+        logChannel.sendMessageEmbeds(
+                new EmbedBuilder()
+                        .setAuthor(member.getUser().getName(), null, member.getEffectiveAvatarUrl())
+                        .setDescription(description)
+                        .addField("**User**", member.getAsMention() + " " + nickName, false)
+                        .addField("**ID**", "```javascript\nUser = " + member.getId() + "\n" + channelIds + "```", false)
+                        .setFooter(member.getGuild().getName())
+                        .setTimestamp(Instant.now())
+                        .setColor(color)
+                        .build()
+        ).queue();
     }
 }
