@@ -1,24 +1,24 @@
 package me.mchdf.mcbot.context;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.List;
 
-import me.mchdf.mcbot.Main;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
+import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 
 public class ContextMenuBot extends ListenerAdapter {
-    
-    private static final Logger LOGGER = LoggerFactory.getLogger(ContextMenuBot.class);
-    public static void initialize() {
-        LOGGER.info("Context Menu Initialize...");
-        Main.bot.updateCommands().addCommands(
-            Commands.context(Command.Type.USER, "Get User Avartar"),
-            Commands.context(Command.Type.MESSAGE, "Count Words"),
-            Commands.context(Command.Type.USER, "Show User Profile")
-        ).queue();
-        
-        LOGGER.info("Context Menu Initialize Done!");
+
+    /**
+     * 글로벌 컨텍스트 메뉴 목록.
+     * 등록은 {@link me.mchdf.mcbot.SlashCommandBot}이 슬래시 명령어와 함께 한 번에 처리합니다.
+     * (따로 updateCommands()를 호출하면 서로의 목록을 덮어씁니다.)
+     */
+    public static List<CommandData> commands() {
+        return List.of(
+                Commands.context(Command.Type.USER, "Get User Avartar"),
+                Commands.context(Command.Type.MESSAGE, "Count Words"),
+                Commands.context(Command.Type.USER, "Show User Profile")
+        );
     }
 }
