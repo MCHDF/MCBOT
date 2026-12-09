@@ -37,8 +37,8 @@ public class MessageReceived extends ListenerAdapter {
 
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
 
-        // 메시지 수집 동의 여부
-        if (!data.isAllowedCollectMessage()) {
+        // 메시지 수집 동의 여부 (길드 데이터가 아직 없으면 수집하지 않음)
+        if (data == null || !data.isAllowedCollectMessage()) {
             return;
         }
 

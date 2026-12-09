@@ -11,7 +11,14 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -41,6 +48,9 @@ public final class Attachments {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Attachments.class);
     private static final int MAX_FILE_NAME = 150;
+
+    /** 메시지별로 아직 끝나지 않은 다운로드 */
+    private static final Map<Long, Set<CompletableFuture<?>>> PENDING = new ConcurrentHashMap<>();
 
     private Attachments() {
     }
@@ -162,7 +172,7 @@ public final class Attachments {
             return;
         }
 
-        CompletableFuture.runAsync(() -> {
+        CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
             try {
                 Files.createDirectories(target.getParent());
             } catch (Exception e) {
@@ -175,7 +185,32 @@ public final class Attachments {
             }
             markStored(rowId, relative, path);
             LOGGER.info("첨부파일 저장 완료 ({})", relative);
-        });
+        }).thenApply(path -> null);
+        track(message.getIdLong(), future);
+    }
+
+    private static void track(long messageId, CompletableFuture<?> future) {
+        PENDING.computeIfAbsent(messageId, k -> ConcurrentHashMap.newKeySet()).add(future);
+        future.whenComplete((r, e) -> PENDING.computeIfPresent(messageId, (k, set) -> {
+            set.remove(future);
+            return set.isEmpty() ? null : set;
+        }));
+    }
+
+    /**
+     * 메시지들의 진행 중인 다운로드가 끝날 때까지 기다립니다. (실패해도 완료로 간주)
+     * 올리자마자 지운 메시지도 삭제 로그에 파일이 담기도록 하기 위함입니다.
+     */
+    public static @NotNull CompletableFuture<Void> awaitDownloads(@NotNull Collection<Long> messageIds, @NotNull Duration timeout) {
+        CompletableFuture<?>[] pending = messageIds.stream()
+                .map(PENDING::get)
+                .filter(Objects::nonNull)
+                .flatMap(Set::stream)
+                .toArray(CompletableFuture[]::new);
+        if (pending.length == 0) return CompletableFuture.completedFuture(null);
+        return CompletableFuture.allOf(pending)
+                .handle((r, e) -> (Void) null)
+                .completeOnTimeout(null, timeout.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private static void markStored(long rowId, String relative, Path path) {

@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -91,22 +95,52 @@ public final class Messages {
             select.setLong(1, messageId);
             try (ResultSet rs = select.executeQuery()) {
                 if (rs.next()) {
-                    return Optional.of(new StoredMessage(
-                            rs.getLong("id"),
-                            rs.getObject("guild_id", Long.class),
-                            rs.getLong("channel_id"),
-                            rs.getLong("author_id"),
-                            rs.getString("content"),
-                            toInstant(rs.getObject("created_at", LocalDateTime.class)),
-                            toInstant(rs.getObject("edited_at", LocalDateTime.class)),
-                            toInstant(rs.getObject("deleted_at", LocalDateTime.class))
-                    ));
+                    return Optional.of(map(rs));
                 }
             }
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
         return Optional.empty();
+    }
+
+    /** 여러 메시지를 한 번에 가져옵니다. 저장되지 않은 ID는 결과에서 빠지며, 작성 시각 순으로 정렬됩니다. */
+    public static @NotNull List<StoredMessage> findAll(@NotNull Collection<Long> messageIds) {
+        List<StoredMessage> result = new ArrayList<>();
+        if (messageIds.isEmpty()) return result;
+        String placeholders = String.join(",", Collections.nCopies(messageIds.size(), "?"));
+        try (
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement(
+                        "SELECT id, guild_id, channel_id, author_id, content, created_at, edited_at, deleted_at FROM messages "
+                                + "WHERE id IN (" + placeholders + ") ORDER BY created_at, id")
+        ) {
+            int i = 1;
+            for (long id : messageIds) {
+                select.setLong(i++, id);
+            }
+            try (ResultSet rs = select.executeQuery()) {
+                while (rs.next()) {
+                    result.add(map(rs));
+                }
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+        return result;
+    }
+
+    private static StoredMessage map(ResultSet rs) throws SQLException {
+        return new StoredMessage(
+                rs.getLong("id"),
+                rs.getObject("guild_id", Long.class),
+                rs.getLong("channel_id"),
+                rs.getLong("author_id"),
+                rs.getString("content"),
+                toInstant(rs.getObject("created_at", LocalDateTime.class)),
+                toInstant(rs.getObject("edited_at", LocalDateTime.class)),
+                toInstant(rs.getObject("deleted_at", LocalDateTime.class))
+        );
     }
 
     /** 수정 결과. {@code previousContent}는 수정되기 전 내용입니다. */
@@ -190,6 +224,46 @@ public final class Messages {
         }
     }
 
+    /** 여러 메시지의 삭제 시각을 한 번에 기록합니다. (일괄 삭제) */
+    public static void markDeleted(@NotNull Collection<Long> messageIds, @NotNull Instant deletedAt) {
+        if (messageIds.isEmpty()) return;
+        String placeholders = String.join(",", Collections.nCopies(messageIds.size(), "?"));
+        try (
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(
+                        "UPDATE messages SET deleted_at = ? WHERE deleted_at IS NULL AND id IN (" + placeholders + ")")
+        ) {
+            update.setObject(1, LocalDateTime.ofInstant(deletedAt, ZoneOffset.UTC));
+            int i = 2;
+            for (long id : messageIds) {
+                update.setLong(i++, id);
+            }
+            update.executeUpdate();
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+    }
+
+    /**
+     * 채널이 삭제되면 그 안의 메시지에 대한 삭제 이벤트가 오지 않으므로, 채널 단위로 삭제를 기록합니다.
+     *
+     * @return 삭제로 기록된 메시지 수
+     */
+    public static int markChannelDeleted(long channelId, @NotNull Instant deletedAt) {
+        try (
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(
+                        "UPDATE messages SET deleted_at = ? WHERE channel_id = ? AND deleted_at IS NULL")
+        ) {
+            update.setObject(1, LocalDateTime.ofInstant(deletedAt, ZoneOffset.UTC));
+            update.setLong(2, channelId);
+            return update.executeUpdate();
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+        return 0;
+    }
+
     /** 수정 이력을 오래된 순으로 가져옵니다. */
     public static @NotNull List<String> getRevisions(long messageId) {
         List<String> revisions = new ArrayList<>();
@@ -208,6 +282,32 @@ public final class Messages {
             SQLQuery.printQueryERROR(e);
         }
         return revisions;
+    }
+
+    /** 여러 메시지의 수정 이력을 메시지별로, 오래된 순으로 가져옵니다. */
+    public static @NotNull Map<Long, List<String>> getRevisions(@NotNull Collection<Long> messageIds) {
+        Map<Long, List<String>> result = new HashMap<>();
+        if (messageIds.isEmpty()) return result;
+        String placeholders = String.join(",", Collections.nCopies(messageIds.size(), "?"));
+        try (
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement(
+                        "SELECT message_id, content FROM message_revisions WHERE message_id IN (" + placeholders + ") "
+                                + "ORDER BY message_id, revision")
+        ) {
+            int i = 1;
+            for (long id : messageIds) {
+                select.setLong(i++, id);
+            }
+            try (ResultSet rs = select.executeQuery()) {
+                while (rs.next()) {
+                    result.computeIfAbsent(rs.getLong("message_id"), k -> new ArrayList<>()).add(rs.getString("content"));
+                }
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+        return result;
     }
 
     /**

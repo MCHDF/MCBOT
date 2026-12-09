@@ -36,7 +36,7 @@ public class MessageUpdate extends ListenerAdapter {
         }
 
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
-        if (!data.hasMessageUpdateLogChannel()) {
+        if (data == null || !data.hasMessageUpdateLogChannel()) {
             return;
         }
         TextChannel updateLogChannel = data.getMessageUpdateLogChannel();

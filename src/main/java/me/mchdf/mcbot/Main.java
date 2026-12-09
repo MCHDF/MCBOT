@@ -57,7 +57,8 @@ public final class Main extends ListenerAdapter {
                         new GuildJoin(),
                         new GuildExit(),
                         new GuildMemberAdd(),
-                        new GuildMemberRemove()
+                        new GuildMemberRemove(),
+                        new GuildChannelDelete()
                 )
 
                 // Util
