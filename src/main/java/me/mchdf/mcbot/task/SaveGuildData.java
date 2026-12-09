@@ -64,7 +64,8 @@ public class SaveGuildData {
             guild_config.executeUpdate();
 
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            // 한 길드에서 실패해도 나머지 길드는 계속 저장
+            LOGGER.error("guild_config 저장 실패 (guild {})", data.getID(), e);
         }
     }
 

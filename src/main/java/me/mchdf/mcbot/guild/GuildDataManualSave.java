@@ -78,7 +78,7 @@ public class GuildDataManualSave extends ListenerAdapter {
                 guild_count.setString(1, data.getCountChannelID());
                 guild_count.setString(2, data.getCountChannelTitle());
                 guild_count.setBoolean(3, data.isMemberCountActivate());
-                guild_data.setString(4, guild.getId());
+                guild_count.setString(4, guild.getId());
                 guild_count.executeUpdate();
             }
             LOGGER.info("Guild Data Save Done!");
