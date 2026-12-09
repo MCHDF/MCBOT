@@ -83,6 +83,7 @@ public final class Main extends ListenerAdapter {
                 // Moderate
                 .addEventListeners(
                         new LogPanel(),
+                        new LogCards(),
                         new CountChannel(),
                         new GuildDataManualSave(),
                         new GenericEvents()

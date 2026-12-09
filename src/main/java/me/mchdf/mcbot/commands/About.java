@@ -64,6 +64,7 @@ public class About extends ListenerAdapter {
             Permission.MESSAGE_ATTACH_FILES,
             Permission.MESSAGE_HISTORY,
             Permission.MESSAGE_MANAGE,
+            Permission.VIEW_AUDIT_LOGS,
             Permission.MANAGE_CHANNEL,
             Permission.MANAGE_THREADS,
             Permission.CREATE_PRIVATE_THREADS

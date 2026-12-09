@@ -1,36 +1,41 @@
 package me.mchdf.mcbot.message;
 
-import java.awt.Color;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.function.Consumer;
 
 import me.mchdf.mcbot.database.query.Attachments;
 import me.mchdf.mcbot.database.query.Attachments.StoredAttachment;
 import me.mchdf.mcbot.database.query.Messages;
 import me.mchdf.mcbot.database.query.Messages.StoredMessage;
+import me.mchdf.mcbot.log.LogCards;
 import me.mchdf.mcbot.log.LogEvent;
 import me.mchdf.mcbot.log.LogRouter;
-import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.audit.ActionType;
+import net.dv8tion.jda.api.audit.AuditLogEntry;
+import net.dv8tion.jda.api.audit.AuditLogOption;
+import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
-import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.events.message.MessageBulkDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -44,8 +49,8 @@ import org.slf4j.LoggerFactory;
 /**
  * 메시지 삭제 기록과 삭제 로그.
  * <ul>
- *     <li>단건 삭제: 메시지마다 임베드 + 첨부파일</li>
- *     <li>일괄 삭제: 요약 임베드 + 전체 내용 txt + 첨부파일</li>
+ *     <li>단건 삭제: 메시지마다 카드(삭제한 사람은 감사 로그로 찾을 수 있을 때만) + 첨부파일</li>
+ *     <li>대량 삭제: 요약 카드(전체 내용 txt 포함) + 첨부파일</li>
  *     <li>DB에는 deleted_at만 기록하고 행과 파일은 지우지 않음</li>
  * </ul>
  */
@@ -55,6 +60,8 @@ public class MessageDelete extends ListenerAdapter {
 
     /** 올리자마자 지운 메시지의 첨부파일 다운로드를 기다리는 최대 시간 */
     private static final Duration DOWNLOAD_WAIT = Duration.ofSeconds(10);
+    /** 감사 로그 항목을 이번 삭제로 볼 최대 시간 (다운로드 대기 시간 포함) */
+    private static final Duration DELETER_WINDOW = Duration.ofSeconds(30);
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Seoul"));
 
@@ -83,7 +90,7 @@ public class MessageDelete extends ListenerAdapter {
         }
 
         Guild guild = event.getGuild();
-        MessageChannelUnion channel = event.getChannel();
+        GuildChannel channel = event.getGuildChannel();
         Attachments.awaitDownloads(List.of(messageId), DOWNLOAD_WAIT)
                 .thenRun(() -> {
                     List<StoredAttachment> attachments = Attachments.findByMessage(messageId);
@@ -93,11 +100,13 @@ public class MessageDelete extends ListenerAdapter {
                         return;
                     }
                     guild.getJDA().retrieveUserById(stored.authorId()).queue(
-                            user -> sendLog(guild, channel, logCh, stored, user, revisions, attachments),
+                            user -> findDeleter(guild, channel.getIdLong(), stored.authorId(),
+                                    deleter -> sendLog(guild, channel, logCh, stored, user, deleter, revisions, attachments)),
                             error -> {
                                 // 탈퇴·삭제된 계정이어도 ID로 로그는 남김
                                 LOGGER.debug("삭제된 메시지의 작성자를 찾지 못했습니다. ({})", stored.authorId());
-                                sendLog(guild, channel, logCh, stored, null, revisions, attachments);
+                                findDeleter(guild, channel.getIdLong(), stored.authorId(),
+                                        deleter -> sendLog(guild, channel, logCh, stored, null, deleter, revisions, attachments));
                             });
                 })
                 .exceptionally(error -> {
@@ -126,49 +135,56 @@ public class MessageDelete extends ListenerAdapter {
 
         Guild guild = event.getGuild();
         Attachments.awaitDownloads(storedIds, DOWNLOAD_WAIT)
-                .thenRun(() -> sendBulkLog(guild, event.getChannel().getAsMention(), logCh, messages))
+                .thenRun(() -> sendBulkLog(guild, event.getChannel(), logCh, messages))
                 .exceptionally(error -> {
                     LOGGER.error("메시지 일괄 삭제 로그 처리 실패 ({})", event.getChannel().getId(), error);
                     return null;
                 });
     }
 
-    private void sendLog(Guild guild, MessageChannelUnion channel, TextChannel logCh, StoredMessage stored,
-                         @Nullable User user, List<String> revisions, List<StoredAttachment> attachments) {
+    /**
+     * 감사 로그에서 이 메시지를 지운 사람을 찾습니다. 다른 사람의 메시지를 지운 경우에만 기록되고,
+     * 같은 사람이 잇달아 지우면 기존 항목에 합쳐지므로 찾지 못할 수 있습니다. (못 찾으면 callback에 null)
+     */
+    private static void findDeleter(Guild guild, long channelId, long authorId, Consumer<User> callback) {
+        if (!guild.getSelfMember().hasPermission(Permission.VIEW_AUDIT_LOGS)) {
+            callback.accept(null);
+            return;
+        }
+        guild.retrieveAuditLogs().type(ActionType.MESSAGE_DELETE).limit(10).queue(entries -> {
+            Instant since = Instant.now().minus(DELETER_WINDOW);
+            User deleter = entries.stream()
+                    .filter(entry -> entry.getTargetIdLong() == authorId)
+                    .filter(entry -> String.valueOf(channelId).equals(String.valueOf((Object) entry.getOption(AuditLogOption.CHANNEL))))
+                    .filter(entry -> entry.getTimeCreated().toInstant().isAfter(since))
+                    .map(AuditLogEntry::getUser)
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+            callback.accept(deleter);
+        }, error -> {
+            LOGGER.debug("감사 로그 조회 실패 ({})", guild.getId(), error);
+            callback.accept(null);
+        });
+    }
+
+    private void sendLog(Guild guild, GuildChannel channel, TextChannel logCh, StoredMessage stored,
+                         @Nullable User user, @Nullable User deleter, List<String> revisions, List<StoredAttachment> attachments) {
         if (user != null && (user.isBot() || user.isSystem())) {
             return;
         }
 
-        EmbedBuilder embed = new EmbedBuilder()
-                .addField("삭제됨", truncate(isBlank(stored.content()) ? "None" : stored.content(), MessageEmbed.VALUE_MAX_LENGTH), false);
-
-        if (!revisions.isEmpty()) {
-            embed.addField("[ 수정 전 내용 ]", truncate(numbered(revisions), MessageEmbed.VALUE_MAX_LENGTH), false);
-        }
-
-        embed.addField("[ 채널 ]", channel.getAsMention(), true)
-                .addField("[ 태그 ]", user != null ? user.getAsMention() : "<@" + stored.authorId() + "> (조회 실패)", true)
-                .setColor(Color.RED)
-                .setFooter("작성 " + TIME_FORMAT.format(stored.createdAt()))
-                .setTimestamp(Instant.now());
-        if (user != null) {
-            embed.setAuthor(user.getName(), null, user.getEffectiveAvatarUrl());
-        } else {
-            embed.setAuthor(String.valueOf(stored.authorId()));
-        }
-
         Upload upload = splitUploadable(guild, attachments);
-        if (!upload.skipped().isEmpty()) {
-            embed.addField("[ 올리지 못한 첨부 ]", truncate(String.join("\n", upload.skipped()), MessageEmbed.VALUE_MAX_LENGTH), false);
-        }
-
-        logCh.sendMessageEmbeds(embed.build()).queue(log -> {
+        Container card = LogCards.messageDeleted(channel, stored.authorId(), user, deleter, stored.content(), revisions,
+                stored.createdAt().atOffset(ZoneOffset.UTC), upload.files().size(), upload.skipped());
+        LogCards.send(logCh, card).queue(log -> {
             LOGGER.debug("로그 업로드 완료 ({})", log.getId());
             sendFiles(logCh, upload.files(), guild.getMaxFileSize());
         });
     }
 
-    private void sendBulkLog(Guild guild, String channelMention, TextChannel logCh, List<StoredMessage> messages) {
+    private void sendBulkLog(Guild guild, GuildChannel channel, TextChannel logCh, List<StoredMessage> messages) {
+        String channelMention = channel.getAsMention();
         List<Long> ids = messages.stream().map(StoredMessage::id).toList();
         Map<Long, List<String>> revisions = Messages.getRevisions(ids);
 
@@ -199,21 +215,11 @@ public class MessageDelete extends ListenerAdapter {
 
         Upload upload = splitUploadable(guild, allAttachments);
 
-        EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("메시지 일괄 삭제")
-                .addField("[ 채널 ]", channelMention, true)
-                .addField("[ 건수 ]", messages.size() + "건", true)
-                .addField("[ 작성자 ]", truncate(authors.stream().map(id -> "<@" + id + ">").collect(Collectors.joining(" ")), MessageEmbed.VALUE_MAX_LENGTH), false)
-                .setColor(Color.RED)
-                .setTimestamp(Instant.now());
-        if (!allAttachments.isEmpty()) {
-            embed.addField("[ 첨부 ]", allAttachments.size() + "개" + (upload.skipped().isEmpty() ? "" : " (올리지 못함 " + upload.skipped().size() + "개, txt 참고)"), true);
-        }
-
         String fileName = "deleted-messages-" + TIME_FORMAT.format(Instant.now()).replaceAll("[^0-9]", "") + ".txt";
-        logCh.sendMessageEmbeds(embed.build())
-                .addFiles(FileUpload.fromData(transcript.toString().getBytes(StandardCharsets.UTF_8), fileName))
-                .queue(log -> sendFiles(logCh, upload.files(), guild.getMaxFileSize()));
+        FileUpload transcriptFile = FileUpload.fromData(transcript.toString().getBytes(StandardCharsets.UTF_8), fileName);
+        Container card = LogCards.messagesBulkDeleted(channel, messages.size(), authors, transcriptFile,
+                allAttachments.size(), upload.skipped().size());
+        LogCards.send(logCh, card).queue(log -> sendFiles(logCh, upload.files(), guild.getMaxFileSize()));
     }
 
     private record Upload(List<StoredAttachment> files, List<String> skipped) {
@@ -261,15 +267,6 @@ public class MessageDelete extends ListenerAdapter {
         return member != null ? member.getEffectiveName() : "(알 수 없음)";
     }
 
-    private static String numbered(List<String> revisions) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < revisions.size(); i++) {
-            String content = revisions.get(i);
-            sb.append(i + 1).append(". ").append(isBlank(content) ? "(내용 없음)" : content).append('\n');
-        }
-        return sb.toString().strip();
-    }
-
     private static String indent(String text) {
         return "  " + text.replace("\n", "\n  ");
     }
@@ -290,7 +287,4 @@ public class MessageDelete extends ListenerAdapter {
         }
     }
 
-    private static String truncate(String text, int max) {
-        return text.length() <= max ? text : text.substring(0, max - 1) + "…";
-    }
 }

@@ -1,17 +1,14 @@
 package me.mchdf.mcbot.message;
 
+import me.mchdf.mcbot.log.LogCards;
 import me.mchdf.mcbot.log.LogEvent;
 import me.mchdf.mcbot.log.LogRouter;
 import me.mchdf.mcbot.database.query.Messages;
-import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
-import java.awt.*;
-import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
@@ -40,31 +37,7 @@ public class MessageUpdate extends ListenerAdapter {
             return;
         }
 
-        MessageEmbed embed = new EmbedBuilder()
-                .setTitle("메시지 수정")
-                .addField("[ 수정 전 ]", this.updateMessageFormat(edit.get().previousContent()), true)
-                .addField("[ 수정 후 ]", this.updateMessageFormat(edit.get().newContent()), true)
-                .addField("[ 태그 ]", event.getAuthor().getAsMention(), false)
-                .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
-                .addField("[ 이동 ]", "[Click here!](" + m.getJumpUrl() + ")", false)
-                .setColor(Color.ORANGE)
-                .setTimestamp(Instant.now())
-                .build();
-        updateLogChannel.sendMessageEmbeds(embed).queue();
-
-    }
-
-    private String updateMessageFormat(String message) {
-        if (message == null || message.isBlank()) {
-            message = "None";
-        }
-        // 임베드 필드는 1024자 제한
-        String body = message.startsWith("```") && message.endsWith("```") && message.length() >= 6
-                ? message.substring(3, message.length() - 3)
-                : message;
-        if (body.length() > MessageEmbed.VALUE_MAX_LENGTH - 6) {
-            body = body.substring(0, MessageEmbed.VALUE_MAX_LENGTH - 7) + "…";
-        }
-        return "```" + body + "```";
+        LogCards.send(updateLogChannel, LogCards.messageUpdated(event.getGuildChannel(), event.getAuthor(),
+                edit.get().previousContent(), edit.get().newContent(), m.getTimeCreated(), editedAt, m.getJumpUrl())).queue();
     }
 }

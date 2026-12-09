@@ -1,14 +1,8 @@
 package me.mchdf.mcbot.guild;
 
-import java.awt.Color;
-import java.text.SimpleDateFormat;
-import java.time.Instant;
-import java.util.Date;
-
+import me.mchdf.mcbot.log.LogCards;
 import me.mchdf.mcbot.log.LogEvent;
 import me.mchdf.mcbot.log.LogRouter;
-import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.events.guild.member.GuildMemberJoinEvent;
@@ -31,21 +25,7 @@ public class GuildMemberAdd extends ListenerAdapter {
         VoiceChannel countChannel = guildData.getCountChannel();
         guildData.addMemberCount();
         if (logChannel != null) {
-            Date date = new Date();
-            String dateStr = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(date);
-            MessageEmbed embed = new EmbedBuilder()
-                    .setTitle("환영합니다!")
-                    .setColor(Color.GREEN)
-                    .setTimestamp(Instant.now())
-                    .setThumbnail(event.getUser().getAvatarUrl())
-                    .setFooter(event.getGuild().getName())
-                    .addField("[ 이름 ]", event.getMember().getUser().getName(), true)
-                    .addField("[ 태그 ]", event.getMember().getAsMention(), true)
-                    .addBlankField(true)
-                    .addField("[ Time ]", dateStr, true)
-                    .addField("[ Epoch ]", String.valueOf(date.getTime()), true)
-                    .build();
-            logChannel.sendMessageEmbeds(embed).queue();
+            LogCards.send(logChannel, LogCards.memberJoined(event.getMember())).queue();
         }
         if (countChannel != null) {
             countChannel.getManager().setName(guildData.getCountChannelTitle() + guildData.getMemberCount()).queue();
