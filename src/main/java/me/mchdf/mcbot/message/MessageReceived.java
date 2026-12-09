@@ -17,7 +17,6 @@ import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.database.query.Attachments;
 import me.mchdf.mcbot.database.query.Messages;
 import me.mchdf.mcbot.database.query.Ticket;
-import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -33,7 +32,6 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        long createdDate = event.getMessage().getTimeCreated().toEpochSecond();
         String message = event.getMessage().getContentDisplay();
         String message_id = event.getMessageId();
         String channel_id = event.getChannel().getId();
@@ -69,20 +67,6 @@ public class MessageReceived extends ListenerAdapter {
             channel = channel + " [" + channel_id + "] [" + message_id + "] ";
         }
 
-        // 부스트 없는 일반 기준 최대치
-        if (event.getMessage().getContentDisplay().length() == Message.MAX_CONTENT_LENGTH) {
-            LOGGER.info("메시지 내용이 너무 길어요! (2000자 이상)");
-            if (event.getChannelType().isThread()) {
-                channel = channel + " [" + event.getChannel().asThreadChannel().getId() + "] [" + message_id + "] ";
-            } else if (Ticket.isTicket(event.getChannel())) {
-                channel = channel + " Ticket[" + channel_id + "] [" + message_id + "] ";
-            } else {
-                channel = channel + " [" + channel_id + "] [" + message_id + "] ";
-            }
-            LOGGER.info(channel);
-            return;
-        }
-
         String logg;
         if (event.getMember().getNickname() == null) {
             logg = currDate + channel + author_name + "||" + event.getMember().getId() + ": ";
@@ -90,16 +74,16 @@ public class MessageReceived extends ListenerAdapter {
             logg = currDate + channel + author_name + "||" + event.getMember().getNickname() + "||" + event.getMember().getId() + ": ";
         }
 
-        // 메시지
-        if (!event.getMessage().getContentDisplay().isEmpty()) {
-            System.out.println(logg + event.getMessage().getContentDisplay());
-            Messages.cacheMessage(message, message_id, author_id, channel_id, createdDate);
+        // 메시지 (첨부파일·스티커만 있는 메시지도 저장)
+        Messages.save(event.getMessage());
+        if (!message.isEmpty()) {
+            System.out.println(logg + message);
         }
 
         // 스티커
         if (!event.getMessage().getStickers().isEmpty()) {
             event.getMessage().getStickers().forEach(stic -> {
-                Attachments.cacheSticker(stic, author_id, message_id, channel_id, stic.getTimeCreated().toEpochSecond());
+                Attachments.cacheSticker(stic, message_id, channel_id, author_id, stic.getTimeCreated().toEpochSecond());
                 System.out.println(logg + stic.getIconUrl());
             });
         }

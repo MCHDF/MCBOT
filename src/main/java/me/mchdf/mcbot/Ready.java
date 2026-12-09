@@ -1,6 +1,7 @@
 package me.mchdf.mcbot;
 
 import me.mchdf.mcbot.database.PiSQL;
+import me.mchdf.mcbot.database.query.Messages;
 
 import me.mchdf.mcbot.task.SaveUserData;
 import me.mchdf.mcbot.task.TicketThreadLife;
@@ -24,6 +25,8 @@ public class Ready extends ListenerAdapter {
     public void onReady(@NotNull ReadyEvent event) {
         LOGGER.info(event.getJDA().getSelfUser().getGlobalName() + " 준비 완료");
         PiSQL.loadData();
+        // 이전 데이터의 messages.guild_id 채우기 (봇이 볼 수 있는 채널만)
+        Messages.backfillGuildIds(event.getJDA());
         Initializer.on();
         GuildDataManager.getData().getGuildList().forEach(id -> {
             GuildData guildData = GuildDataManager.getData().fromGuild(id);

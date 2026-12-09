@@ -5,6 +5,7 @@ import java.io.File;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
@@ -36,6 +37,10 @@ public class MessageDelete extends ListenerAdapter {
 
             LOGGER.debug("메시지 삭제(" + event.getMessageId() + ")");
 
+            // 로그 채널 설정과 관계없이 삭제 시각은 항상 기록 (행은 지우지 않음)
+            Optional<Messages.StoredMessage> stored = Messages.find(event.getMessageIdLong());
+            stored.ifPresent(m -> Messages.markDeleted(m.id(), Instant.now()));
+
             GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
             if (!data.hasMessageDeleteLogChannel()) {
                 LOGGER.debug("메시지 삭제 로그 채널 없음 (" + event.getGuild().getId() + ")");
@@ -49,7 +54,7 @@ public class MessageDelete extends ListenerAdapter {
                 return;
             }
 
-            String message = Messages.getMessage(messageId);
+            String message = stored.map(Messages.StoredMessage::content).orElse(null);
             List<String> attachName;
             try {
                 attachName = Attachments.getAttachments(messageId);
@@ -58,7 +63,7 @@ public class MessageDelete extends ListenerAdapter {
                 return;
             }
 
-            if (message == null) {
+            if (message == null || message.isBlank()) {
                 message = "None";
                 if (attachName.isEmpty()) {
                     LOGGER.debug("메시지, 파일 모두 존재하지 않음 (" + messageId + ")");
@@ -68,7 +73,7 @@ public class MessageDelete extends ListenerAdapter {
 
             TextChannel logCh = data.getMessageDeleteLogChannel();
             MessageEmbed embed = new EmbedBuilder()
-                    .addField("삭제됨", message, false)
+                    .addField("삭제됨", truncate(message, MessageEmbed.VALUE_MAX_LENGTH), false)
                     .addField("[ 채널 ]", event.getChannel().getAsMention(), true)
                     .addField("[ 태그 ]", user.getAsMention(), true)
                     .setColor(Color.RED)
@@ -77,9 +82,6 @@ public class MessageDelete extends ListenerAdapter {
                     .build();
             Message log = logCh.sendMessageEmbeds(embed).complete();
             LOGGER.debug("로그 업로드 완료 (" + log.getId() + ")");
-
-            Messages.removeMessage(messageId);
-            LOGGER.debug("DB에서 해당 메시지 삭제함");
 
             if (!attachName.isEmpty()) {
                 String guild_dir = "/home/mchdf/discord/" + event.getGuild().getId();
@@ -154,5 +156,9 @@ public class MessageDelete extends ListenerAdapter {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    private static String truncate(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max - 1) + "…";
     }
 }
