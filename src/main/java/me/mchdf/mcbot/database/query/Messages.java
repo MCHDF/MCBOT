@@ -143,8 +143,21 @@ public final class Messages {
         );
     }
 
-    /** 수정 결과. {@code previousContent}는 수정되기 전 내용입니다. */
-    public record Edit(@Nullable String previousContent, @Nullable String newContent) {
+    /**
+     * 수정 결과. {@code previousContent}는 수정되기 전 내용입니다.
+     *
+     * @param revision 몇 번째 수정인지 (1부터)
+     */
+    public record Edit(@Nullable String previousContent, @Nullable String newContent, int revision) {
+    }
+
+    /**
+     * 수정 이력 한 건.
+     *
+     * @param content    이 수정으로 바뀌기 전 내용
+     * @param replacedAt 다음 내용으로 바뀐 시각
+     */
+    public record Revision(int revision, @Nullable String content, @NotNull Instant replacedAt) {
     }
 
     /**
@@ -187,6 +200,15 @@ public final class Messages {
                     revision.executeUpdate();
                 }
 
+                int number = 0;
+                try (PreparedStatement count = connection.prepareStatement(
+                        "SELECT MAX(revision) FROM message_revisions WHERE message_id = ?")) {
+                    count.setLong(1, messageId);
+                    try (ResultSet rs = count.executeQuery()) {
+                        if (rs.next()) number = rs.getInt(1);
+                    }
+                }
+
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE messages SET content = ?, edited_at = ? WHERE id = ?")) {
                     update.setString(1, normalized);
@@ -196,7 +218,7 @@ public final class Messages {
                 }
 
                 connection.commit();
-                return Optional.of(new Edit(previous, normalized));
+                return Optional.of(new Edit(previous, normalized, number));
             } catch (SQLException e) {
                 connection.rollback();
                 throw e;
@@ -276,6 +298,27 @@ public final class Messages {
             try (ResultSet rs = select.executeQuery()) {
                 while (rs.next()) {
                     revisions.add(rs.getString("content"));
+                }
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+        return revisions;
+    }
+
+    /** 수정 이력을 시각과 함께 오래된 순으로 가져옵니다. */
+    public static @NotNull List<Revision> findRevisions(long messageId) {
+        List<Revision> revisions = new ArrayList<>();
+        try (
+                Connection connection = SQLDataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement(
+                        "SELECT revision, content, replaced_at FROM message_revisions WHERE message_id = ? ORDER BY revision")
+        ) {
+            select.setLong(1, messageId);
+            try (ResultSet rs = select.executeQuery()) {
+                while (rs.next()) {
+                    revisions.add(new Revision(rs.getInt("revision"), rs.getString("content"),
+                            rs.getObject("replaced_at", LocalDateTime.class).toInstant(ZoneOffset.UTC)));
                 }
             }
         } catch (SQLException e) {

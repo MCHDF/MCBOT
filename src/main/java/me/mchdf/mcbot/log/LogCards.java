@@ -1,17 +1,22 @@
 package me.mchdf.mcbot.log;
 
 import java.awt.Color;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import me.mchdf.mcbot.database.query.Messages;
+import me.mchdf.mcbot.database.query.Messages.Revision;
+import me.mchdf.mcbot.database.query.Messages.StoredMessage;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.container.Container;
@@ -56,6 +61,16 @@ public class LogCards extends ListenerAdapter {
     /** 메시지 하나의 텍스트 합계 제한(4000자)을 넘지 않도록 본문 길이를 나눔 */
     private static final int CONTENT_LIMIT = 1500;
     private static final int HISTORY_LIMIT = 800;
+
+    private static final String HISTORY_PREFIX = "logcard:history:";
+    /** 수정 로그에서 이보다 긴 본문은 앞부분만 보여 주고 전체는 txt로 붙임 */
+    private static final int LONG_TEXT = 500;
+    private static final int LONG_LINES = 8;
+    private static final int PREVIEW_TEXT = 200;
+    private static final int PREVIEW_LINES = 3;
+    /** 수정 기록 카드에서 판마다 보여 줄 최대 글자 수와 최대 판 수 */
+    private static final int HISTORY_ENTRY_TEXT = 300;
+    private static final int HISTORY_ENTRIES = 8;
 
     /** 카드를 보냅니다. 멘션 알림은 보내지 않습니다. */
     public static MessageCreateAction send(TextChannel logChannel, Container card) {
@@ -107,31 +122,17 @@ public class LogCards extends ListenerAdapter {
             children.add(TextDisplay.of("**수정 전 내용**\n" + truncate(numbered(revisions), HISTORY_LIMIT)));
         }
 
-        List<MediaGalleryItem> gallery = files.stream()
-                .filter(CardFile::media)
-                .map(file -> MediaGalleryItem.fromFile(file.upload()).withSpoiler(file.spoiler()))
-                .toList();
-        if (!gallery.isEmpty()) {
-            children.add(MediaGallery.of(gallery));
-        }
-        files.stream()
-                .filter(file -> !file.media())
-                .map(file -> FileDisplay.fromFile(file.upload()).withSpoiler(file.spoiler()))
-                .forEach(children::add);
+        boolean hasMedia = addFiles(children, files);
         if (followUp > 0) {
             children.add(TextDisplay.of("-# 📎 나머지 첨부 " + followUp + "개는 아래에 이어서 올려요"));
         }
 
         if (!skipped.isEmpty()) {
-            String lines = skipped.stream()
-                    .map(file -> "-# " + file.name() + (file.sizeBytes() != null ? " · " + formatSize(file.sizeBytes()) : "")
-                            + " · " + file.reason())
-                    .collect(Collectors.joining("\n"));
-            children.add(TextDisplay.of("⚠️ **" + skipped.size() + "개 파일은 보관하지 못했어요**\n" + truncate(lines, 600)));
+            children.add(skippedBlock(skipped));
         }
 
         List<String> notes = new ArrayList<>();
-        if (!gallery.isEmpty() && gallery.size() < files.size()) {
+        if (hasMedia && files.stream().anyMatch(file -> !file.media())) {
             notes.add("-# 이미지는 갤러리로, 나머지는 파일로 다시 올렸어요");
         }
         if (files.stream().anyMatch(CardFile::spoiler)) {
@@ -145,6 +146,34 @@ public class LogCards extends ListenerAdapter {
                 userInfoButton(authorId),
                 Button.link(channel.getJumpUrl(), "채널로 이동")));
         return Container.of(children).withAccentColor(DELETE);
+    }
+
+    /**
+     * 이미지·영상은 갤러리 하나로, 나머지는 파일 블록으로 붙입니다.
+     *
+     * @return 갤러리를 붙였는지
+     */
+    private static boolean addFiles(List<ContainerChildComponent> children, List<CardFile> files) {
+        List<MediaGalleryItem> gallery = files.stream()
+                .filter(CardFile::media)
+                .map(file -> MediaGalleryItem.fromFile(file.upload()).withSpoiler(file.spoiler()))
+                .toList();
+        if (!gallery.isEmpty()) {
+            children.add(MediaGallery.of(gallery));
+        }
+        files.stream()
+                .filter(file -> !file.media())
+                .map(file -> FileDisplay.fromFile(file.upload()).withSpoiler(file.spoiler()))
+                .forEach(children::add);
+        return !gallery.isEmpty();
+    }
+
+    private static TextDisplay skippedBlock(List<SkippedFile> skipped) {
+        String lines = skipped.stream()
+                .map(file -> "-# " + file.name() + (file.sizeBytes() != null ? " · " + formatSize(file.sizeBytes()) : "")
+                        + " · " + file.reason())
+                .collect(Collectors.joining("\n"));
+        return TextDisplay.of("⚠️ **" + skipped.size() + "개 파일은 보관하지 못했어요**\n" + truncate(lines, 600));
     }
 
     /** 메시지 대량 삭제. 전체 내용은 txt 파일로 카드 안에 붙입니다. */
@@ -164,18 +193,114 @@ public class LogCards extends ListenerAdapter {
         return Container.of(children).withAccentColor(DELETE);
     }
 
-    public static Container messageUpdated(GuildChannel channel, User author, @Nullable String before, @Nullable String after,
+    /**
+     * 메시지 수정 내용.
+     *
+     * @param contentChanged  본문이 바뀌었는지 (첨부만 빠진 수정이면 false)
+     * @param before          수정 전 본문 (본문이 그대로면 현재 본문)
+     * @param after           수정 후 본문
+     * @param revision        본문 수정 횟수 (이번 수정 포함)
+     * @param transcript      본문이 길 때 전체 비교 txt ({@link #editTranscript}), 짧으면 null
+     * @param removedCount    이번 수정으로 빠진 첨부 수
+     * @param removedFiles    카드 안에 붙일 빠진 첨부
+     * @param removedFollowUp 카드에 다 담지 못해 아래에 이어서 올릴 빠진 첨부 수
+     * @param removedSkipped  빠진 첨부 중 보관하지 못한 것
+     * @param removedLabels   빠진 첨부의 "이름 크기" 목록 (하단에 표시)
+     */
+    public record MessageEdit(boolean contentChanged, @Nullable String before, @Nullable String after, int revision,
+                              @Nullable FileUpload transcript, int removedCount, List<CardFile> removedFiles,
+                              int removedFollowUp, List<SkippedFile> removedSkipped, List<String> removedLabels) {
+    }
+
+    public static Container messageUpdated(GuildChannel channel, User author, long messageId, MessageEdit edit,
                                            OffsetDateTime createdAt, OffsetDateTime editedAt, String jumpUrl) {
-        return Container.of(
-                header(author, "메시지 수정됨", "작성자 " + author.getAsMention() + " · 채널 " + channel.getAsMention()),
-                Separator.createDivider(Separator.Spacing.SMALL),
-                TextDisplay.of("**수정 전**\n" + quoteBlock(before, CONTENT_LIMIT)),
-                TextDisplay.of("**수정 후**\n" + quoteBlock(after, CONTENT_LIMIT)),
-                TextDisplay.of("-# 작성 " + timestamp(createdAt.toInstant(), 'f') + " · 수정 " + timestamp(editedAt.toInstant(), 't')),
-                ActionRow.of(
-                        userInfoButton(author.getIdLong()),
-                        Button.link(jumpUrl, "메시지로 이동"))
-        ).withAccentColor(UPDATE);
+        boolean removed = edit.removedCount() > 0;
+        String title = "메시지 수정됨";
+        if (removed) title += edit.contentChanged() ? " · 본문과 첨부 변경" : " · 첨부 변경";
+
+        List<ContainerChildComponent> children = new ArrayList<>();
+        children.add(header(author, title, "작성자 " + author.getAsMention() + " · 채널 " + channel.getAsMention()));
+        children.add(Separator.createDivider(Separator.Spacing.SMALL));
+
+        boolean isLong = edit.transcript() != null;
+        if (edit.contentChanged()) {
+            children.add(TextDisplay.of("**수정 전**\n" + quoteBlock(preview(edit.before(), isLong), CONTENT_LIMIT)));
+            children.add(TextDisplay.of("**수정 후**\n" + quoteBlock(preview(edit.after(), isLong), CONTENT_LIMIT)));
+            if (isLong) {
+                children.add(TextDisplay.of("-# 앞부분만 표시 · " + length(edit.before()) + "자 → " + length(edit.after())
+                        + "자 · 전체 비교는 아래 파일에 있어요"));
+                children.add(FileDisplay.fromFile(edit.transcript()));
+            }
+        } else {
+            children.add(TextDisplay.of("**본문** · 바뀌지 않음\n" + quoteBlock(preview(edit.after(), true), CONTENT_LIMIT)));
+        }
+
+        if (removed) {
+            children.add(Separator.createDivider(Separator.Spacing.SMALL));
+            children.add(TextDisplay.of("**첨부 " + edit.removedCount() + "개 제거됨**"));
+            addFiles(children, edit.removedFiles());
+            if (edit.removedFollowUp() > 0) {
+                children.add(TextDisplay.of("-# 📎 나머지 " + edit.removedFollowUp() + "개는 아래에 이어서 올려요"));
+            }
+            if (!edit.removedSkipped().isEmpty()) {
+                children.add(skippedBlock(edit.removedSkipped()));
+            }
+        }
+
+        List<String> footer = new ArrayList<>();
+        if (removed) {
+            footer.add(truncate(String.join(", ", edit.removedLabels()), 300));
+        }
+        footer.add("작성 " + timestamp(createdAt.toInstant(), 'f'));
+        footer.add("수정 " + timestamp(editedAt.toInstant(), 't'));
+        if (edit.contentChanged()) {
+            footer.add(edit.revision() + "번째 수정");
+        }
+        String notes = "-# " + String.join(" · ", footer);
+        if (edit.removedFiles().stream().anyMatch(CardFile::spoiler)) {
+            notes += "\n-# 원본에서 스포일러였던 첨부는 로그에서도 가려서 올려요";
+        }
+        children.add(TextDisplay.of(notes));
+
+        List<Button> buttons = new ArrayList<>();
+        buttons.add(userInfoButton(author.getIdLong()));
+        if (edit.revision() > 0) {
+            buttons.add(Button.secondary(HISTORY_PREFIX + messageId, "수정 기록"));
+        }
+        buttons.add(Button.link(jumpUrl, "메시지로 이동"));
+        children.add(ActionRow.of(buttons));
+        return Container.of(children).withAccentColor(UPDATE);
+    }
+
+    /**
+     * 본문이 길면 수정 전후 전체 내용을 담은 txt를 만듭니다.
+     *
+     * @return 짧으면(카드에 다 보이면) null
+     */
+    public static @Nullable FileUpload editTranscript(long messageId, @Nullable String before, @Nullable String after) {
+        if (!isLong(before) && !isLong(after)) return null;
+        String text = "메시지 수정 내역 #" + messageId + "\n\n"
+                + "[수정 전] " + length(before) + "자\n" + (before == null ? "(내용 없음)" : before) + "\n\n"
+                + "[수정 후] " + length(after) + "자\n" + (after == null ? "(내용 없음)" : after) + "\n";
+        String id = String.valueOf(messageId);
+        return FileUpload.fromData(text.getBytes(StandardCharsets.UTF_8),
+                "수정내역_" + id.substring(Math.max(0, id.length() - 4)) + ".txt");
+    }
+
+    private static boolean isLong(@Nullable String text) {
+        return text != null && (text.length() > LONG_TEXT || text.lines().count() > LONG_LINES);
+    }
+
+    /** 긴 본문은 앞부분만 (줄 수와 글자 수 모두 제한) */
+    private static @Nullable String preview(@Nullable String text, boolean shorten) {
+        if (text == null || !shorten || !isLong(text)) return text;
+        String head = text.lines().limit(PREVIEW_LINES).collect(Collectors.joining("\n"));
+        if (head.length() > PREVIEW_TEXT) head = head.substring(0, PREVIEW_TEXT);
+        return head.strip() + "…";
+    }
+
+    private static String length(@Nullable String text) {
+        return String.format("%,d", text == null ? 0 : text.length());
     }
 
     // ------------------------------------------------------------------ member
@@ -223,6 +348,10 @@ public class LogCards extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
+        if (event.getComponentId().startsWith(HISTORY_PREFIX)) {
+            onHistoryButton(event);
+            return;
+        }
         if (!event.getComponentId().startsWith(USER_INFO_PREFIX)) return;
         Guild guild = event.getGuild();
         long userId;
@@ -238,6 +367,79 @@ public class LogCards extends ListenerAdapter {
                 user -> event.getHook().sendMessageComponents(userInfo(guild, user, guild.getMemberById(userId)))
                         .useComponentsV2().setAllowedMentions(List.of()).queue(),
                 error -> event.getHook().sendMessage("사용자를 찾을 수 없어요. (탈퇴했거나 삭제된 계정일 수 있어요)").queue());
+    }
+
+    // ------------------------------------------------------------------ "수정 기록" 버튼
+
+    private static void onHistoryButton(ButtonInteractionEvent event) {
+        long messageId;
+        try {
+            messageId = Long.parseLong(event.getComponentId().substring(HISTORY_PREFIX.length()));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        event.deferReply(true).queue();
+        Optional<StoredMessage> message = Messages.find(messageId);
+        List<Revision> revisions = Messages.findRevisions(messageId);
+        if (message.isEmpty() || revisions.isEmpty()) {
+            event.getHook().sendMessage("이 메시지의 수정 기록이 없어요.").queue();
+            return;
+        }
+        event.getHook().sendMessageComponents(editHistory(message.get(), revisions))
+                .useComponentsV2().setAllowedMentions(List.of()).queue();
+    }
+
+    /**
+     * 원본부터 지금까지의 모든 판. 최근 {@value #HISTORY_ENTRIES}판만 카드에 보이고,
+     * 넘치거나 잘린 판이 있으면 전체를 txt로 붙입니다.
+     */
+    static Container editHistory(StoredMessage message, List<Revision> revisions) {
+        record Version(String label, @Nullable String content, @Nullable Instant until) {
+        }
+        List<Version> versions = new ArrayList<>();
+        for (Revision revision : revisions) {
+            String label = revision.revision() == 1 ? "원본" : (revision.revision() - 1) + "번째 수정";
+            versions.add(new Version(label, revision.content(), revision.replacedAt()));
+        }
+        versions.add(new Version((message.isDeleted() ? "삭제 전 마지막 내용" : "현재")
+                + " (" + revisions.size() + "번째 수정)", message.content(), null));
+
+        StringBuilder body = new StringBuilder();
+        StringBuilder full = new StringBuilder("메시지 수정 기록 #" + message.id() + "\n\n");
+        boolean cut = versions.size() > HISTORY_ENTRIES;
+        for (int i = 0; i < versions.size(); i++) {
+            Version version = versions.get(i);
+            String content = version.content() == null || version.content().isBlank() ? null : version.content();
+            full.append('[').append(version.label()).append("]\n").append(content == null ? "(내용 없음)" : content).append("\n\n");
+            if (i < versions.size() - HISTORY_ENTRIES) continue;
+
+            body.append("**").append(version.label()).append("**");
+            if (version.until() != null) body.append(" · ").append(timestamp(version.until(), 'f')).append("까지");
+            body.append('\n');
+            if (content == null) {
+                body.append("-# (내용 없음)");
+            } else {
+                if (content.length() > HISTORY_ENTRY_TEXT) cut = true;
+                body.append(truncate(content, HISTORY_ENTRY_TEXT).lines().map(line -> "> " + line)
+                        .collect(Collectors.joining("\n")));
+            }
+            body.append("\n\n");
+        }
+
+        List<ContainerChildComponent> children = new ArrayList<>();
+        children.add(TextDisplay.of("### 수정 기록 · " + revisions.size() + "번 수정\n"
+                + "작성자 <@" + message.authorId() + "> · 채널 <#" + message.channelId() + "> · 작성 "
+                + timestamp(message.createdAt(), 'f')));
+        children.add(Separator.createDivider(Separator.Spacing.SMALL));
+        if (versions.size() > HISTORY_ENTRIES) {
+            children.add(TextDisplay.of("-# 이전 " + (versions.size() - HISTORY_ENTRIES) + "판은 아래 파일에 있어요"));
+        }
+        children.add(TextDisplay.of(truncate(body.toString().strip(), 3300)));
+        if (cut) {
+            children.add(FileDisplay.fromFile(FileUpload.fromData(full.toString().getBytes(StandardCharsets.UTF_8),
+                    "수정기록_" + message.id() + ".txt")));
+        }
+        return Container.of(children).withAccentColor(UPDATE);
     }
 
     private static Container userInfo(Guild guild, User user, @Nullable Member member) {

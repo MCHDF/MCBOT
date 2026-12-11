@@ -67,6 +67,7 @@ public final class Attachments {
             @Nullable String contentType,
             @Nullable Long sizeBytes,
             @Nullable String storagePath,
+            @Nullable Instant removedAt,
             @Nullable Instant purgedAt
     ) {
         /** 디스크에 남아 있는 파일. 저장되지 않았거나 지워졌으면 비어 있음. */
@@ -76,7 +77,32 @@ public final class Attachments {
             Path path = root.resolve(storagePath).normalize();
             return path.startsWith(root) && Files.isRegularFile(path) ? Optional.of(path) : Optional.empty();
         }
+
+        /** 수정으로 메시지에서 빠진 첨부인지 */
+        public boolean isRemoved() {
+            return removedAt != null;
+        }
+
+        /** Discord는 스포일러 첨부의 파일 이름 앞에 SPOILER_를 붙임 */
+        public boolean isSpoiler() {
+            return fileName.startsWith(SPOILER_PREFIX);
+        }
+
+        /** SPOILER_를 뗀 원래 파일 이름 */
+        public @NotNull String displayName() {
+            return isSpoiler() ? fileName.substring(SPOILER_PREFIX.length()) : fileName;
+        }
+
+        /** 갤러리로 보여 줄 이미지·영상인지 (Lottie 스티커 등은 파일로) */
+        public boolean isMedia() {
+            if (contentType != null) {
+                return contentType.startsWith("image/") || contentType.startsWith("video/");
+            }
+            return fileName.toLowerCase().matches(".*\\.(png|jpe?g|gif|webp|avif|mp4|mov|webm)$");
+        }
     }
+
+    private static final String SPOILER_PREFIX = "SPOILER_";
 
     /**
      * 메시지의 첨부파일과 스티커를 기록하고, 저장 루트가 설정돼 있으면 파일을 내려받습니다.
@@ -100,36 +126,100 @@ public final class Attachments {
         }
     }
 
+    private static final String COLUMNS =
+            "id, message_id, discord_id, kind, file_name, url, content_type, size_bytes, storage_path, removed_at, purged_at";
+
+    /** 메시지의 모든 첨부 (수정으로 빠진 첨부 포함, 기록 순) */
     public static @NotNull List<StoredAttachment> findByMessage(long messageId) {
         List<StoredAttachment> result = new ArrayList<>();
         try (
                 Connection connection = SQLDataSource.getConnection();
                 PreparedStatement select = connection.prepareStatement(
-                        "SELECT id, message_id, discord_id, kind, file_name, url, content_type, size_bytes, storage_path, purged_at "
-                                + "FROM message_attachments WHERE message_id = ? ORDER BY id")
+                        "SELECT " + COLUMNS + " FROM message_attachments WHERE message_id = ? ORDER BY id")
         ) {
             select.setLong(1, messageId);
             try (ResultSet rs = select.executeQuery()) {
                 while (rs.next()) {
-                    LocalDateTime purgedAt = rs.getObject("purged_at", LocalDateTime.class);
-                    result.add(new StoredAttachment(
-                            rs.getLong("id"),
-                            rs.getLong("message_id"),
-                            rs.getObject("discord_id", Long.class),
-                            Kind.valueOf(rs.getString("kind")),
-                            rs.getString("file_name"),
-                            rs.getString("url"),
-                            rs.getString("content_type"),
-                            rs.getObject("size_bytes", Long.class),
-                            rs.getString("storage_path"),
-                            purgedAt == null ? null : purgedAt.toInstant(ZoneOffset.UTC)
-                    ));
+                    result.add(read(rs));
                 }
             }
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
         return result;
+    }
+
+    /**
+     * 수정된 메시지에서 빠진 첨부를 찾아 {@code removed_at}을 기록합니다.
+     * 스티커와 디스크에서만 복구된 행(discord_id 없음)은 대상이 아니고, 이미 빠진 것으로 기록된 첨부는 다시 돌려주지 않습니다.
+     *
+     * @param currentIds 수정 후 메시지에 남아 있는 첨부의 Discord ID
+     * @return 이번 수정으로 새로 빠진 첨부
+     */
+    public static @NotNull List<StoredAttachment> markRemoved(long messageId, @NotNull Set<Long> currentIds, @NotNull Instant removedAt) {
+        List<StoredAttachment> removed = new ArrayList<>();
+        try (Connection connection = SQLDataSource.getConnection()) {
+            boolean autoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement select = connection.prepareStatement(
+                        "SELECT " + COLUMNS + " FROM message_attachments "
+                                + "WHERE message_id = ? AND kind = 'ATTACHMENT' AND discord_id IS NOT NULL AND removed_at IS NULL "
+                                + "ORDER BY id FOR UPDATE")) {
+                    select.setLong(1, messageId);
+                    try (ResultSet rs = select.executeQuery()) {
+                        while (rs.next()) {
+                            StoredAttachment attachment = read(rs);
+                            if (!currentIds.contains(attachment.discordId())) {
+                                removed.add(attachment);
+                            }
+                        }
+                    }
+                }
+                if (!removed.isEmpty()) {
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE message_attachments SET removed_at = ? WHERE id = ?")) {
+                        LocalDateTime at = LocalDateTime.ofInstant(removedAt, ZoneOffset.UTC);
+                        for (StoredAttachment attachment : removed) {
+                            update.setObject(1, at);
+                            update.setLong(2, attachment.id());
+                            update.addBatch();
+                        }
+                        update.executeBatch();
+                    }
+                }
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(autoCommit);
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+            return List.of();
+        }
+        return removed;
+    }
+
+    private static StoredAttachment read(ResultSet rs) throws SQLException {
+        return new StoredAttachment(
+                rs.getLong("id"),
+                rs.getLong("message_id"),
+                rs.getObject("discord_id", Long.class),
+                Kind.valueOf(rs.getString("kind")),
+                rs.getString("file_name"),
+                rs.getString("url"),
+                rs.getString("content_type"),
+                rs.getObject("size_bytes", Long.class),
+                rs.getString("storage_path"),
+                toInstant(rs.getObject("removed_at", LocalDateTime.class)),
+                toInstant(rs.getObject("purged_at", LocalDateTime.class))
+        );
+    }
+
+    private static @Nullable Instant toInstant(@Nullable LocalDateTime utc) {
+        return utc == null ? null : utc.toInstant(ZoneOffset.UTC);
     }
 
     /** @return 새로 기록했으면 행 ID, 이미 기록돼 있으면 비어 있음 */
