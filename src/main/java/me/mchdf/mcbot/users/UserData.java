@@ -2,12 +2,13 @@ package me.mchdf.mcbot.users;
 
 import net.dv8tion.jda.api.entities.User;
 
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 
 import me.mchdf.mcbot.xp.XPCardColor;
 
 public class UserData {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final String id;
     private String name;
@@ -18,8 +19,10 @@ public class UserData {
     public UserData(User user) {
         this.id = user.getId();
         this.name = user.getName();
-        this.xp = 1;
-        this.level = 0;
+        // DB 기본값(level 1, xp 0)과 맞춘다. level이 0이면 필요 XP가 0이 되어 계산이 깨진다.
+        this.xp = 0;
+        this.level = 1;
+        this.xp_back_color = XPCardColor.DEFAULT;
     }
 
     public UserData(String id) {
@@ -50,8 +53,8 @@ public class UserData {
         this.xp -= xp;
     }
 
-    public void addXP() throws NoSuchAlgorithmException {
-        this.xp += SecureRandom.getInstanceStrong().nextInt(3, 5);
+    public void addXP() {
+        this.xp += RANDOM.nextInt(3, 5);
     }
 
     public void addXP(int xp) {

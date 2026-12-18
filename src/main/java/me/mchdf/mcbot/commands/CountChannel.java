@@ -45,6 +45,11 @@ public class CountChannel extends ListenerAdapter {
             return;
         }
 
+        if (event.getGuild() == null || GuildDataManager.getData().fromGuild(event.getGuild()) == null) {
+            event.reply("서버 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.").setEphemeral(true).queue();
+            return;
+        }
+
         switch (event.getOption("option").getAsString()) {
             case "countch_set" -> onCountChannelSetting(event);
             case "countch_check" -> onCountChannelCheck(event);

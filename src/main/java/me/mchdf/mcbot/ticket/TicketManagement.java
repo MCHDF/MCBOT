@@ -68,6 +68,8 @@ public class TicketManagement extends ListenerAdapter {
                         ))
                         .queue();
                 event.reply("티켓 안내문 생성이 완료되었습니다.").setEphemeral(true).queue();
+            } else {
+                event.reply("사용할 수 없습니다.").setEphemeral(true).queue();
             }
         }
     }
@@ -155,11 +157,19 @@ public class TicketManagement extends ListenerAdapter {
                 .complete();
     }
 
-    public static void create(ButtonInteractionEvent event, TicketType type) {
+    /**
+     * 티켓 스레드와 채널을 만든다. 이벤트에 직접 응답하지 않으므로 호출한 쪽에서 결과를 알려야 한다.
+     *
+     * @return 같은 종류의 티켓이 이미 열려 있으면 그 채널(새로 만들지 않음), 새로 만들었으면 null
+     */
+    public static TextChannel create(ButtonInteractionEvent event, TicketType type) {
         if (Ticket.hasTicket(event.getUser(), type)) {
-            String ticket_id = Ticket.getTicketChannel(event.getUser(), type).getId();
-            event.reply("이미 채널이 열려있어요! <#" + ticket_id + ">").setEphemeral(true).queue();
-            return;
+            TextChannel existing = Ticket.getTicketChannel(event.getUser(), type);
+            if (existing != null) {
+                return existing;
+            }
+            // DB에는 남아 있지만 채널이 이미 사라진 경우: 새로 만들 수 있게 그대로 진행한다.
+            LOGGER.warn("티켓 기록은 있으나 채널이 없음: user={}, type={}", event.getUser().getId(), type);
         }
         String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         String ticketAuthor = event.getMember().getId();
@@ -174,7 +184,7 @@ public class TicketManagement extends ListenerAdapter {
 
         switch (type) {
             case SUPPORT -> {
-                threadName = "일반-" + event.getUser().getGlobalName() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "일반-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.SUPPORT);
                 Ticket.createTicket(channel, event.getUser(), TicketType.SUPPORT, threadChannel.getId());
@@ -193,7 +203,7 @@ public class TicketManagement extends ListenerAdapter {
                 LOGGER.info("'{}' 님이 '일반' 티켓을 생성함", event.getUser().getAsMention());
             }
             case HANSEI -> {
-                threadName = "이용정지-" + event.getUser().getGlobalName() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "이용정지-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.HANSEI);
                 Ticket.createTicket(channel, event.getUser(), TicketType.HANSEI, threadChannel.getId());
@@ -214,7 +224,7 @@ public class TicketManagement extends ListenerAdapter {
                 LOGGER.info("'{}' 님이 '이용 정지' 티켓을 생성함", event.getUser().getAsMention());
             }
             case GAME_CHAT -> {
-                threadName = "채금-" + event.getUser().getGlobalName() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "채금-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.GAME_CHAT);
                 Ticket.createTicket(channel, event.getUser(), TicketType.GAME_CHAT, threadChannel.getId());
@@ -232,7 +242,7 @@ public class TicketManagement extends ListenerAdapter {
                 LOGGER.info("'{}' 님이 '채금' 티켓을 생성함", event.getUser().getAsMention());
             }
             case SERVE -> {
-                threadName = "지원-" + event.getUser().getGlobalName() + "-" + createAt + "-" + ticketAuthor;
+                threadName = "지원-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
                 threadChannel = createTicketThread(event, threadName);
                 channel = createTicketChannel(event, TicketType.SERVE);
                 Ticket.createTicket(channel, event.getUser(), TicketType.SERVE, threadChannel.getId());
@@ -257,6 +267,6 @@ public class TicketManagement extends ListenerAdapter {
         }
         channel.sendMessage(event.getMember().getAsMention()).queue();
         channel.sendMessageEmbeds(builder.build()).addComponents(ActionRow.of(closeBtn)).queue();
-
+        return null;
     }
 }

@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
@@ -29,6 +30,7 @@ public class TicketSlash extends ListenerAdapter {
         if(!event.getMember().getRoles().contains(event.getGuild().getRoleById("702154112808124440"))) {
             event.reply("인증되지 않았거나, 인증이 해제되어 있습니다. (사용 불가)").setEphemeral(true).queue();
             LOGGER.info("인증이 되어있지 않거나, 해제된 유저가 티켓 사용을 시도함 (사용 불가)");
+            return;
         }
 
         String type = event.getOption("type").getAsString();
@@ -84,28 +86,18 @@ public class TicketSlash extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
-        EmbedBuilder builder = new EmbedBuilder()
-        .setTitle("티켓 생성 완료")
-        .setDescription("요청하신 티켓 생성이 완료되었습니다.")
-        .setColor(Color.GREEN)
-        .setTimestamp(Instant.now());
-
         switch (event.getComponentId()) {
             case "btn:normal_ticket_yes":
-                TicketManagement.create(event, TicketType.SUPPORT);
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
+                createTicket(event, TicketType.SUPPORT);
                 break;
             case "btn:hansei_ticket_yes":
-                TicketManagement.create(event, TicketType.HANSEI);
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
+                createTicket(event, TicketType.HANSEI);
                 break;
             case "btn:chat_ticket_yes":
-                TicketManagement.create(event, TicketType.GAME_CHAT);
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
+                createTicket(event, TicketType.GAME_CHAT);
                 break;
             case "btn:serve_ticket_yes":
-                TicketManagement.create(event, TicketType.SERVE);
-                event.editMessageEmbeds(builder.build()).setComponents().queue();
+                createTicket(event, TicketType.SERVE);
                 break;
             case "btn:ticket_create_no":
                 event.editMessageEmbeds(
@@ -116,8 +108,35 @@ public class TicketSlash extends ListenerAdapter {
                         .setDescription("작업이 취소되었습니다.")
                     .build()
                     ).setComponents().queue();
+                break;
             default:
                 break;
         }
+    }
+
+    /**
+     * 스레드와 채널을 만드는 데 3초가 넘게 걸릴 수 있으므로, 먼저 버튼 응답을 예약한 뒤 결과로 확인 메시지를 바꾼다.
+     */
+    private static void createTicket(ButtonInteractionEvent event, TicketType type) {
+        event.deferEdit().queue();
+        EmbedBuilder result = new EmbedBuilder().setTimestamp(Instant.now());
+        try {
+            TextChannel existing = TicketManagement.create(event, type);
+            if (existing != null) {
+                result.setTitle("이미 열린 티켓이 있어요")
+                        .setDescription("이미 채널이 열려있어요! " + existing.getAsMention())
+                        .setColor(Color.YELLOW);
+            } else {
+                result.setTitle("티켓 생성 완료")
+                        .setDescription("요청하신 티켓 생성이 완료되었습니다.")
+                        .setColor(Color.GREEN);
+            }
+        } catch (Exception e) {
+            LOGGER.error("티켓 생성 실패: user={}, type={}", event.getUser().getId(), type, e);
+            result.setTitle("티켓 생성 실패")
+                    .setDescription("티켓을 만들지 못했습니다. 잠시 후 다시 시도하거나 운영진에게 문의해주세요.")
+                    .setColor(Color.RED);
+        }
+        event.getHook().editOriginalEmbeds(result.build()).setComponents().queue();
     }
 }

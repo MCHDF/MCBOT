@@ -47,7 +47,7 @@ public class MessageReceived extends ListenerAdapter {
             DsUser.initNewUser(event.getAuthor());
         }
 
-        XPManager.checkLevelUP(author_id);
+        XPManager.addChatXP(author_id);
 
 
         Date date = new Date();

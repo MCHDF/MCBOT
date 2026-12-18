@@ -27,10 +27,10 @@ public class UserInfo extends ListenerAdapter {
                     return;
                 }
                 member = event.getOption("user").getAsMember();
-            }
-
-            if (member == null) {
-                member = event.getMember();
+                if (member == null) {
+                    event.reply("이 서버의 멤버가 아닌 유저의 정보는 볼 수 없습니다.").setEphemeral(true).queue();
+                    return;
+                }
             }
 
             String joinedAt = member.getTimeJoined().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
@@ -44,10 +44,10 @@ public class UserInfo extends ListenerAdapter {
             };
 
             EmbedBuilder embed = new EmbedBuilder()
-                    .setAuthor(member.getNickname(), member.getUser().getAvatarUrl(), member.getUser().getAvatarUrl())
+                    .setAuthor(member.getEffectiveName(), null, member.getEffectiveAvatarUrl())
                     .setTimestamp(Instant.now())
                     .setFooter(event.getGuild().getName())
-                    .setThumbnail(member.getUser().getAvatarUrl())
+                    .setThumbnail(member.getEffectiveAvatarUrl())
                     .addField("[ 닉네임 ]", member.getUser().getName(), true);
             if (member.getNickname() != null) {
                 embed
@@ -69,8 +69,6 @@ public class UserInfo extends ListenerAdapter {
             } else {
                 embed.setColor(Color.CYAN);
             }
-            embed
-                    .build();
             event.replyEmbeds(embed.build()).setSuppressedNotifications(true).setEphemeral(true).queue();
         }
     }
