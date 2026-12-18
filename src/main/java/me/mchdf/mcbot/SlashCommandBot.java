@@ -95,7 +95,8 @@ public class SlashCommandBot {
                         .setContexts(InteractionContextType.GUILD)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("ping", "핑 확인"),
-                Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다."),
+                Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다.")
+                        .setContexts(InteractionContextType.GUILD),
                 Commands.slash("about", "MCBOT에 대해 알고싶으신가요?"),
                 Commands.slash("xp", "MCBOT XP Service")
                         .addOptions(new OptionData(OptionType.STRING, "option", "옵션을 선택해주세요!")
