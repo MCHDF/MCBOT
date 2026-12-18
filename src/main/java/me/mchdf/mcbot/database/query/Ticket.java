@@ -249,8 +249,12 @@ public class Ticket {
             query.setString(1, user.getId());
             query.setString(2, type.name());
             ResultSet rs = query.executeQuery();
-            if (rs.next()) {
-                return Main.bot.getTextChannelById(rs.getString("channel_id"));
+            // 채널이 이미 삭제된 오래된 기록이 섞여 있을 수 있으므로, 실제로 남아 있는 채널을 찾는다.
+            while (rs.next()) {
+                TextChannel channel = Main.bot.getTextChannelById(rs.getString("channel_id"));
+                if (channel != null) {
+                    return channel;
+                }
             }
         } catch (Exception e) {
             e.printStackTrace();

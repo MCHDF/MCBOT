@@ -3,7 +3,6 @@ package me.mchdf.mcbot.context;
 import java.awt.Color;
 import java.time.Instant;
 
-import me.mchdf.mcbot.Main;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
@@ -34,8 +33,9 @@ public class UserContext extends ListenerAdapter {
                     .setTimestamp(Instant.now())
                     .setThumbnail(USER.getAvatarUrl());
 
-            if (event.isFromGuild()) {
-                Member member = Main.bot.getGuildById(event.getGuild().getId()).getMemberById(USER.getId());
+            // 대상이 이 서버의 멤버일 때만 서버 관련 정보를 덧붙인다.
+            Member member = event.getTargetMember();
+            if (member != null) {
                 builder
                         .addField("[ Server Join ]", "<t:" + member.getTimeJoined().toEpochSecond() + ">", true);
                 if (member.isBoosting()) {
@@ -44,11 +44,11 @@ public class UserContext extends ListenerAdapter {
                             .addField("[ Boosted? ]", "YES", true)
                             .setColor(Color.MAGENTA);
                 } else {
-                    builder.addField("[ Bossted? ]", " NO", true);
+                    builder.addField("[ Boosted? ]", "NO", true);
                 }
             }
 
-            event.deferReply(true).addEmbeds(builder.build()).queue();
+            event.replyEmbeds(builder.build()).setEphemeral(true).queue();
         }
     }
 

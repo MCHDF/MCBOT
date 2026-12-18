@@ -71,15 +71,13 @@ public class SlashCommandBot {
         return List.of(
                 Commands.slash("roulette", "러시안룰렛 미니게임"),
                 Commands.slash("dice", "주사위를 굴려 높은 숫자가 나오는 쪽이 이기는 간단한 미니게임입니다."),
-                Commands.slash("c", "그저 숫자가 늘어날뿐...."),
-                Commands.slash("clear", "입력한 숫자만큼 채팅을 지워요! (14일이 지난 메시지는 지워지지 않습니다.)")
-                        .addOptions(new OptionData(OptionType.INTEGER, "number", "1~100")
-                                .setRequired(true)
-                                .setRequiredRange(1, 100))
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MESSAGE_MANAGE)),
-                Commands.slash("love", "두구두구두구"),
+                Commands.slash("c", "그저 숫자가 늘어날뿐....")
+                        .setContexts(InteractionContextType.GUILD),
+                Commands.slash("love", "두구두구두구")
+                        .setContexts(InteractionContextType.GUILD),
                 Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
-                        .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요.")),
+                        .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요."))
+                        .setContexts(InteractionContextType.GUILD),
                 Commands.slash("log", "서버 로그를 관리합니다.")
                         .addSubcommands(new SubcommandData("setup", "로그 채널 설정 패널을 엽니다."))
                         .setContexts(InteractionContextType.GUILD)
