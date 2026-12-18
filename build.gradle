@@ -28,13 +28,13 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter-api'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    implementation "net.dv8tion:JDA:6.7.0"
+    implementation "net.dv8tion:JDA:6.8.0"
     implementation 'it.unimi.dsi:fastutil:8.5.19'
-    implementation "io.github.cdimascio:dotenv-java:3.2.0"
+    implementation "io.github.cdimascio:dotenv-java:3.3.0"
     implementation "com.google.code.gson:gson:2.15.0"
     implementation "com.zaxxer:HikariCP:7.1.0"
-    implementation 'ch.qos.logback:logback-classic:1.6.8'
-    implementation 'ch.qos.logback:logback-core:1.6.8'
+    implementation 'ch.qos.logback:logback-classic:1.6.10'
+    implementation 'ch.qos.logback:logback-core:1.6.10'
     implementation "org.slf4j:slf4j-api:2.0.20"
 
     // lombok
