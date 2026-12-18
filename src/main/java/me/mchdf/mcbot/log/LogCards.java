@@ -378,6 +378,10 @@ public class LogCards extends ListenerAdapter {
         } catch (NumberFormatException e) {
             return;
         }
+        if (messageId == LogTestCards.TEST_MESSAGE_ID) {
+            event.reply("테스트 로그라 수정 기록이 없어요. 실제 수정 로그에서는 원본부터 모든 수정 내용을 보여 줘요.").setEphemeral(true).queue();
+            return;
+        }
         event.deferReply(true).queue();
         Optional<StoredMessage> message = Messages.find(messageId);
         List<Revision> revisions = Messages.findRevisions(messageId);

@@ -35,7 +35,7 @@ import net.dv8tion.jda.api.components.separator.Separator;
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.IMentionable;
-import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -47,7 +47,6 @@ import net.dv8tion.jda.api.events.interaction.component.GenericComponentInteract
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.requests.RestAction;
-import net.dv8tion.jda.api.utils.Result;
 
 /**
  * /log setup - 로그 채널 설정 패널 (Components V2)
@@ -273,20 +272,42 @@ public class LogPanel extends ListenerAdapter {
         edit(event, guild, session, "✅ 저장했어요.");
     }
 
-    /** 켜진 카테고리마다, 지금 패널의 설정(저장 전이어도)으로 정해진 채널에 테스트 로그를 보냅니다. */
+    /**
+     * 켜진 카테고리마다, 지금 패널의 설정(저장 전이어도)으로 정해진 채널에 고른 이벤트의 로그 카드를
+     * 실제와 같은 모양으로 보냅니다. 예시 작성자·멤버는 버튼을 누른 관리자이고, 카드 아래에 테스트 표시가 붙습니다.
+     */
     private void sendTestLogs(ButtonInteractionEvent event, Guild guild, Session session) {
+        Member member = event.getMember();
+        if (member == null) return;
+        LogConfig draft = session.draft;
+        String footer = "-# 🧪 테스트 로그 · " + event.getUser().getAsMention() + " 님이 /log setup에서 보낸 예시예요"
+                + (session.dirty() ? " · 아직 저장하지 않은 설정이에요" : "");
+
         List<LogCategory> targets = new ArrayList<>();
+        List<LogTestCards.Cards> built = new ArrayList<>();
         List<String> problems = new ArrayList<>();
+        boolean anyEnabled = false;
         for (LogCategory category : LogCategory.values()) {
-            if (!session.draft.get(category).enabled()) continue;
-            String problem = channelProblem(guild, session.draft, category);
+            CategorySettings settings = draft.get(category);
+            if (!settings.enabled()) continue;
+            anyEnabled = true;
+            String problem = channelProblem(guild, draft, category);
             if (problem != null) {
                 problems.add(problem);
-            } else {
-                targets.add(category);
+                continue;
             }
+            LogTestCards.Cards cards = LogTestCards.build(category, settings.events(), member, event.getGuildChannel(), footer);
+            cards.skipped().forEach(reason -> problems.add("**" + category.label + "** · " + reason));
+            if (cards.cards().isEmpty()) {
+                if (settings.events().isEmpty()) {
+                    problems.add("**" + category.label + "**: 기록할 이벤트를 하나 이상 골라 주세요.");
+                }
+                continue;
+            }
+            targets.add(category);
+            built.add(cards);
         }
-        if (targets.isEmpty() && problems.isEmpty()) {
+        if (!anyEnabled) {
             edit(event, guild, session, "켜진 카테고리가 없어요. 카테고리를 켠 뒤 다시 눌러 주세요.");
             return;
         }
@@ -295,34 +316,41 @@ public class LogPanel extends ListenerAdapter {
             return;
         }
 
-        LogConfig draft = session.draft;
-        List<RestAction<Result<Message>>> sends = new ArrayList<>();
-        for (LogCategory category : targets) {
-            TextChannel channel = Objects.requireNonNull(guild.getTextChannelById(Objects.requireNonNull(draft.channelIdFor(category))));
-            String events = draft.get(category).events().stream().map(e -> e.label).collect(Collectors.joining(", "));
-            Container card = Container.of(TextDisplay.of(
-                    "### 🧪 테스트 로그 · " + category.label + "\n"
-                            + "이 채널에 **" + (events.isEmpty() ? "선택한 이벤트 없음" : events) + "** 로그가 기록돼요.\n"
-                            + "-# " + event.getUser().getAsMention() + " 님이 보낸 테스트"
-                            + (session.dirty() ? " · 아직 저장하지 않은 설정이에요" : "")
-            )).withAccentColor(category.color);
-            sends.add(channel.sendMessageComponents(card).useComponentsV2().setAllowedMentions(List.of()).mapToResult());
+        List<RestAction<Integer>> sends = new ArrayList<>();
+        for (int i = 0; i < targets.size(); i++) {
+            TextChannel channel = Objects.requireNonNull(guild.getTextChannelById(Objects.requireNonNull(draft.channelIdFor(targets.get(i)))));
+            sends.add(sendInOrder(channel, built.get(i).cards()));
         }
 
         event.deferEdit().queue();
-        RestAction.allOf(sends).queue(results -> {
+        RestAction.allOf(sends).queue(sent -> {
             List<String> lines = new ArrayList<>();
-            for (int i = 0; i < results.size(); i++) {
+            for (int i = 0; i < targets.size(); i++) {
                 LogCategory category = targets.get(i);
+                int total = built.get(i).cards().size();
                 String mention = "<#" + draft.channelIdFor(category) + ">";
-                lines.add(results.get(i).isSuccess()
-                        ? "✅ **" + category.label + "** → " + mention
-                        : "❌ **" + category.label + "** → " + mention + " 전송 실패");
+                int ok = sent.get(i);
+                lines.add(ok == total
+                        ? "✅ **" + category.label + "** → " + mention + " · 카드 " + total + "개"
+                        : "❌ **" + category.label + "** → " + mention + " · " + total + "개 중 " + (total - ok) + "개 전송 실패");
             }
             lines.addAll(problems.stream().map(p -> "⚠️ " + p).toList());
             event.getHook().editOriginalComponents(render(guild, session, "테스트 로그를 보냈어요.\n" + String.join("\n", lines)))
                     .useComponentsV2().queue();
         });
+    }
+
+    /**
+     * 카드를 순서대로 하나씩 보냅니다. 중간에 실패해도 나머지는 계속 보냅니다.
+     *
+     * @return 보낸 카드 수
+     */
+    private static RestAction<Integer> sendInOrder(TextChannel channel, List<Container> cards) {
+        RestAction<Integer> chain = LogCards.send(channel, cards.get(0)).mapToResult().map(r -> r.isSuccess() ? 1 : 0);
+        for (Container card : cards.subList(1, cards.size())) {
+            chain = chain.flatMap(sent -> LogCards.send(channel, card).mapToResult().map(r -> sent + (r.isSuccess() ? 1 : 0)));
+        }
+        return chain;
     }
 
     /** 저장 전 확인: 켜진 카테고리마다 쓸 수 있는 채널이 있어야 함 */
