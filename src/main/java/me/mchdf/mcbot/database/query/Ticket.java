@@ -74,7 +74,8 @@ public class Ticket {
         }
     }
 
-    public static void createTicket(TextChannel channel, User user, TicketType type, String thread_id) {
+    /** @return 기록을 저장했으면 true. false면 호출한 쪽이 방금 만든 채널과 스레드를 정리해야 한다. */
+    public static boolean createTicket(TextChannel channel, User user, TicketType type, String thread_id) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement create = connection.prepareStatement("INSERT INTO ticket_channel VALUES(?,?,?,?,?);")
@@ -86,9 +87,10 @@ public class Ticket {
             create.setString(5, user.getId());
 
             create.execute();
-
+            return true;
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
+            return false;
         }
     }
 

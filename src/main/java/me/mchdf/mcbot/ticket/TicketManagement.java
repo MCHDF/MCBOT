@@ -17,6 +17,7 @@ import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -160,9 +161,38 @@ public class TicketManagement extends ListenerAdapter {
     }
 
     /**
+     * 기록용 스레드와 티켓 채널을 만들고 DB에 기록한다. 중간에 실패하면 그때까지 만든 것을 지우고 예외를 던진다.
+     * 기록 없이 채널만 남으면 닫기 버튼과 대화 기록이 동작하지 않고 중복 티켓도 만들 수 있게 되기 때문이다.
+     */
+    private static TextChannel openTicket(ButtonInteractionEvent event, TicketType type, String threadName) {
+        ThreadChannel thread = createTicketThread(event, threadName);
+        TextChannel channel;
+        try {
+            channel = createTicketChannel(event, type);
+        } catch (RuntimeException e) {
+            discard(thread, "채널 생성 실패");
+            throw e;
+        }
+        if (!Ticket.createTicket(channel, event.getUser(), type, thread.getId())) {
+            discard(channel, "티켓 기록 저장 실패");
+            discard(thread, "티켓 기록 저장 실패");
+            throw new IllegalStateException("티켓 기록을 DB에 저장하지 못함 (channel " + channel.getId() + ")");
+        }
+        return channel;
+    }
+
+    /** 만들다 만 채널이나 스레드를 지운다. 지우지 못해도 원래 실패를 가리지 않도록 로그만 남긴다. */
+    private static void discard(GuildChannel leftover, String reason) {
+        leftover.delete().reason(reason).queue(
+                done -> LOGGER.info("만들다 만 티켓 채널 정리: {} ({})", leftover.getId(), reason),
+                error -> LOGGER.warn("만들다 만 티켓 채널을 지우지 못함: {} ({})", leftover.getId(), reason, error));
+    }
+
+    /**
      * 티켓 스레드와 채널을 만든다. 이벤트에 직접 응답하지 않으므로 호출한 쪽에서 결과를 알려야 한다.
      *
      * @return 같은 종류의 티켓이 이미 열려 있으면 그 채널(새로 만들지 않음), 새로 만들었으면 null
+     * @throws RuntimeException 만들지 못한 경우 (만들다 만 채널과 스레드는 지운 뒤 던진다)
      */
     public static TextChannel create(ButtonInteractionEvent event, TicketType type) {
         // 채널이 이미 사라진 기록을 먼저 지워, 남은 기록은 실제로 열려 있는 티켓만 가리키게 한다.
@@ -182,14 +212,11 @@ public class TicketManagement extends ListenerAdapter {
 
         String threadName;
         TextChannel channel = null;
-        ThreadChannel threadChannel;
 
         switch (type) {
             case SUPPORT -> {
                 threadName = "일반-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
-                threadChannel = createTicketThread(event, threadName);
-                channel = createTicketChannel(event, TicketType.SUPPORT);
-                Ticket.createTicket(channel, event.getUser(), TicketType.SUPPORT, threadChannel.getId());
+                channel = openTicket(event, TicketType.SUPPORT, threadName);
                 builder
                         .setTitle("문의 티켓을 오픈하였습니다.")
                         .setColor(Color.GREEN)
@@ -206,9 +233,7 @@ public class TicketManagement extends ListenerAdapter {
             }
             case HANSEI -> {
                 threadName = "이용정지-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
-                threadChannel = createTicketThread(event, threadName);
-                channel = createTicketChannel(event, TicketType.HANSEI);
-                Ticket.createTicket(channel, event.getUser(), TicketType.HANSEI, threadChannel.getId());
+                channel = openTicket(event, TicketType.HANSEI, threadName);
                 builder
                         .setTitle("이용 정지 소명 티켓을 오픈하였습니다.")
                         .setColor(Color.GREEN)
@@ -227,9 +252,7 @@ public class TicketManagement extends ListenerAdapter {
             }
             case GAME_CHAT -> {
                 threadName = "채금-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
-                threadChannel = createTicketThread(event, threadName);
-                channel = createTicketChannel(event, TicketType.GAME_CHAT);
-                Ticket.createTicket(channel, event.getUser(), TicketType.GAME_CHAT, threadChannel.getId());
+                channel = openTicket(event, TicketType.GAME_CHAT, threadName);
                 builder
                         .setTitle("채팅 정지 문의 티켓을 오픈하였습니다.")
                         .setColor(Color.GREEN)
@@ -245,9 +268,7 @@ public class TicketManagement extends ListenerAdapter {
             }
             case SERVE -> {
                 threadName = "지원-" + event.getUser().getEffectiveName() + "-" + createAt + "-" + ticketAuthor;
-                threadChannel = createTicketThread(event, threadName);
-                channel = createTicketChannel(event, TicketType.SERVE);
-                Ticket.createTicket(channel, event.getUser(), TicketType.SERVE, threadChannel.getId());
+                channel = openTicket(event, TicketType.SERVE, threadName);
                 builder
                         .setTitle("스킨, 모델 지원 문의 티켓을 오픈하였습니다.")
                         .setColor(Color.GREEN)
