@@ -1,0 +1,92 @@
+# master에 PR이 병합되면 다음 버전 태그를 달고, jar를 빌드해 GitHub Release로 올린다.
+#   라벨 major → 주 버전 / minor → 부 버전 / 라벨 없음 → 수 버전 / no-release → 릴리스 안 함
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [master]
+
+permissions:
+  contents: write
+
+# 병합이 연달아 일어나도 버전 계산이 겹치지 않게 한 번에 하나씩 실행한다.
+# 주의: 대기열은 1개뿐이라, 실행 중에 PR이 2개 이상 더 병합되면 중간 것의 실행은 취소된다.
+#       (그 PR의 변경은 다음 릴리스에 포함되지만 라벨은 반영되지 않으니, 연달아 병합할 땐 간격을 둘 것)
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true && !contains(github.event.pull_request.labels.*.name, 'no-release')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: 다음 버전 계산
+        id: version
+        env:
+          MAJOR: ${{ contains(github.event.pull_request.labels.*.name, 'major') }}
+          MINOR: ${{ contains(github.event.pull_request.labels.*.name, 'minor') }}
+        run: |
+          release_tags() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; }
+          # 재실행이면(이미 이 커밋에 태그를 push함) 그 태그를 그대로 쓴다.
+          existing=$(git tag --points-at HEAD | release_tags | sort -V | tail -n1)
+          if [ -n "$existing" ]; then
+            echo "이 커밋에 이미 $existing 태그가 있어 그대로 사용합니다."
+            echo "tag=$existing" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          latest=$(git tag --list | release_tags | sort -V | tail -n1)
+          if [ -z "$latest" ]; then
+            echo "::error::기준 태그(v*.*.*)가 없습니다. 배포 중인 커밋에 v1.0.0 같은 태그를 먼저 달아 주세요."
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          if [ "$MAJOR" = "true" ]; then
+            major=$((major + 1)); minor=0; patch=0
+          elif [ "$MINOR" = "true" ]; then
+            minor=$((minor + 1)); patch=0
+          else
+            patch=$((patch + 1))
+          fi
+          next="v$major.$minor.$patch"
+          echo "$latest → $next"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+
+      # 태그를 먼저 달아야 빌드할 때 git describe가 정확히 이 버전을 읽는다.
+      - name: 태그 생성
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "$TAG (#$PR_NUMBER)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: jar 빌드
+        run: ./gradlew shadowJar --no-daemon
+
+      # 빌드가 성공했을 때만 태그를 올리고 릴리스를 만든다.
+      - name: 태그 push 및 릴리스 생성
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git push origin "$TAG"
+          gh release create "$TAG" build/libs/MCBOT-*.jar \
+            --title "$TAG" --generate-notes --verify-tag

@@ -4,7 +4,20 @@ plugins {
 }
 
 group ='me.mchdf'
-version ='1.0.0'
+
+// 버전은 git 태그(vX.Y.Z)에서 읽는다. 태그는 PR 병합 시 .github/workflows/release.yml이 만든다.
+//   태그 커밋: 1.2.0 / 태그 뒤 커밋: 1.2.0-3-gabc1234 / 커밋 안 한 수정: ...-dirty / 태그·git 없음: 0.0.0-dev
+version = {
+    try {
+        def described = providers.exec {
+            commandLine 'git', 'describe', '--tags', '--match', 'v[0-9]*', '--dirty'
+            ignoreExitValue = true
+        }.standardOutput.asText.get().trim().replaceFirst(/^v/, '')
+        return described ?: '0.0.0-dev'
+    } catch (Exception ignored) {
+        return '0.0.0-dev' // git 실행 파일이 없는 환경
+    }
+}()
 
 jar {
     finalizedBy shadowJar
