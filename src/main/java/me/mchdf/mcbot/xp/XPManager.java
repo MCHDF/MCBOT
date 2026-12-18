@@ -101,15 +101,13 @@ public class XPManager extends ListenerAdapter {
     }
 
     /**
-     * XP 카드 이미지를 PNG로 만든다. 아바타 다운로드와 DB 조회로 시간이 걸릴 수 있으므로 deferReply 뒤에 호출한다.
+     * XP 카드 이미지를 PNG로 만든다. 아바타 다운로드와 DB 조회로 몇 초가 걸릴 수 있으므로 이벤트 스레드 밖에서 호출한다.
+     * 유저 데이터는 스레드에 안전하지 않으므로, 호출하는 쪽이 이벤트 스레드에서 읽은 레벨과 XP를 넘긴다.
      *
      * @return PNG 바이트, 실패하면 null
      */
-    public static byte[] renderRankCard(User user, OnlineStatus status) {
-        UserData data = userData(user);
-
-        int level = Math.max(1, data.getLevel());
-        int xp = data.getXP();
+    public static byte[] renderRankCard(User user, int userLevel, int xp, OnlineStatus status) {
+        int level = Math.max(1, userLevel);
         int required = requiredXP(level);
         Color c = new Color(24, 24, 24, 75);
         BufferedImage image = new BufferedImage(1000, 333, BufferedImage.TYPE_INT_ARGB);

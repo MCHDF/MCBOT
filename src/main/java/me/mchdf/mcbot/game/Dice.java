@@ -107,7 +107,7 @@ public class Dice extends ListenerAdapter {
 
     /** 버튼을 누른 사람이 게임을 시작한 사람인지 확인한다. */
     static boolean isOwner(ButtonInteractionEvent event) {
-        Message.Interaction interaction = event.getMessage().getInteraction();
-        return interaction != null && interaction.getUser().getId().equals(event.getUser().getId());
+        Message.InteractionMetadata origin = event.getMessage().getInteractionMetadata();
+        return origin != null && origin.getUser().getId().equals(event.getUser().getId());
     }
 }

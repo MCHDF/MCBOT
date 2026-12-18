@@ -106,8 +106,8 @@ public class RussianRoulette extends ListenerAdapter {
 
         User user = event.getUser();
         Game game = GAMES.get(user.getId());
-        // isOwner가 통과했으므로 getInteraction()은 null이 아니다.
-        boolean active = game != null && game.matches(event.getMessage().getInteraction().getId());
+        // isOwner가 통과했으므로 getInteractionMetadata()는 null이 아니다.
+        boolean active = game != null && game.matches(event.getMessage().getInteractionMetadata().getId());
 
         if (componentId.equals("btn:roulette_cancel")) {
             if (active) {

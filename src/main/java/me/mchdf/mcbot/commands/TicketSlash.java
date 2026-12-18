@@ -2,6 +2,8 @@ package me.mchdf.mcbot.commands;
 
 import java.awt.Color;
 import java.time.Instant;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
@@ -20,6 +22,16 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 public class TicketSlash extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketSlash.class);
+
+    /**
+     * 티켓 생성은 스레드와 채널을 만드는 요청을 기다리므로 이벤트 스레드 밖에서 돌린다.
+     * 스레드를 하나만 써서 차례로 처리한다: 버튼을 연달아 눌러도 "이미 열린 티켓" 확인이 겹치지 않아 중복 생성되지 않는다.
+     */
+    private static final ExecutorService TICKET_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "ticket-create");
+        thread.setDaemon(true);
+        return thread;
+    });
     
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
@@ -119,6 +131,10 @@ public class TicketSlash extends ListenerAdapter {
      */
     private static void createTicket(ButtonInteractionEvent event, TicketType type) {
         event.deferEdit().queue();
+        TICKET_EXECUTOR.execute(() -> createTicketNow(event, type));
+    }
+
+    private static void createTicketNow(ButtonInteractionEvent event, TicketType type) {
         EmbedBuilder result = new EmbedBuilder().setTimestamp(Instant.now());
         try {
             TextChannel existing = TicketManagement.create(event, type);

@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
 public class TicketManagement extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketManagement.class);
-    private static Button closeBtn;
+    private static final Button closeBtn = Button.secondary("btn:manage:ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
@@ -77,7 +77,6 @@ public class TicketManagement extends ListenerAdapter {
     @Override
     public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
         String button = event.getComponentId();
-        closeBtn = Button.secondary("btn:manage:ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
         MessageEmbed checker = new EmbedBuilder()
                 .setTitle("티켓 사용 확인")
                 .setDescription("정말 티켓을 생성하시겠습니까?\n(**티켓 오픈 후 운영진을 호출하게되며, 운영진 이외에는 티켓을 닫을 수 없습니다. 신중히 이용해주세요.**)")
@@ -163,13 +162,13 @@ public class TicketManagement extends ListenerAdapter {
      * @return 같은 종류의 티켓이 이미 열려 있으면 그 채널(새로 만들지 않음), 새로 만들었으면 null
      */
     public static TextChannel create(ButtonInteractionEvent event, TicketType type) {
+        // 채널이 이미 사라진 기록을 먼저 지워, 남은 기록은 실제로 열려 있는 티켓만 가리키게 한다.
+        Ticket.purgeMissingTickets(event.getGuild(), event.getUser(), type);
         if (Ticket.hasTicket(event.getUser(), type)) {
             TextChannel existing = Ticket.getTicketChannel(event.getUser(), type);
             if (existing != null) {
                 return existing;
             }
-            // DB에는 남아 있지만 채널이 이미 사라진 경우: 새로 만들 수 있게 그대로 진행한다.
-            LOGGER.warn("티켓 기록은 있으나 채널이 없음: user={}, type={}", event.getUser().getId(), type);
         }
         String createAt = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         String ticketAuthor = event.getMember().getId();
