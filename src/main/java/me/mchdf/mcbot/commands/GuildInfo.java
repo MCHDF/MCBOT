@@ -5,6 +5,8 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.emoji.RichCustomEmoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
 import java.time.Instant;
@@ -12,6 +14,7 @@ import java.util.List;
 
 public class GuildInfo extends ListenerAdapter {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuildInfo.class);
     private static final int MAX_EMOJIS_SHOWN = 12;
 
     @Override
@@ -27,7 +30,10 @@ public class GuildInfo extends ListenerAdapter {
         event.deferReply(true).queue();
         GUILD.retrieveOwner().queue(
                 owner -> event.getHook().sendMessageEmbeds(buildEmbed(GUILD, owner.getUser().getEffectiveName()).build()).queue(),
-                error -> event.getHook().sendMessageEmbeds(buildEmbed(GUILD, "알 수 없음").build()).queue());
+                error -> {
+                    LOGGER.warn("길드 소유자 조회 실패: guild={}", GUILD.getId(), error);
+                    event.getHook().sendMessageEmbeds(buildEmbed(GUILD, "알 수 없음").build()).queue();
+                });
     }
 
     private static EmbedBuilder buildEmbed(Guild guild, String ownerName) {
