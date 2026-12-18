@@ -15,8 +15,13 @@ import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class GuildData {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuildData.class);
+    public static final String DEFAULT_COUNT_CHANNEL_TITLE = "멤버 수 :";
 
     private final String guildId;
     private volatile LogConfig logConfig = LogConfig.defaults();
@@ -150,6 +155,24 @@ public class GuildData {
 
     public void removeCountChannelTitle() {
         this.countChannelTitle = null;
+    }
+
+    /** 카운트 채널 이름 = 제목 + 공백 + 멤버 수 (제목이 없으면 기본 제목) */
+    public String getCountChannelName(int memberCount) {
+        String title = this.countChannelTitle != null && !this.countChannelTitle.isBlank()
+                ? this.countChannelTitle.strip()
+                : DEFAULT_COUNT_CHANNEL_TITLE;
+        return title + " " + memberCount;
+    }
+
+    /** 카운트 채널 이름을 현재 멤버 수로 갱신 (채널이 없으면 무시) */
+    public void updateCountChannelName(int memberCount) {
+        VoiceChannel channel = getCountChannel();
+        if (channel == null) {
+            return;
+        }
+        channel.getManager().setName(getCountChannelName(memberCount)).queue(null,
+                error -> LOGGER.warn("카운트 채널 이름 변경 실패 (guild {}, channel {})", guildId, channel.getId(), error));
     }
 
     public void setAllowCollectMessage() {
