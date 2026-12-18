@@ -28,8 +28,8 @@ public class GuildMemberAdd extends ListenerAdapter {
             LogCards.send(logChannel, LogCards.memberJoined(event.getMember())).queue();
         }
         if (countChannel != null) {
-            countChannel.getManager().setName(guildData.getCountChannelTitle() + guildData.getMemberCount()).queue();
-            LOGGER.debug("'" + event.getGuild().getName() + "' 길드에 유저 추가 (" + guildData.getMemberCount() + ")");
+            guildData.updateCountChannelName(event.getGuild().getMemberCount());
+            LOGGER.debug("'" + event.getGuild().getName() + "' 길드에 유저 추가 (" + event.getGuild().getMemberCount() + ")");
         }
     }
 }

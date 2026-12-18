@@ -92,6 +92,7 @@ public class SlashCommandBot {
                                 .addChoice("이름 변경", "countch_change_name")
                                 .addChoice("채널 변경", "countch_change_channel")
                                 .setRequired(true))
+                        .setContexts(InteractionContextType.GUILD)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("ping", "핑 확인"),
                 Commands.slash("guild-info", "소속된 길드의 정보를 확인합니다."),

@@ -14,6 +14,7 @@ import me.mchdf.mcbot.guild.GuildDataManager;
 import me.mchdf.mcbot.task.SaveGuildData;
 import me.mchdf.mcbot.utils.Initializer;
 import net.dv8tion.jda.api.OnlineStatus;
+import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
@@ -30,9 +31,9 @@ public class Ready extends ListenerAdapter {
         Initializer.on();
         GuildDataManager.getData().getGuildList().forEach(id -> {
             GuildData guildData = GuildDataManager.getData().fromGuild(id);
-            if (guildData.getCountChannelID() != null) {
-                int memberCount = guildData.getMemberCount();
-                guildData.getCountChannel().getManager().setName("멤버 수 : " + memberCount).queue();
+            Guild guild = event.getJDA().getGuildById(id);
+            if (guildData != null && guild != null) {
+                guildData.updateCountChannelName(guild.getMemberCount());
             }
         });
 

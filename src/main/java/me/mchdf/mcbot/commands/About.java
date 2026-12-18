@@ -72,19 +72,19 @@ public class About extends ListenerAdapter {
 
     /** 주요 기능 섹션 */
     private enum Feature {
-        XP("xp", "🏆", "채팅할수록 쌓이는 경험치로 랭킹과 레벨 카드를 확인해요.",
+        XP("xp", "🏆", "채팅할수록 쌓이는 경험치로 랭킹과 레벨 카드를 확인할 수 있습니다.",
                 List.of("xp"),
-                "옵션에서 **랭킹** 또는 **카드**를 골라 보세요.\n"
-                        + "- **랭킹** : 전체 XP 순위를 보여줘요.\n"
-                        + "- **카드** : 내 레벨과 경험치가 담긴 카드 이미지를 만들어 줘요."),
-        GAME("game", "🎲", "가위바위보, 주사위, 러시안룰렛으로 가볍게 놀아요.",
+                "옵션에서 **랭킹** 또는 **카드**를 선택해주세요.\n"
+                        + "- **랭킹** : 전체 XP 순위를 표시합니다.\n"
+                        + "- **카드** : 내 레벨과 경험치가 담긴 카드 이미지를 생성합니다."),
+        GAME("game", "🎲", "가위바위보, 주사위, 러시안룰렛으로 가볍게 즐길 수 있습니다.",
                 List.of("rps", "dice", "roulette"),
-                "아래 명령어를 입력하면 바로 게임이 시작돼요.\n"
-                        + "- 버튼은 게임을 시작한 사람만 누를 수 있어요."),
-        LOG("log", "📝", "입퇴장 · 메시지 · 보이스 기록을 원하는 채널에 남겨요.",
+                "아래 명령어를 입력하면 바로 게임이 시작됩니다.\n"
+                        + "- 버튼은 게임을 시작한 사람만 누를 수 있습니다."),
+        LOG("log", "📝", "입퇴장 · 메시지 · 보이스 기록을 원하는 채널에 남길 수 있습니다.",
                 List.of("log"),
-                "카테고리를 켜고 채널을 고른 뒤 **저장**하면 기록이 시작돼요.\n"
-                        + "- 서버 **관리자** 권한이 필요해요.");
+                "카테고리를 켜고 채널을 선택한 뒤 **저장**하면 기록이 시작됩니다.\n"
+                        + "- 서버 **관리자** 권한이 필요합니다.");
 
         final String key;
         final String emoji;
@@ -152,7 +152,7 @@ public class About extends ListenerAdapter {
                 .and(jda.retrieveCommands(), (bannerUrl, commands) -> buildCard(jda, bannerUrl, toMap(commands)))
                 .queue(
                         card -> event.replyComponents(card).useComponentsV2().setEphemeral(true).queue(),
-                        error -> event.reply("정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.").setEphemeral(true).queue()
+                        error -> event.reply("정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.").setEphemeral(true).queue()
                 );
     }
 
@@ -207,7 +207,7 @@ public class About extends ListenerAdapter {
         children.add(Section.of(
                 Button.link(jda.getInviteUrl(INVITE_PERMISSIONS), "서버에 추가").withEmoji(Emoji.fromUnicode("➕")),
                 TextDisplay.of("## 👋 안녕하세요, " + self.getName() + "입니다\n"
-                        + "소소한 유틸리티와 미니게임, 서버 관리 기능을 한곳에서 제공하는 디스코드 봇이에요.")
+                        + "소소한 유틸리티와 미니게임, 서버 관리 기능을 한곳에서 제공하는 디스코드 봇입니다.")
         ));
         children.add(Separator.createDivider(Separator.Spacing.SMALL));
 

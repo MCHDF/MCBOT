@@ -50,12 +50,13 @@ public class CountChannel extends ListenerAdapter {
             case "countch_check" -> onCountChannelCheck(event);
             case "countch_delete" -> onCountChannelDelete(event);
             case "countch_change_name" -> onCountChannelChangeName(event);
+            case "countch_change_channel" -> onCountChannelChangeChannel(event);
         }
     }
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
-        switch (event.getComponent().getLabel()) {
+        switch (event.getComponentId()) {
             case "btn:count_change_yes" -> event.editMessageEmbeds(
                     new EmbedBuilder()
                             .setTitle("카운트 채널 변경")
@@ -80,9 +81,14 @@ public class CountChannel extends ListenerAdapter {
             LOGGER.info(event.getValues().get(0).getId());
             VoiceChannel channel = event.getGuild().getVoiceChannelById(event.getValues().get(0).getId());
             GuildData data = GuildDataManager.getData().fromGuild(event.getGuild().getId());
-            if (data.getCountChannel() != null) {
+            if (channel == null || data == null) {
+                event.reply("채널을 찾을 수 없습니다. 다시 시도해주세요.").setEphemeral(true).queue();
+                return;
+            }
+            if (data.hasCountChannel()) {
                 data.setCountChannel(channel);
-                channel.getManager().setName(data.getCountChannelTitle() + " " + data.getMemberCount()).queue();
+                data.setMemberCountActivate(true);
+                data.updateCountChannelName(event.getGuild().getMemberCount());
                 event.editMessageEmbeds(
                         new EmbedBuilder()
                                 .setTitle("채널 변경 완료")
@@ -93,7 +99,7 @@ public class CountChannel extends ListenerAdapter {
                                 .build())
                         .setComponents().queue();
             } else {
-                String chName = "멤버 수 :";
+                String chName = GuildData.DEFAULT_COUNT_CHANNEL_TITLE;
                 try (
                     final Connection connection = SQLDataSource.getConnection();
                     PreparedStatement create = connection.prepareStatement("INSERT INTO guild_count_member VALUES (?,?,?,?);")
@@ -102,12 +108,16 @@ public class CountChannel extends ListenerAdapter {
                     create.setString(2, channel.getId());
                     create.setString(3, chName);
                     create.setBoolean(4, true);
-                    create.executeQuery();
+                    create.executeUpdate();
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    LOGGER.error("카운트 채널 저장 실패 (guild {})", data.getID(), e);
+                    event.reply("카운트 채널을 저장하지 못했습니다. 잠시 후 다시 시도해주세요.").setEphemeral(true).queue();
+                    return;
                 }
                 data.setCountChannel(channel);
-                channel.getManager().setName(chName + " " + data.getMemberCount()).queue();
+                data.setCountChannelTitle(chName);
+                data.setMemberCountActivate(true);
+                data.updateCountChannelName(event.getGuild().getMemberCount());
                 event.editMessageEmbeds(
                         new EmbedBuilder()
                                 .setTitle("채널 지정 완료")
@@ -148,6 +158,22 @@ public class CountChannel extends ListenerAdapter {
                 )
                 .addComponents(ActionRow.of(menu)).setEphemeral(true).queue();
         }
+    }
+
+    public void onCountChannelChangeChannel(SlashCommandInteractionEvent event) {
+        GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
+        if (data == null || !data.hasCountChannel()) {
+            onCountChannelSetting(event);
+            return;
+        }
+        event.replyEmbeds(
+                new EmbedBuilder()
+                        .setTitle("카운트 채널 변경")
+                        .setDescription("아래의 목록에서 채널을 지정해주세요!")
+                        .setColor(Color.YELLOW)
+                        .setTimestamp(Instant.now())
+                        .build())
+                .addComponents(ActionRow.of(menu)).setEphemeral(true).queue();
     }
 
     public void onCountChannelCheck(SlashCommandInteractionEvent event) {
@@ -199,6 +225,7 @@ public class CountChannel extends ListenerAdapter {
         TextInput input = TextInput.create(INPUT_CHANNEL_TITLE, TextInputStyle.SHORT)
                 .setPlaceholder("변경할 채널 이름")
                 .setRequired(true)
+                .setMaxLength(90)
                 .setPlaceholder("ex) 유저 수 : ").build();
         Modal.Builder builder = Modal.create(MODAL_CHANGE_TITLE, "멤버 카운트 채널 이름 변경")
                 .addComponents(Label.of("이름 수정", input));
@@ -219,10 +246,14 @@ public class CountChannel extends ListenerAdapter {
     @Override
     public void onModalInteraction(ModalInteractionEvent event) {
         if (event.getModalId().equals("modal:count_change_title")) {
-            String title = event.getValue(INPUT_CHANNEL_TITLE).getAsString().replace("'", "\\'").replace("\"", "\\\"");
+            String title = event.getValue(INPUT_CHANNEL_TITLE).getAsString().strip();
             GuildData data = GuildDataManager.getData().fromGuild(event.getGuild());
+            VoiceChannel vChannel = data != null ? data.getCountChannel() : null;
+            if (vChannel == null) {
+                event.reply("멤버 카운트 채널이 존재하지 않습니다.\n\n멤버 카운트 채널을 먼저 설정해주세요.").setEphemeral(true).queue();
+                return;
+            }
             data.setCountChannelTitle(title);
-            VoiceChannel vChannel = data.getCountChannel();
             MessageEmbed embed = new EmbedBuilder()
                     .setTitle("멤버 카운트 채널 이름 변경")
                     .setDescription("채널 이름이 성공적으로 변경되었습니다.")
@@ -231,7 +262,7 @@ public class CountChannel extends ListenerAdapter {
                     .setColor(Color.GREEN)
                     .build();
             event.replyEmbeds(embed).setEphemeral(true).queue();
-            vChannel.getManager().setName(title + event.getGuild().getMemberCount()).queue();
+            data.updateCountChannelName(event.getGuild().getMemberCount());
             LOGGER.debug("멤버 카운트 채널 이름 변경됨. G:" + event.getGuild().getId() + ", V:" + vChannel.getId() + ", T:'" + title
                     + "'");
         }
