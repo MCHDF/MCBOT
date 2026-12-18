@@ -9,6 +9,7 @@ import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +44,7 @@ public class XPManager extends ListenerAdapter {
     }
 
     /** 상위 10명 랭킹. DB 조회에 실패하면 null */
-    public static MessageEmbed getMCXPRanking() {
+    public static @Nullable MessageEmbed getMCXPRanking() {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement("SELECT name, level, xp FROM users ORDER BY level DESC, xp DESC, id LIMIT 10;");
@@ -106,7 +107,7 @@ public class XPManager extends ListenerAdapter {
      *
      * @return PNG 바이트, 실패하면 null
      */
-    public static byte[] renderRankCard(User user, int userLevel, int xp, OnlineStatus status) {
+    public static @Nullable byte[] renderRankCard(User user, int userLevel, int xp, OnlineStatus status) {
         int level = Math.max(1, userLevel);
         int required = requiredXP(level);
         Color c = new Color(24, 24, 24, 75);

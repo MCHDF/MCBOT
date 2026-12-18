@@ -18,6 +18,7 @@ import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -279,7 +280,7 @@ public class Ticket {
         }
     }
 
-    public static TextChannel getTicketChannel(User user, TicketType type) {
+    public static @Nullable TextChannel getTicketChannel(User user, TicketType type) {
         try (
             final Connection connection = SQLDataSource.getConnection();
             PreparedStatement query = connection.prepareStatement("SELECT * FROM ticket_channel WHERE member_id = ? AND type = ?")

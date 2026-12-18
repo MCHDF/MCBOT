@@ -25,6 +25,7 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -194,7 +195,7 @@ public class TicketManagement extends ListenerAdapter {
      * @return 같은 종류의 티켓이 이미 열려 있으면 그 채널(새로 만들지 않음), 새로 만들었으면 null
      * @throws RuntimeException 만들지 못한 경우 (만들다 만 채널과 스레드는 지운 뒤 던진다)
      */
-    public static TextChannel create(ButtonInteractionEvent event, TicketType type) {
+    public static @Nullable TextChannel create(ButtonInteractionEvent event, TicketType type) {
         // 채널이 이미 사라진 기록을 먼저 지워, 남은 기록은 실제로 열려 있는 티켓만 가리키게 한다.
         Ticket.purgeMissingTickets(event.getGuild(), event.getUser(), type);
         if (Ticket.hasTicket(event.getUser(), type)) {

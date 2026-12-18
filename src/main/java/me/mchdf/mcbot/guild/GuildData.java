@@ -9,6 +9,7 @@ import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,7 +97,7 @@ public class GuildData {
         this.countChannel = channel.getId();
     }
 
-    public VoiceChannel getCountChannel() {
+    public @Nullable VoiceChannel getCountChannel() {
         if (this.countChannel != null) {
             return Main.bot.getVoiceChannelById(this.countChannel);
         } else {
@@ -104,7 +105,7 @@ public class GuildData {
         }
     }
 
-    public String getCountChannelID() {
+    public @Nullable String getCountChannelID() {
         if (this.countChannel != null) {
             return this.countChannel;
         } else {
@@ -135,7 +136,7 @@ public class GuildData {
         this.countChannelTitle = title;
     }
 
-    public String getCountChannelTitle() {
+    public @Nullable String getCountChannelTitle() {
         if (this.countChannelTitle != null) {
             return this.countChannelTitle;
         } else {
