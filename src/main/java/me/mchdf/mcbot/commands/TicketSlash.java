@@ -26,13 +26,13 @@ public class TicketSlash extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketSlash.class);
 
+    /** 생성이 진행 중인 (유저, 티켓 종류) */
+    private static final Set<String> IN_PROGRESS = ConcurrentHashMap.newKeySet();
+
     /**
      * 티켓 생성은 스레드와 채널을 만드는 요청을 기다리므로 이벤트 스레드 밖에서 돌린다.
      * 스레드를 하나만 써서 차례로 처리한다: 버튼을 연달아 눌러도 "이미 열린 티켓" 확인이 겹치지 않아 중복 생성되지 않는다.
      */
-    /** 생성이 진행 중인 (유저, 티켓 종류) */
-    private static final Set<String> IN_PROGRESS = ConcurrentHashMap.newKeySet();
-
     private static final ExecutorService TICKET_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "ticket-create");
         thread.setDaemon(true);

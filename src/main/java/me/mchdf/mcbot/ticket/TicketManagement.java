@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
 public class TicketManagement extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketManagement.class);
-    /** Discord 요청 하나가 이 시간 안에 처리되지 않으면 실패로 본다. 티켓은 차례로 만들기 때문에, 한 요청이 오래 밀리면 뒤의 생성도 모두 기다리게 된다. */
+    /** Discord 요청 하나가 이 시간 안에 처리되지 않으면 실패로 본다. 티켓은 차례로 만들기 때문에, 한 요청이 오래 밀리면 뒤의 생성도 모두 기다리게 된다. 전송을 기다리는 동안(레이트 리밋 등)에만 적용되고, 이미 보낸 요청은 HTTP 타임아웃이 끊는다. */
     private static final long REQUEST_TIMEOUT_SECONDS = 30;
     private static final Button closeBtn = Button.secondary("btn:manage:ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
 
