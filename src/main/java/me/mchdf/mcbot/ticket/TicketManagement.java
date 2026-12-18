@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.concurrent.TimeUnit;
 
 import me.mchdf.mcbot.database.query.Ticket;
 import me.mchdf.mcbot.utils.TicketType;
@@ -29,6 +30,8 @@ import org.slf4j.LoggerFactory;
 public class TicketManagement extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketManagement.class);
+    /** Discord 요청 하나가 이 시간 안에 처리되지 않으면 실패로 본다. 티켓은 차례로 만들기 때문에, 한 요청이 오래 밀리면 뒤의 생성도 모두 기다리게 된다. */
+    private static final long REQUEST_TIMEOUT_SECONDS = 30;
     private static final Button closeBtn = Button.secondary("btn:manage:ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
 
     @Override
@@ -124,11 +127,11 @@ public class TicketManagement extends ListenerAdapter {
         TextChannel thCh = event.getGuild().getTextChannelById("934571351749054494");
         return switch (event.getGuild().getBoostTier()) {
             case TIER_1 ->
-                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_3_DAYS).complete();
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_3_DAYS).timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
             case TIER_2, TIER_3 ->
-                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_1_WEEK).complete();
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_1_WEEK).timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
             default ->
-                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_24_HOURS).complete();
+                    thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_24_HOURS).timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
         };
     }
 
@@ -153,7 +156,7 @@ public class TicketManagement extends ListenerAdapter {
                 .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
                 .addRolePermissionOverride(event.getGuild().getRoleById("702154112808124440").getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
                 .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
-                .complete();
+                .timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
     }
 
     /**

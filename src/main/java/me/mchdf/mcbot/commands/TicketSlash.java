@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeoutException;
 
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
@@ -155,6 +156,15 @@ public class TicketSlash extends ListenerAdapter {
         }
     }
 
+    private static boolean isTimeout(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof TimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void createTicketNow(ButtonInteractionEvent event, TicketType type) {
         EmbedBuilder result = new EmbedBuilder().setTimestamp(Instant.now());
         try {
@@ -170,8 +180,11 @@ public class TicketSlash extends ListenerAdapter {
             }
         } catch (Exception e) {
             LOGGER.error("티켓 생성 실패: user={}, type={}", event.getUser().getId(), type, e);
+            String reason = isTimeout(e)
+                    ? "Discord의 응답이 늦어져 티켓을 만들지 못했습니다."
+                    : "티켓을 만드는 중에 문제가 발생했습니다.";
             result.setTitle("티켓 생성 실패")
-                    .setDescription("티켓을 만들지 못했습니다. 잠시 후 다시 시도하거나 운영진에게 문의해주세요.")
+                    .setDescription(reason + "\n잠시 후에 다시 시도해 주세요. 계속 실패하면 운영진에게 문의해 주세요.")
                     .setColor(Color.RED);
         }
         event.getHook().editOriginalEmbeds(result.build()).setComponents().queue();
