@@ -250,6 +250,7 @@ public class Ticket {
     /**
      * 채널이 이미 사라진 티켓 기록을 지운다. 채널을 직접 삭제했는데 봇이 꺼져 있었던 경우처럼 기록만 남은 것을 정리한다.
      * 길드가 로드되어 있어야 "채널이 없다"를 믿을 수 있으므로, 그 길드에서 온 이벤트를 처리할 때만 호출한다.
+     * ticket_channel에는 길드 구분이 없어 티켓을 한 길드에서만 쓴다는 전제에 기댄다. 여러 길드로 넓히면 길드 컬럼부터 추가해야 한다.
      */
     public static void purgeMissingTickets(Guild guild, User user, TicketType type) {
         List<String> missing = new ArrayList<>();

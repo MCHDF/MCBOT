@@ -2,6 +2,8 @@ package me.mchdf.mcbot.commands;
 
 import java.awt.Color;
 import java.time.Instant;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -27,6 +29,9 @@ public class TicketSlash extends ListenerAdapter {
      * 티켓 생성은 스레드와 채널을 만드는 요청을 기다리므로 이벤트 스레드 밖에서 돌린다.
      * 스레드를 하나만 써서 차례로 처리한다: 버튼을 연달아 눌러도 "이미 열린 티켓" 확인이 겹치지 않아 중복 생성되지 않는다.
      */
+    /** 생성이 진행 중인 (유저, 티켓 종류) */
+    private static final Set<String> IN_PROGRESS = ConcurrentHashMap.newKeySet();
+
     private static final ExecutorService TICKET_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "ticket-create");
         thread.setDaemon(true);
@@ -131,7 +136,23 @@ public class TicketSlash extends ListenerAdapter {
      */
     private static void createTicket(ButtonInteractionEvent event, TicketType type) {
         event.deferEdit().queue();
-        TICKET_EXECUTOR.execute(() -> createTicketNow(event, type));
+        // 확인 버튼을 연달아 누르면 두 번째 요청이 "생성 완료" 안내를 "이미 열린 티켓"으로 덮어쓰므로, 처리 중인 요청은 무시한다.
+        String key = event.getUser().getId() + ":" + type;
+        if (!IN_PROGRESS.add(key)) {
+            return;
+        }
+        try {
+            TICKET_EXECUTOR.execute(() -> {
+                try {
+                    createTicketNow(event, type);
+                } finally {
+                    IN_PROGRESS.remove(key);
+                }
+            });
+        } catch (RuntimeException e) {
+            IN_PROGRESS.remove(key);
+            throw e;
+        }
     }
 
     private static void createTicketNow(ButtonInteractionEvent event, TicketType type) {
