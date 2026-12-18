@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import me.mchdf.mcbot.database.query.LogConfigs;
 import me.mchdf.mcbot.database.query.Messages;
+import me.mchdf.mcbot.database.query.Ticket;
 import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
@@ -25,6 +26,11 @@ public class GuildChannelDelete extends ListenerAdapter{
         int deleted = Messages.markChannelDeleted(event.getChannel().getIdLong(), Instant.now());
         if (deleted > 0) {
             LOGGER.info("채널 삭제로 메시지 {}건을 삭제로 기록 ({})", deleted, event.getChannel().getId());
+        }
+
+        // 티켓 채널을 직접 삭제한 경우 티켓 기록도 지운다 (티켓이 아니면 지워지는 행이 없음).
+        if (event.getChannelType() == ChannelType.TEXT) {
+            Ticket.deleteTicketByChannelId(event.getChannel().getId());
         }
 
         GuildData data = GuildDataManager.getData().fromGuild(event.getGuild().getId());

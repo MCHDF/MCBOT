@@ -4,6 +4,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
@@ -72,7 +74,8 @@ public class Ticket {
         }
     }
 
-    public static void createTicket(TextChannel channel, User user, TicketType type, String thread_id) {
+    /** @return 기록을 저장했으면 true. false면 호출한 쪽이 방금 만든 채널과 스레드를 정리해야 한다. */
+    public static boolean createTicket(TextChannel channel, User user, TicketType type, String thread_id) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement create = connection.prepareStatement("INSERT INTO ticket_channel VALUES(?,?,?,?,?);")
@@ -84,9 +87,10 @@ public class Ticket {
             create.setString(5, user.getId());
 
             create.execute();
-
+            return true;
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
+            return false;
         }
     }
 
@@ -127,14 +131,18 @@ public class Ticket {
         if (channel == null || channel.getType() != ChannelType.TEXT) {
             return;
         }
+        deleteTicketByChannelId(channel.getId());
+    }
 
+    /** 채널 ID로 티켓 기록을 지운다. 티켓이 아닌 채널이면 아무 일도 일어나지 않는다. */
+    public static void deleteTicketByChannelId(String channelId) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement del_channel = connection.prepareStatement("DELETE FROM ticket_channel WHERE channel_id = ?;");
                 PreparedStatement del_thread = connection.prepareStatement("DELETE FROM ticket_thread WHERE channel_id = ?;")
         ) {
-            del_channel.setString(1, channel.getId());
-            del_thread.setString(1, channel.getId());
+            del_channel.setString(1, channelId);
+            del_thread.setString(1, channelId);
 
             del_channel.execute();
             del_thread.execute();
@@ -239,6 +247,36 @@ public class Ticket {
             SQLQuery.printQueryERROR(e);
         }
         return id;
+    }
+
+    /**
+     * 채널이 이미 사라진 티켓 기록을 지운다. 채널을 직접 삭제했는데 봇이 꺼져 있었던 경우처럼 기록만 남은 것을 정리한다.
+     * 길드가 로드되어 있어야 "채널이 없다"를 믿을 수 있으므로, 그 길드에서 온 이벤트를 처리할 때만 호출한다.
+     * ticket_channel에는 길드 구분이 없어 티켓을 한 길드에서만 쓴다는 전제에 기댄다. 여러 길드로 넓히면 길드 컬럼부터 추가해야 한다.
+     */
+    public static void purgeMissingTickets(Guild guild, User user, TicketType type) {
+        List<String> missing = new ArrayList<>();
+        try (
+            final Connection connection = SQLDataSource.getConnection();
+            PreparedStatement query = connection.prepareStatement("SELECT channel_id FROM ticket_channel WHERE member_id = ? AND type = ?")
+        ) {
+            query.setString(1, user.getId());
+            query.setString(2, type.name());
+            ResultSet rs = query.executeQuery();
+            while (rs.next()) {
+                String channelId = rs.getString("channel_id");
+                if (guild.getTextChannelById(channelId) == null) {
+                    missing.add(channelId);
+                }
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+            return;
+        }
+        for (String channelId : missing) {
+            LOGGER.info("채널이 사라진 티켓 기록 정리: channel={}, user={}, type={}", channelId, user.getId(), type);
+            deleteTicketByChannelId(channelId);
+        }
     }
 
     public static TextChannel getTicketChannel(User user, TicketType type) {
