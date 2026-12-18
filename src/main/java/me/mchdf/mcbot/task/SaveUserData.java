@@ -6,6 +6,7 @@ import me.mchdf.mcbot.users.UserDataManager;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,35 +35,42 @@ public class SaveUserData {
         }
     }
 
-    /** 메모리의 모든 유저 데이터를 DB에 저장한다. @return 저장을 시도한 유저 수 */
+    /**
+     * 메모리의 모든 유저 데이터를 DB에 저장한다.
+     * 연결을 한 번만 얻어서 쓰므로, DB가 응답하지 않아도 연결 대기(최대 30초)는 한 번으로 끝난다.
+     *
+     * @return 실제로 저장한 유저 수
+     */
     public int saveAll() {
         int count = 0;
-        try {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("UPDATE users SET name=?, level=?, xp=? WHERE id=?")
+        ) {
             for (String id : UserDataManager.getData().getUserList()) {
                 UserData data = UserDataManager.getData().fromUser(id);
-                if (data != null) {
-                    saveUserData(data);
+                if (data == null) {
+                    continue;
+                }
+                try {
+                    statement.setString(1, data.getName());
+                    statement.setInt(2, data.getLevel());
+                    statement.setInt(3, data.getXP());
+                    statement.setString(4, data.getId());
+                    statement.executeUpdate();
                     count++;
+                } catch (SQLException e) {
+                    e.printStackTrace();
+                    // 한 유저의 값 문제라면 나머지는 계속 저장한다.
+                    // 연결 자체가 끊겼다면 남은 유저도 같은 이유로 실패하므로 멈춘다. 다음 주기에 다시 저장된다.
+                    if (!connection.isValid(2)) {
+                        break;
+                    }
                 }
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
         return count;
-    }
-
-    public void saveUserData(UserData data) {
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("UPDATE users SET name=?, level=?, xp=? WHERE id=?")
-        ) {
-            statement.setString(1, data.getName());
-            statement.setInt(2, data.getLevel());
-            statement.setInt(3, data.getXP());
-            statement.setString(4, data.getId());
-            statement.executeUpdate();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
     }
 }
