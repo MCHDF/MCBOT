@@ -46,7 +46,7 @@ public class XPManager extends ListenerAdapter {
     public static MessageEmbed getMCXPRanking() {
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("SELECT name, level, xp FROM users ORDER BY level DESC, xp DESC LIMIT 10;");
+                PreparedStatement statement = connection.prepareStatement("SELECT name, level, xp FROM users ORDER BY level DESC, xp DESC, id LIMIT 10;");
                 ResultSet list = statement.executeQuery()
         ) {
             EmbedBuilder builder = new EmbedBuilder();

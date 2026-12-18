@@ -32,21 +32,25 @@ public class RussianRoulette extends ListenerAdapter {
 
     /** 유저 한 명이 진행 중인 게임 한 판 */
     private static final class Game {
-        /** 게임이 진행되는 메시지. "시작하기"를 누르기 전에는 null */
-        String messageId;
+        /** 이 게임을 만든 /roulette 인터랙션. 게임 메시지의 버튼이 이 게임의 것인지 가려낸다. */
+        final String interactionId;
         long lastActionAt = System.currentTimeMillis();
         final List<String> roulette = new ArrayList<>(ROULETTE);
         final List<String> userShots = new ArrayList<>();
         final List<String> botShots = new ArrayList<>();
         int xp;
 
+        Game(String interactionId) {
+            this.interactionId = interactionId;
+        }
+
         boolean expired() {
             return System.currentTimeMillis() - lastActionAt > GAME_TIMEOUT_MILLIS;
         }
 
-        /** 이 메시지가 이 게임의 메시지인지 (아직 시작 전이면 어떤 메시지든 허용) */
-        boolean matches(String messageId) {
-            return this.messageId == null || this.messageId.equals(messageId);
+        /** 버튼이 눌린 메시지가 이 게임의 메시지인지 (예전 게임의 메시지가 새 게임을 조작하지 못하게 한다) */
+        boolean matches(String interactionId) {
+            return this.interactionId.equals(interactionId);
         }
     }
 
@@ -71,7 +75,7 @@ public class RussianRoulette extends ListenerAdapter {
             event.reply("현재 진행중인 게임이 존재합니다. 해당 게임을 먼저 완료해주세요").setEphemeral(true).queue();
             return;
         }
-        GAMES.put(user.getId(), new Game());
+        GAMES.put(user.getId(), new Game(event.getId()));
 
         EmbedBuilder builder = new EmbedBuilder();
         builder
@@ -102,7 +106,8 @@ public class RussianRoulette extends ListenerAdapter {
 
         User user = event.getUser();
         Game game = GAMES.get(user.getId());
-        boolean active = game != null && game.matches(event.getMessageId());
+        // isOwner가 통과했으므로 getInteraction()은 null이 아니다.
+        boolean active = game != null && game.matches(event.getMessage().getInteraction().getId());
 
         if (componentId.equals("btn:roulette_cancel")) {
             if (active) {
@@ -130,7 +135,6 @@ public class RussianRoulette extends ListenerAdapter {
         game.lastActionAt = System.currentTimeMillis();
 
         if (componentId.equals("btn:roulette_start")) {
-            game.messageId = event.getMessageId();
             EmbedBuilder builder = new EmbedBuilder();
             builder
                     .setTitle("🔫 Russian roulette 🔫")
