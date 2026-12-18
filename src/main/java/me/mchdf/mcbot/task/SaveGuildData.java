@@ -55,7 +55,7 @@ public class SaveGuildData {
     }
 
     /**
-     * 종료 직전에 메모리에만 있는 길드 값(필터 예외 채널, 메시지 수집 여부, 카운터, 멤버 수 채널 설정)을 저장한다.
+     * 종료 직전에 메모리에만 있는 길드 값(메시지 수집 여부, 카운터, 멤버 수 채널 설정)을 저장한다.
      * 종료 중에는 JDA도 함께 내려가므로 Discord에 물어봐야 하는 값(길드 이름, 소유자, 멤버 수)은 건드리지 않는다.
      * 연결을 한 번만 얻어서 쓰므로, DB가 응답하지 않아도 연결 대기(최대 30초)는 한 번으로 끝난다.
      *
@@ -65,10 +65,7 @@ public class SaveGuildData {
         int count = 0;
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET " +
-                        "exceptionCh_id=?, " +
-                        "collect_message=? " +
-                        "WHERE guild_id=?");
+                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET collect_message=? WHERE guild_id=?");
                 PreparedStatement guild_data = connection.prepareStatement("UPDATE guilds SET fun_count=? WHERE id=?");
                 PreparedStatement guild_count = connection.prepareStatement("UPDATE guild_count_member SET " +
                         "channel_id=?, " +
@@ -83,9 +80,8 @@ public class SaveGuildData {
                     continue;
                 }
                 try {
-                    guild_config.setString(1, data.getFilterExceptionChannelID());
-                    guild_config.setBoolean(2, data.isAllowedCollectMessage());
-                    guild_config.setString(3, id);
+                    guild_config.setBoolean(1, data.isAllowedCollectMessage());
+                    guild_config.setString(2, id);
                     guild_config.executeUpdate();
 
                     guild_data.setInt(1, data.getFun_count());
@@ -116,14 +112,10 @@ public class SaveGuildData {
         try (
                 Connection connection = SQLDataSource.getConnection();
                 // 로그 채널은 guild_log_channels에 즉시 저장되므로 여기서 다루지 않음
-                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET " +
-                        "exceptionCh_id=?, " +
-                        "collect_message=? " +
-                        "WHERE guild_id=?;")
+                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET collect_message=? WHERE guild_id=?")
         ) {
-            guild_config.setString(1, data.getFilterExceptionChannelID());
-            guild_config.setBoolean(2, data.isAllowedCollectMessage());
-            guild_config.setString(3, data.getID());
+            guild_config.setBoolean(1, data.isAllowedCollectMessage());
+            guild_config.setString(2, data.getID());
             guild_config.executeUpdate();
 
         } catch (SQLException e) {

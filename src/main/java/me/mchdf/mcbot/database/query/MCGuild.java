@@ -90,7 +90,7 @@ public class MCGuild {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES (?,?,?,?,0,0)");
-                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config VALUE (?,null,null,null,null,null,0);")
+                PreparedStatement st2 = connection.prepareStatement("INSERT INTO guild_config (guild_id) VALUES (?)")
         ) {
             st1.setString(1, guild.getId());
             st1.setString(2, guild.getName());

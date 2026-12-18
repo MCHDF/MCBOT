@@ -2,18 +2,12 @@ package me.mchdf.mcbot.guild;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.Guild;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +19,6 @@ public class GuildData {
 
     private final String guildId;
     private volatile LogConfig logConfig = LogConfig.defaults();
-    private String filterExceptionCh = null;
     private String countChannel = null;
     private String countChannelTitle = null;
     private int member_count;
@@ -35,9 +28,6 @@ public class GuildData {
 
     private String ticketCa = null;
     private String ticketTh = null;
-
-    private List<String> swearWords = new ArrayList<>();
-    private List<String> spamWords = new ArrayList<>();
 
     private int fun_count;
 
@@ -185,105 +175,6 @@ public class GuildData {
 
     public boolean isAllowedCollectMessage() {
         return this.collect_msg;
-    }
-
-    public void setFilterExceptionChannel(String id) {
-        this.filterExceptionCh = id;
-    }
-
-    public TextChannel getFilterExceptionChannel() {
-        if (this.filterExceptionCh != null) {
-            return Main.bot.getTextChannelById(this.filterExceptionCh);
-        } else {
-            return null;
-        }
-    }
-
-    public String getFilterExceptionChannelID() {
-        if (this.filterExceptionCh != null) {
-            return this.filterExceptionCh;
-        } else {
-            return null;
-        }
-    }
-
-    public boolean hasFilterExceptionChannel() {
-        return this.filterExceptionCh != null;
-    }
-
-    public void setSwearWords(List<String> list) {
-        this.swearWords = new ArrayList<>(Objects.requireNonNull(list, "list"));
-    }
-
-    public void addSwearWords(String swear) {
-        this.swearWords.add(swear);
-    }
-
-    public void removeSwearWords(String swear) {
-        this.swearWords.remove(swear);
-    }
-
-    public List<String> getSwearList() {
-        return Collections.unmodifiableList(new ArrayList<>(this.swearWords));
-    }
-
-    public String getSwearWord(String message) {
-        StringBuilder words = new StringBuilder();
-        for (String swear : this.swearWords) {
-            Pattern pattern = Pattern.compile(swear);
-            Matcher matcher = pattern.matcher(message);
-
-            while (matcher.find()) {
-                words.append("\n").append(matcher.group());
-
-                if (matcher.group() == null) {
-                    break;
-                }
-            }
-        }
-        return words.toString();
-    }
-
-    public boolean hasSwearList() {
-        return !this.swearWords.isEmpty();
-    }
-
-    public boolean containSwearWord(String message) {
-        for (String swear : this.swearWords) {
-            if (message.contains(swear)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public void setSpamWords(List<String> list) {
-        this.spamWords = new ArrayList<>(Objects.requireNonNull(list, "list"));
-    }
-
-    public void addSpamWords(String word) {
-        this.spamWords.add(word);
-    }
-
-    public void removeSpamWords() {
-        // TOdo
-    }
-
-    public List<String> getSpamList() {
-        return Collections.unmodifiableList(new ArrayList<>(this.spamWords));
-    }
-
-    public boolean hasSpamList() {
-        return !this.spamWords.isEmpty();
-    }
-
-    public boolean containsSpamWords(String message) {
-        for (String spam : spamWords) {
-            if (message.contains(spam)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     //

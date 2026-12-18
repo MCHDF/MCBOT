@@ -33,10 +33,7 @@ public class GuildDataManualSave extends ListenerAdapter {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 // 로그 채널은 guild_log_channels에 즉시 저장되므로 여기서 다루지 않음
-                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET " +
-                        "exceptionCh_id=?, " +
-                        "collect_message=? " +
-                        "WHERE guild_id=?;");
+                PreparedStatement guild_config = connection.prepareStatement("UPDATE guild_config SET collect_message=? WHERE guild_id=?");
                 PreparedStatement guild_data = connection.prepareStatement("UPDATE guilds SET " +
                         "name=?, " +
                         "owner=?, " +
@@ -57,9 +54,8 @@ public class GuildDataManualSave extends ListenerAdapter {
                 GuildData data = guildManager.fromGuild(id);
                 Guild guild = guildManager.getGuild(id);
                 User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
-                guild_config.setString(1, data.getFilterExceptionChannelID());
-                guild_config.setBoolean(2, data.isAllowedCollectMessage());
-                guild_config.setString(3, data.getID());
+                guild_config.setBoolean(1, data.isAllowedCollectMessage());
+                guild_config.setString(2, data.getID());
                 guild_config.executeUpdate();
 
                 guild_data.setString(1, guild.getName());
