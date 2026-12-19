@@ -219,7 +219,7 @@ public class XP extends ListenerAdapter {
         User user = event.getUser();
         UserData data = XPManager.userData(user);
         data.setCard(theme, accent);
-        // 배너를 쓰지 않는 테마의 버튼에는 배경 선택이 담겨 있지 않으므로(항상 1), 그때는 저장된 값을 건드리지 않는다.
+        // 배경 선택은 배너를 쓰는 테마에서만 바꿀 수 있으므로, 다른 테마를 저장할 때는 저장된 값을 건드리지 않는다.
         if (theme.usesBanner) {
             data.setCardBanner(banner);
         }

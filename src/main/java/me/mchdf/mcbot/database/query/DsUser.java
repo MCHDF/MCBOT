@@ -56,7 +56,8 @@ public class DsUser {
      * XP 카드 테마를 저장한다. 고른 즉시 남도록 주기 저장과 따로 쓴다.
      *
      * @param banner 프로필 배너를 배경으로 쓸지
-     * @return 전부 저장했으면 true (DB 오류, 007 · 008 마이그레이션 전이면 false)
+     * @return 전부 저장했으면 true. DB 오류, 007 마이그레이션 전,
+     *         또는 008 마이그레이션 전에 배경 선택이 있는 테마를 저장한 경우(배경 선택이 빠짐)에는 false
      */
     public static boolean saveCardTheme(String userId, CardTheme theme, int accent, boolean banner) {
         try (final Connection connection = SQLDataSource.getConnection()) {
@@ -68,7 +69,7 @@ public class DsUser {
                 statement.setString(4, userId);
                 return statement.executeUpdate() > 0;
             } catch (SQLException e) {
-                // 008 마이그레이션 전이면 xp_card_banner가 없다. 테마와 색만이라도 저장하고, 전부 저장하지는 못했다고 알린다.
+                // 008 마이그레이션 전이면 xp_card_banner가 없다. 테마와 색만이라도 저장한다.
                 e.printStackTrace();
             }
             try (PreparedStatement statement = connection.prepareStatement(
@@ -76,9 +77,9 @@ public class DsUser {
                 statement.setString(1, theme.key);
                 statement.setInt(2, theme.validAccent(accent));
                 statement.setString(3, userId);
-                statement.executeUpdate();
+                // 배경 선택이 의미 없는 테마라면 빠진 것이 없으므로 저장된 것으로 본다.
+                return statement.executeUpdate() > 0 && !theme.usesBanner;
             }
-            return false;
         } catch (Exception e) {
             e.printStackTrace();
             return false;
