@@ -4,7 +4,8 @@ import net.dv8tion.jda.api.entities.User;
 
 import java.security.SecureRandom;
 
-import me.mchdf.mcbot.xp.XPCardColor;
+import me.mchdf.mcbot.xp.XPHistory;
+import me.mchdf.mcbot.xp.card.CardTheme;
 
 public class UserData {
 
@@ -14,7 +15,8 @@ public class UserData {
     private String name;
     private int xp;
     private int level;
-    private String xp_back_color;
+    private CardTheme cardTheme = CardTheme.DEFAULT;
+    private int cardAccent;
 
     public UserData(User user) {
         this.id = user.getId();
@@ -22,7 +24,6 @@ public class UserData {
         // DB 기본값(level 1, xp 0)과 맞춘다. level이 0이면 필요 XP가 0이 되어 계산이 깨진다.
         this.xp = 0;
         this.level = 1;
-        this.xp_back_color = XPCardColor.DEFAULT;
     }
 
     public UserData(String id) {
@@ -54,11 +55,13 @@ public class UserData {
     }
 
     public void addXP() {
-        this.xp += RANDOM.nextInt(3, 5);
+        addXP(RANDOM.nextInt(3, 5));
     }
 
+    /** XP를 더하고, 얻은 만큼 일별 기록에도 남긴다. */
     public void addXP(int xp) {
         this.xp += xp;
+        XPHistory.record(id, xp);
     }
 
     public int getLevel() {
@@ -77,15 +80,18 @@ public class UserData {
         this.level -= 1;
     }
 
-    public String getXPColor() {
-        return this.xp_back_color;
+    /** XP 카드 테마 */
+    public CardTheme getCardTheme() {
+        return cardTheme;
     }
 
-    public void setXPColor(String color) {
-        this.xp_back_color = color;
+    /** XP 카드 강조 색 번호 (테마가 가진 색 중 몇 번째인지) */
+    public int getCardAccent() {
+        return cardAccent;
     }
 
-    public void resetXPColor() {
-        this.xp_back_color = XPCardColor.DEFAULT;
+    public void setCard(CardTheme theme, int accent) {
+        this.cardTheme = theme == null ? CardTheme.DEFAULT : theme;
+        this.cardAccent = this.cardTheme.validAccent(accent);
     }
 }

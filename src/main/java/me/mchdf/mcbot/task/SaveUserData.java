@@ -3,6 +3,7 @@ package me.mchdf.mcbot.task;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.users.UserData;
 import me.mchdf.mcbot.users.UserDataManager;
+import me.mchdf.mcbot.xp.XPHistory;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -71,6 +72,8 @@ public class SaveUserData {
         } catch (Exception e) {
             e.printStackTrace();
         }
+        // 날짜별 획득 XP도 같은 주기로 저장한다.
+        XPHistory.flush();
         return count;
     }
 }

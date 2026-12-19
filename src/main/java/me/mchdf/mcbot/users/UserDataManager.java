@@ -59,6 +59,11 @@ public class UserDataManager {
         return this.userDataMap.containsKey(id);
     }
 
+    /** 모든 유저 데이터의 사본 목록 */
+    public List<UserData> getAll() {
+        return new ArrayList<>(this.userDataMap.values());
+    }
+
     public List<String> getUserList() {
         return new ArrayList<>(this.userDataMap.keySet());
     }
