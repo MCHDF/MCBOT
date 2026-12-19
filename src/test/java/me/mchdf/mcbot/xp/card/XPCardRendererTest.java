@@ -97,6 +97,45 @@ class XPCardRendererTest {
     }
 
     @Test
+    void boldPicksInkByBannerBrightnessAndOnlyBoldUsesBanner() {
+        for (CardTheme theme : CardTheme.values()) {
+            assertEquals(theme == CardTheme.BOLD, theme.usesBanner, theme.key);
+        }
+        // 이름 글자가 지나가는 줄을 훑어, 가장 어두운/밝은 픽셀로 글자색을 확인한다.
+        BufferedImage onLight = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0xF4F4F4)));
+        BufferedImage onDark = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0x101010)));
+        BufferedImage noBanner = XPCardRenderer.card(CardTheme.BOLD, normal(CardTheme.BOLD, 0));
+        assertTrue(extremeLuma(onLight, false) < 40, "밝은 배너에서는 검은 글자");
+        assertTrue(extremeLuma(onDark, true) > 215, "어두운 배너에서는 흰 글자");
+        // 배너가 없으면 강조 색 단색 배경
+        assertEquals(CardTheme.BOLD.accent(0).getRGB(), noBanner.getRGB(CardDraw.WIDTH / 2, 150));
+    }
+
+    private static CardData withBanner(BufferedImage banner) {
+        return new CardData("MMMMMMMM", "mmmm", 6, 1563, 1800, 7, CardTheme.BOLD.accent(0), avatar(), banner, null, 5);
+    }
+
+    private static BufferedImage solid(int rgb) {
+        BufferedImage image = new BufferedImage(960, 340, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(new Color(rgb));
+        g.fillRect(0, 0, 960, 340);
+        g.dispose();
+        return image;
+    }
+
+    /** 이름이 있는 가로줄(y = 70)에서 가장 밝은(또는 어두운) 픽셀의 밝기 */
+    private static int extremeLuma(BufferedImage image, boolean brightest) {
+        int result = brightest ? 0 : 255;
+        for (int x = 170; x < 420; x++) {
+            Color color = new Color(image.getRGB(x, 70));
+            int luma = (color.getRed() + color.getGreen() + color.getBlue()) / 3;
+            result = brightest ? Math.max(result, luma) : Math.min(result, luma);
+        }
+        return result;
+    }
+
+    @Test
     void accentIndexOutOfRangeFallsBackToFirst() {
         CardTheme theme = CardTheme.HERO;
         assertEquals(theme.accent(0), theme.accent(99));

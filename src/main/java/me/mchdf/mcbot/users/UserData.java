@@ -17,6 +17,7 @@ public class UserData {
     private int level;
     private CardTheme cardTheme = CardTheme.DEFAULT;
     private int cardAccent;
+    private boolean cardBanner = true;
 
     public UserData(User user) {
         this.id = user.getId();
@@ -88,6 +89,15 @@ public class UserData {
     /** XP 카드 강조 색 번호 (테마가 가진 색 중 몇 번째인지) */
     public int getCardAccent() {
         return cardAccent;
+    }
+
+    /** 프로필 배너를 카드 배경으로 쓸지 (배너를 쓰는 테마에서만 의미가 있음). false면 단색 */
+    public boolean isCardBanner() {
+        return cardBanner;
+    }
+
+    public void setCardBanner(boolean cardBanner) {
+        this.cardBanner = cardBanner;
     }
 
     public void setCard(CardTheme theme, int accent) {

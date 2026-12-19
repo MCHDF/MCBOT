@@ -22,6 +22,7 @@ public class DsUser {
             ResultSet rs = statement.executeQuery();
             // 007 마이그레이션 전의 DB에서도 유저를 불러올 수 있도록, 테마 컬럼은 있을 때만 읽는다.
             boolean hasCardTheme = hasColumn(rs, "xp_card_theme") && hasColumn(rs, "xp_card_accent");
+            boolean hasCardBanner = hasColumn(rs, "xp_card_banner");
             while (rs.next()) {
                 String id = rs.getString("id");
                 UserData data = new UserData(id);
@@ -30,6 +31,9 @@ public class DsUser {
                 data.setLevel(rs.getInt("level"));
                 if (hasCardTheme) {
                     data.setCard(CardTheme.fromKey(rs.getString("xp_card_theme")), rs.getInt("xp_card_accent"));
+                }
+                if (hasCardBanner) {
+                    data.setCardBanner(rs.getBoolean("xp_card_banner"));
                 }
                 UserDataManager.getData().addUser(id, data);
             }
@@ -51,17 +55,30 @@ public class DsUser {
     /**
      * XP 카드 테마를 저장한다. 고른 즉시 남도록 주기 저장과 따로 쓴다.
      *
-     * @return 저장했으면 true (DB 오류, 007 마이그레이션 전이면 false)
+     * @param banner 프로필 배너를 배경으로 쓸지
+     * @return 전부 저장했으면 true (DB 오류, 007 · 008 마이그레이션 전이면 false)
      */
-    public static boolean saveCardTheme(String userId, CardTheme theme, int accent) {
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("UPDATE users SET xp_card_theme = ?, xp_card_accent = ? WHERE id = ?;")
-        ) {
-            statement.setString(1, theme.key);
-            statement.setInt(2, theme.validAccent(accent));
-            statement.setString(3, userId);
-            return statement.executeUpdate() > 0;
+    public static boolean saveCardTheme(String userId, CardTheme theme, int accent, boolean banner) {
+        try (final Connection connection = SQLDataSource.getConnection()) {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE users SET xp_card_theme = ?, xp_card_accent = ?, xp_card_banner = ? WHERE id = ?;")) {
+                statement.setString(1, theme.key);
+                statement.setInt(2, theme.validAccent(accent));
+                statement.setBoolean(3, banner);
+                statement.setString(4, userId);
+                return statement.executeUpdate() > 0;
+            } catch (SQLException e) {
+                // 008 마이그레이션 전이면 xp_card_banner가 없다. 테마와 색만이라도 저장하고, 전부 저장하지는 못했다고 알린다.
+                e.printStackTrace();
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE users SET xp_card_theme = ?, xp_card_accent = ? WHERE id = ?;")) {
+                statement.setString(1, theme.key);
+                statement.setInt(2, theme.validAccent(accent));
+                statement.setString(3, userId);
+                statement.executeUpdate();
+            }
+            return false;
         } catch (Exception e) {
             e.printStackTrace();
             return false;

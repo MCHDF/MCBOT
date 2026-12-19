@@ -49,9 +49,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 지금 보여 주는 테마와 색은 버튼 ID에 담으므로 봇이 재시작해도 예전 카드의 버튼이 그대로 동작합니다.
  * <ul>
  *   <li>{@code xpcard:theme:<유저ID>}: 테마 선택 메뉴</li>
- *   <li>{@code xpcard:color:<유저ID>:<테마>:<색 번호>}: 다음 강조 색으로</li>
- *   <li>{@code xpcard:save:<유저ID>:<테마>:<색 번호>}: 저장</li>
+ *   <li>{@code xpcard:color:<유저ID>:<테마>:<색 번호>:<배너>}: 다음 강조 색으로</li>
+ *   <li>{@code xpcard:bg:<유저ID>:<테마>:<색 번호>:<배너>}: 배경을 배너 ↔ 단색으로 (배너를 쓰는 테마에서만 보임)</li>
+ *   <li>{@code xpcard:save:<유저ID>:<테마>:<색 번호>:<배너>}: 저장</li>
  * </ul>
+ * {@code <배너>}는 1(프로필 배너를 배경으로) 또는 0(단색)이고, 없으면 1로 봅니다 (이 값이 생기기 전에 보낸 카드의 버튼).
  */
 public class XP extends ListenerAdapter {
 
@@ -64,6 +66,7 @@ public class XP extends ListenerAdapter {
     private static final String THEME_MENU = PREFIX + "theme:";
     private static final String COLOR_BUTTON = PREFIX + "color:";
     private static final String SAVE_BUTTON = PREFIX + "save:";
+    private static final String BACKGROUND_BUTTON = PREFIX + "bg:";
 
     private static final int RANKING_SIZE = 10;
     /** 리더보드에서 각자의 테마 카드로 보여 주는 인원 */
@@ -111,7 +114,7 @@ public class XP extends ListenerAdapter {
         UserData data = XPManager.userData(user);
         int level = Math.max(1, data.getLevel());
         return new Snapshot(user.getId(), data.getName(), level, data.getXP(),
-                XPManager.rankOf(level, data.getXP()), data.getCardTheme(), data.getCardAccent());
+                XPManager.rankOf(level, data.getXP()), data.getCardTheme(), data.getCardAccent(), data.isCardBanner());
     }
 
     private static void showCard(SlashCommandInteractionEvent event) {
@@ -146,20 +149,26 @@ public class XP extends ListenerAdapter {
             return;
         }
         CardTheme theme = CardTheme.fromKey(event.getValues().isEmpty() ? null : event.getValues().get(0));
-        // 테마마다 색 구성이 다르므로, 테마를 바꾸면 그 테마의 기본 색부터 보여 준다.
-        preview(event, theme, 0);
+        // 테마마다 색 구성이 다르므로, 테마를 바꾸면 그 테마의 기본 색부터 보여 준다. 배경 선택은 저장된 값을 따른다.
+        preview(event, theme, 0, null);
     }
 
     @Override
     public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
         String id = event.getComponentId();
-        boolean save = id.startsWith(SAVE_BUTTON);
-        if (!save && !id.startsWith(COLOR_BUTTON)) {
+        String prefix;
+        if (id.startsWith(SAVE_BUTTON)) {
+            prefix = SAVE_BUTTON;
+        } else if (id.startsWith(COLOR_BUTTON)) {
+            prefix = COLOR_BUTTON;
+        } else if (id.startsWith(BACKGROUND_BUTTON)) {
+            prefix = BACKGROUND_BUTTON;
+        } else {
             return;
         }
-        // <유저ID>:<테마>:<색 번호>
-        String[] parts = id.substring((save ? SAVE_BUTTON : COLOR_BUTTON).length()).split(":");
-        if (parts.length != 3) {
+        // <유저ID>:<테마>:<색 번호>[:<배너>]
+        String[] parts = id.substring(prefix.length()).split(":");
+        if (parts.length != 3 && parts.length != 4) {
             event.reply(CARD_FAILED).setEphemeral(true).queue();
             return;
         }
@@ -168,11 +177,14 @@ public class XP extends ListenerAdapter {
         }
         CardTheme theme = CardTheme.fromKey(parts[1]);
         int accent = theme.validAccent(parseInt(parts[2]));
+        boolean banner = parts.length < 4 || !parts[3].equals("0");
 
-        if (save) {
-            save(event, theme, accent);
+        if (prefix.equals(SAVE_BUTTON)) {
+            save(event, theme, accent, banner);
+        } else if (prefix.equals(COLOR_BUTTON)) {
+            preview(event, theme, (accent + 1) % theme.accentCount(), banner);
         } else {
-            preview(event, theme, (accent + 1) % theme.accentCount());
+            preview(event, theme, accent, !banner);
         }
     }
 
@@ -193,22 +205,32 @@ public class XP extends ListenerAdapter {
         }
     }
 
-    /** 고른 테마 · 색으로 카드를 다시 그려 보여 준다. 저장하지는 않는다. */
-    private static void preview(GenericComponentInteractionCreateEvent event, CardTheme theme, int accent) {
+    /**
+     * 고른 테마 · 색 · 배경으로 카드를 다시 그려 보여 준다. 저장하지는 않는다.
+     *
+     * @param banner 배너를 배경으로 쓸지. null이면 저장된 값
+     */
+    private static void preview(GenericComponentInteractionCreateEvent event, CardTheme theme, int accent, @Nullable Boolean banner) {
         Snapshot saved = snapshot(event.getUser());
-        update(event, saved, saved.withCard(theme, accent), null);
+        update(event, saved, saved.withCard(theme, accent, banner != null ? banner : saved.banner()), null);
     }
 
-    private static void save(ButtonInteractionEvent event, CardTheme theme, int accent) {
+    private static void save(ButtonInteractionEvent event, CardTheme theme, int accent, boolean banner) {
         User user = event.getUser();
-        XPManager.userData(user).setCard(theme, accent);
+        UserData data = XPManager.userData(user);
+        data.setCard(theme, accent);
+        // 배너를 쓰지 않는 테마의 버튼에는 배경 선택이 담겨 있지 않으므로(항상 1), 그때는 저장된 값을 건드리지 않는다.
+        if (theme.usesBanner) {
+            data.setCardBanner(banner);
+        }
+        boolean savedBanner = data.isCardBanner();
         Snapshot saved = snapshot(user);
 
         Member member = event.getMember();
         event.deferEdit().queue();
         // 저장과 카드 그리기를 나눈다: 카드를 다시 그리지 못해도 저장 결과는 그대로 알려 준다.
         CompletableFuture
-                .supplyAsync(() -> DsUser.saveCardTheme(user.getId(), theme, accent), SAVE_EXECUTOR)
+                .supplyAsync(() -> DsUser.saveCardTheme(user.getId(), theme, accent, savedBanner), SAVE_EXECUTOR)
                 .thenAccept(stored -> {
                     String notice = stored
                             ? "-# ✅ **" + theme.label + "** 테마를 저장했어요. 리더보드에서도 이 카드로 보여요."
@@ -266,7 +288,8 @@ public class XP extends ListenerAdapter {
             byte[] png = XPCardRenderer.png(XPCardRenderer.card(shown.theme(), data));
             // 이름이 같으면 Discord가 예전 이미지를 보여 줄 수 있어 매번 다른 이름으로 올린다.
             FileUpload file = FileUpload.fromData(png, "xp_card_" + shown.userId() + "_" + System.currentTimeMillis() + ".png");
-            boolean isSaved = saved.theme() == shown.theme() && saved.accent() == shown.accent();
+            boolean isSaved = saved.theme() == shown.theme() && saved.accent() == shown.accent()
+                    && (!shown.theme().usesBanner || saved.banner() == shown.banner());
             return new RenderedCard(cardMessage(shown, data, file, isSaved, notice));
         } catch (Exception e) {
             LOGGER.error("XP 카드 생성 실패: user={}", shown.userId(), e);
@@ -276,7 +299,7 @@ public class XP extends ListenerAdapter {
 
     private static Container cardMessage(Snapshot shown, CardData data, FileUpload file, boolean isSaved, @Nullable String notice) {
         CardTheme theme = shown.theme();
-        String state = shown.userId() + ":" + theme.key + ":" + shown.accent();
+        String state = shown.userId() + ":" + theme.key + ":" + shown.accent() + ":" + (shown.banner() ? 1 : 0);
 
         StringSelectMenu.Builder menu = StringSelectMenu.create(THEME_MENU + shown.userId())
                 .setPlaceholder("카드 테마");
@@ -291,11 +314,18 @@ public class XP extends ListenerAdapter {
         children.add(MediaGallery.of(MediaGalleryItem.fromFile(file)
                 .withDescription(data.displayName() + "의 XP 카드: 레벨 " + data.level() + ", 순위 " + data.rankText())));
         children.add(ActionRow.of(menu.build()));
-        children.add(ActionRow.of(
-                Button.success(SAVE_BUTTON + state, isSaved ? "저장됨" : "이 테마로 저장").withDisabled(isSaved),
-                Button.secondary(COLOR_BUTTON + state,
-                        "강조 색상 바꾸기 (" + (shown.accent() + 1) + "/" + theme.accentCount() + ")")
-        ));
+        List<Button> buttons = new ArrayList<>();
+        buttons.add(Button.success(SAVE_BUTTON + state, isSaved ? "저장됨" : "이 테마로 저장").withDisabled(isSaved));
+        buttons.add(Button.secondary(COLOR_BUTTON + state,
+                "강조 색상 바꾸기 (" + (shown.accent() + 1) + "/" + theme.accentCount() + ")"));
+        if (theme.usesBanner) {
+            // 버튼에는 지금 상태를 적는다. 누르면 반대로 바뀐다.
+            String label = !shown.banner() ? "배경: 단색"
+                    : data.banner() != null ? "배경: 프로필 배너"
+                    : "배경: 프로필 배너 (배너 없음)";
+            buttons.add(Button.secondary(BACKGROUND_BUTTON + state, label));
+        }
+        children.add(ActionRow.of(buttons));
         if (notice != null) {
             children.add(TextDisplay.of(notice));
         } else if (!isSaved) {
@@ -316,11 +346,12 @@ public class XP extends ListenerAdapter {
             // 4위부터는 한 줄로만 나오므로 테마에 딸린 것(배너 · 최근 7일 XP)을 받아 올 필요가 없다.
             CardTheme theme = i < RANKING_CARDS ? data.getCardTheme() : CardTheme.DEFAULT;
             int accent = i < RANKING_CARDS ? data.getCardAccent() : 0;
+            boolean banner = i < RANKING_CARDS && data.isCardBanner();
             int rank = i + 1;
             if (i > 0 && top.get(i - 1).getLevel() == data.getLevel() && top.get(i - 1).getXP() == data.getXP()) {
                 rank = snapshots.get(i - 1).rank();
             }
-            snapshots.add(new Snapshot(data.getId(), data.getName(), Math.max(1, data.getLevel()), data.getXP(), rank, theme, accent));
+            snapshots.add(new Snapshot(data.getId(), data.getName(), Math.max(1, data.getLevel()), data.getXP(), rank, theme, accent, banner));
         }
 
         JDA jda = event.getJDA();
