@@ -7,9 +7,7 @@ import me.mchdf.mcbot.xp.XPCardLoader.Snapshot;
 import me.mchdf.mcbot.xp.XPManager;
 import me.mchdf.mcbot.xp.card.CardData;
 import me.mchdf.mcbot.xp.card.CardTheme;
-import me.mchdf.mcbot.xp.card.LeaderboardRenderer;
 import me.mchdf.mcbot.xp.card.XPCardRenderer;
-import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.container.Container;
@@ -33,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -43,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * {@code /xp}: XP 카드와 리더보드.
+ * {@code /xp}: XP 카드.
  * <p>
  * "카드"는 카드만 보여 주고, "카드 수정"은 나만 보이는 메시지로 카드와 함께 선택 메뉴 · 버튼을 띄워 테마와 강조 색을 바꿉니다.
  * 고르면 미리보기만 바뀌고, "이 테마로 저장"을 눌러야 저장됩니다.
@@ -60,7 +57,6 @@ public class XP extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(XP.class);
     private static final String CARD_FAILED = "XP 카드를 만들지 못했습니다. 잠시 후 다시 시도해주세요.";
-    private static final String RANKING_FAILED = "랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.";
     private static final String EDIT_HINT = "-# 테마와 색은 `/xp`의 **카드 수정**에서 바꿀 수 있어요.";
     private static final String NOT_OWNER = "다른 사람의 카드는 바꿀 수 없어요. `/xp`의 **카드 수정**으로 내 카드를 열어 주세요.";
 
@@ -70,18 +66,10 @@ public class XP extends ListenerAdapter {
     private static final String SAVE_BUTTON = PREFIX + "save:";
     private static final String BACKGROUND_BUTTON = PREFIX + "bg:";
 
-    private static final int RANKING_SIZE = 10;
-    /** 리더보드에서 각자의 테마 카드로 보여 주는 인원 */
-    private static final int RANKING_CARDS = 3;
-
     /** 카드 생성(아바타 다운로드 · DB 조회 · 렌더링)이 다른 이벤트 처리를 막지 않도록 따로 돌린다. */
     private static final ExecutorService CARD_EXECUTOR = daemonPool(2, "xp-card");
-    /** 리더보드는 오래 걸릴 수 있어, 카드 요청이 그 뒤에서 기다리지 않도록 따로 돌린다. */
-    private static final ExecutorService RANKING_EXECUTOR = daemonPool(1, "xp-ranking");
     /** DB에 테마를 저장하는 용도. 카드 그리기가 밀려도 저장은 바로 되도록 따로 둔다. */
     private static final ExecutorService SAVE_EXECUTOR = daemonPool(1, "xp-save");
-    /** 리더보드에 나오는 유저들의 프로필을 한꺼번에 받아 오는 용도 */
-    private static final ExecutorService FETCH_EXECUTOR = daemonPool(4, "xp-fetch");
 
     private static ExecutorService daemonPool(int size, String name) {
         AtomicInteger count = new AtomicInteger();
@@ -99,7 +87,6 @@ public class XP extends ListenerAdapter {
         }
 
         switch (event.getOption("option").getAsString()) {
-            case "xp_ranking" -> showRanking(event);
             case "xp_card" -> showCard(event, false);
             case "xp_card_edit" -> showCard(event, true);
             default -> event.reply("알 수 없는 옵션입니다.").setEphemeral(true).queue();
@@ -239,7 +226,7 @@ public class XP extends ListenerAdapter {
                 .supplyAsync(() -> DsUser.saveCardTheme(user.getId(), theme, accent, savedBanner), SAVE_EXECUTOR)
                 .thenAccept(stored -> {
                     String notice = stored
-                            ? "-# ✅ **" + theme.label + "** 테마를 저장했어요. 리더보드에서도 이 카드로 보여요."
+                            ? "-# ✅ **" + theme.label + "** 테마를 저장했어요."
                             : "-# ⚠️ 지금은 이 테마로 보이지만 저장하지 못했어요. 봇이 재시작하면 원래대로 돌아가요.";
                     CompletableFuture
                             .supplyAsync(() -> renderCard(saved, saved, user, member, notice, true), CARD_EXECUTOR)
@@ -349,84 +336,5 @@ public class XP extends ListenerAdapter {
             children.add(TextDisplay.of("-# 미리보기예요. **이 테마로 저장**을 눌러야 내 카드에 반영돼요."));
         }
         return Container.of(children).withAccentColor(data.accent());
-    }
-
-    // ------------------------------------------------------------------ 리더보드
-
-    public static void showRanking(SlashCommandInteractionEvent event) {
-        // 유저 데이터는 이벤트 스레드에서 읽는다.
-        // 레벨과 XP가 같으면 카드(XPManager.rankOf)와 똑같이 같은 순위를 준다.
-        List<UserData> top = XPManager.topUsers(RANKING_SIZE);
-        List<Snapshot> snapshots = new ArrayList<>();
-        for (int i = 0; i < top.size(); i++) {
-            UserData data = top.get(i);
-            // 4위부터는 한 줄로만 나오므로 테마에 딸린 것(배너 · 최근 7일 XP)을 받아 올 필요가 없다.
-            CardTheme theme = i < RANKING_CARDS ? data.getCardTheme() : CardTheme.DEFAULT;
-            int accent = i < RANKING_CARDS ? data.getCardAccent() : 0;
-            boolean banner = i < RANKING_CARDS && data.isCardBanner();
-            int rank = i + 1;
-            if (i > 0 && top.get(i - 1).getLevel() == data.getLevel() && top.get(i - 1).getXP() == data.getXP()) {
-                rank = snapshots.get(i - 1).rank();
-            }
-            snapshots.add(new Snapshot(data.getId(), data.getName(), Math.max(1, data.getLevel()), data.getXP(), rank, theme, accent, banner));
-        }
-
-        JDA jda = event.getJDA();
-        event.deferReply().queue();
-        CompletableFuture
-                .supplyAsync(() -> renderRanking(jda, snapshots), RANKING_EXECUTOR)
-                .orTimeout(40, TimeUnit.SECONDS)
-                .whenComplete((files, error) -> {
-                    if (error != null || files == null) {
-                        LOGGER.error("XP 리더보드 생성 실패", error);
-                        event.getHook().sendMessage(RANKING_FAILED).queue();
-                        return;
-                    }
-                    // 패널마다 갤러리를 따로 둔다. 한 갤러리에 여러 장을 넣으면 Discord가 격자로 배치한다.
-                    List<MediaGallery> galleries = new ArrayList<>();
-                    for (int i = 0; i < files.size(); i++) {
-                        galleries.add(MediaGallery.of(MediaGalleryItem.fromFile(files.get(i)).withDescription(
-                                "MCBOT XP 리더보드 상위 " + snapshots.size() + "명 (" + (i + 1) + "/" + files.size() + ")")));
-                    }
-                    event.getHook().sendMessageComponents(Container.of(galleries))
-                            .useComponentsV2().setAllowedMentions(List.of()).queue();
-                });
-    }
-
-    /** 리더보드 이미지(위에서 아래로 이어지는 패널들)를 만든다. 이벤트 스레드 밖에서 부른다. 실패하면 null */
-    private static @Nullable List<FileUpload> renderRanking(JDA jda, List<Snapshot> snapshots) {
-        try {
-            // 유저 조회와 프로필 사진 다운로드를 한 명씩 하면 오래 걸리므로 동시에 받는다.
-            List<CompletableFuture<LeaderboardRenderer.Entry>> loading = snapshots.stream()
-                    .map(snapshot -> CompletableFuture.supplyAsync(() -> {
-                        CardData data = XPCardLoader.load(snapshot, retrieveUser(jda, snapshot.userId()), null);
-                        return new LeaderboardRenderer.Entry(snapshot.theme(), data, XPManager.totalXP(snapshot.level(), snapshot.xp()));
-                    }, FETCH_EXECUTOR))
-                    .toList();
-            List<LeaderboardRenderer.Entry> entries = new ArrayList<>();
-            for (CompletableFuture<LeaderboardRenderer.Entry> entry : loading) {
-                entries.add(entry.get(30, TimeUnit.SECONDS));
-            }
-            List<BufferedImage> panels = LeaderboardRenderer.panels("MCBOT XP 리더보드", entries);
-            long now = System.currentTimeMillis();
-            List<FileUpload> files = new ArrayList<>();
-            for (int i = 0; i < panels.size(); i++) {
-                files.add(FileUpload.fromData(XPCardRenderer.png(panels.get(i)), "xp_leaderboard_" + now + "_" + (i + 1) + ".png"));
-            }
-            return files;
-        } catch (Exception e) {
-            LOGGER.error("XP 리더보드 생성 실패", e);
-            return null;
-        }
-    }
-
-    /** Discord에서 유저를 찾는다. 탈퇴했거나 조회에 실패하면 null (저장된 이름만으로 그린다) */
-    private static @Nullable User retrieveUser(JDA jda, String userId) {
-        try {
-            return jda.retrieveUserById(userId).submit().get(5, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            LOGGER.warn("리더보드용 유저 조회 실패: user={} {}", userId, e.toString());
-            return null;
-        }
     }
 }

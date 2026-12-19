@@ -1,6 +1,6 @@
 # XP 카드 글꼴
 
-XP 카드 · 리더보드 이미지를 그릴 때 쓰는 글꼴입니다 (`me.mchdf.mcbot.xp.card.CardFonts`).
+XP 카드 이미지를 그릴 때 쓰는 글꼴입니다 (`me.mchdf.mcbot.xp.card.CardFonts`).
 서버에 설치된 글꼴과 상관없이 같은 모양으로 그리려고 jar에 함께 넣습니다.
 
 | 파일 | 글꼴 | 라이선스 |
