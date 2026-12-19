@@ -63,7 +63,7 @@ public final class BoldCard implements CardPainter {
         Color halo = dark ? Color.BLACK : Color.WHITE;
 
         // 글자와 막대를 따로 그려 둔 뒤, 그 모양을 흐리게 번지게 한 후광을 먼저 깔고 그 위에 올린다.
-        // 리더보드처럼 카드를 줄여 그릴 때도 흐려지지 않도록 실제 픽셀 크기로 그린다.
+        // 카드를 줄여 그릴 때도 흐려지지 않도록 실제 픽셀 크기로 그린다.
         double scale = Math.max(0.1, g.getTransform().getScaleX());
         int width = (int) Math.ceil(CardDraw.WIDTH * scale);
         int height = (int) Math.ceil(CardDraw.HEIGHT * scale);

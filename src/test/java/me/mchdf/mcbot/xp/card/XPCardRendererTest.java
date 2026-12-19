@@ -155,33 +155,6 @@ class XPCardRendererTest {
         assertEquals("0%", data.percentText());
     }
 
-    @Test
-    void leaderboardRendersFromZeroToTenEntries() throws IOException {
-        CardTheme[] themes = CardTheme.values();
-        String[] names = {"별빛고양이", "새벽라떼", "하늘고래", "달토끼", "구름빵", "밤하늘", "솜사탕", "은하수", "Very Long Display Name 아주아주 긴 이름입니다 끝 Very Long Display Name", "Zed"};
-        for (int count = 0; count <= 10; count++) {
-            List<LeaderboardRenderer.Entry> entries = new ArrayList<>();
-            for (int i = 0; i < count; i++) {
-                CardTheme theme = i == 0 ? CardTheme.BOLD : i == 1 ? CardTheme.RING : i == 2 ? CardTheme.HERO : themes[i % themes.length];
-                int level = 31 - i * 3;
-                CardData card = new CardData(names[i], i % 4 == 3 ? null : "user" + i, level, 1480 - i * 120, level * 300,
-                        i + 1, theme.accent(0), i % 2 == 1 ? avatar() : null, null, WEEK, 5);
-                entries.add(new LeaderboardRenderer.Entry(theme, card, 150L * level * (level - 1) + card.xp()));
-            }
-            List<BufferedImage> panels = LeaderboardRenderer.panels("MCBOT XP 리더보드", entries);
-            assertEquals(count <= 1 ? 1 : count <= 3 ? 2 : 3, panels.size(), "count=" + count);
-            for (int i = 0; i < panels.size(); i++) {
-                BufferedImage panel = panels.get(i);
-                assertEquals(1234, panel.getWidth());
-                // Discord가 폭을 줄이지 않도록 모든 패널이 가로로 충분히 넓어야 한다.
-                assertTrue(panel.getWidth() >= panel.getHeight() * 2, "count=" + count + " panel=" + i);
-                if (count == 0 || count == 2 || count == 10) {
-                    save(panel, "leaderboard-" + count + "-" + (i + 1));
-                }
-            }
-        }
-    }
-
     private static void save(BufferedImage image, String name) throws IOException {
         String dir = System.getenv("CARD_PREVIEW_DIR");
         if (dir == null || dir.isBlank()) {

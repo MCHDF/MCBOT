@@ -98,7 +98,6 @@ public class SlashCommandBot {
                 Commands.slash("about", "MCBOT에 대해 알고싶으신가요?"),
                 Commands.slash("xp", "MCBOT XP Service")
                         .addOptions(new OptionData(OptionType.STRING, "option", "옵션을 선택해주세요!")
-                                .addChoice("랭킹", "xp_ranking")
                                 .addChoice("카드", "xp_card")
                                 .addChoice("카드 수정", "xp_card_edit")
                                 .setRequired(true)),
