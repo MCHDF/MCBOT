@@ -11,7 +11,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
-/** 2 · 볼드 블록. 프로필 배너가 있으면 흐리게 깔아 배경으로 씁니다. */
+/** 2 · 볼드 블록. 배경은 두 가지: 프로필 배너가 있으면 흐리게 깐 배너, 없으면 강조 색 단색. */
 public final class BoldCard implements CardPainter {
 
     private static final Color INK = CardDraw.hex("#111111");
@@ -23,8 +23,6 @@ public final class BoldCard implements CardPainter {
     private static final Style LEVEL = new Style(Family.GROTESK, 700, 150, -0.05f);
     private static final Style INITIAL = new Style(Family.GROTESK, 900, 44);
 
-    /** 배너 위에 덮는 강조 색의 불투명도. 어두운 배너에서도 검은 글자가 읽히게 합니다. */
-    private static final double BANNER_TINT = 0.55;
     private static final int BANNER_BLUR = 6;
 
     @Override
@@ -93,7 +91,6 @@ public final class BoldCard implements CardPainter {
         }
         BufferedImage banner = CardDraw.blur(CardDraw.cover(data.banner(), CardDraw.WIDTH, CardDraw.HEIGHT), BANNER_BLUR);
         g.drawImage(banner, 0, 0, null);
-        CardDraw.fillRect(g, 0, 0, CardDraw.WIDTH, CardDraw.HEIGHT, CardDraw.alpha(accent, BANNER_TINT));
     }
 
     /** {@code maxWidth}에 들어갈 때까지 글자 크기를 줄입니다. */
