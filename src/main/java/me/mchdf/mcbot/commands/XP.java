@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * {@code /xp}: XP 카드와 리더보드.
  * <p>
- * 카드 아래의 선택 메뉴 · 버튼으로 카드 주인이 테마와 강조 색을 바꿉니다.
+ * "카드"는 카드만 보여 주고, "카드 수정"은 나만 보이는 메시지로 카드와 함께 선택 메뉴 · 버튼을 띄워 테마와 강조 색을 바꿉니다.
  * 고르면 미리보기만 바뀌고, "이 테마로 저장"을 눌러야 저장됩니다.
  * 지금 보여 주는 테마와 색은 버튼 ID에 담으므로 봇이 재시작해도 예전 카드의 버튼이 그대로 동작합니다.
  * <ul>
@@ -60,7 +60,8 @@ public class XP extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(XP.class);
     private static final String CARD_FAILED = "XP 카드를 만들지 못했습니다. 잠시 후 다시 시도해주세요.";
     private static final String RANKING_FAILED = "랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.";
-    private static final String NOT_OWNER = "다른 사람의 카드는 바꿀 수 없어요. `/xp`로 내 카드를 열어 주세요.";
+    private static final String EDIT_HINT = "-# 테마와 색은 `/xp`의 **카드 수정**에서 바꿀 수 있어요.";
+    private static final String NOT_OWNER = "다른 사람의 카드는 바꿀 수 없어요. `/xp`의 **카드 수정**으로 내 카드를 열어 주세요.";
 
     private static final String PREFIX = "xpcard:";
     private static final String THEME_MENU = PREFIX + "theme:";
@@ -98,7 +99,8 @@ public class XP extends ListenerAdapter {
 
         switch (event.getOption("option").getAsString()) {
             case "xp_ranking" -> showRanking(event);
-            case "xp_card" -> showCard(event);
+            case "xp_card" -> showCard(event, false);
+            case "xp_card_edit" -> showCard(event, true);
             default -> event.reply("알 수 없는 옵션입니다.").setEphemeral(true).queue();
         }
     }
@@ -117,16 +119,19 @@ public class XP extends ListenerAdapter {
                 XPManager.rankOf(level, data.getXP()), data.getCardTheme(), data.getCardAccent(), data.isCardBanner());
     }
 
-    private static void showCard(SlashCommandInteractionEvent event) {
+    /**
+     * @param editable true면 테마를 바꾸는 메뉴 · 버튼을 함께 보여 준다. 미리보기가 채널에 쌓이지 않도록 나만 보이는 메시지로 보낸다.
+     */
+    private static void showCard(SlashCommandInteractionEvent event, boolean editable) {
         User user = event.getUser();
         // DM에서는 멤버가 없다. 그때는 전역 이름과 전역 프로필 사진을 쓴다.
         Member member = event.getMember();
         Snapshot saved = snapshot(user);
 
         // 아바타 다운로드와 이미지 생성이 3초를 넘길 수 있어 먼저 응답을 예약한다.
-        event.deferReply().queue();
+        event.deferReply(editable).queue();
         CompletableFuture
-                .supplyAsync(() -> renderCard(saved, saved, user, member, null), CARD_EXECUTOR)
+                .supplyAsync(() -> renderCard(saved, saved, user, member, null, editable), CARD_EXECUTOR)
                 .orTimeout(20, TimeUnit.SECONDS)
                 .whenComplete((card, error) -> {
                     if (error != null || card == null) {
@@ -236,7 +241,7 @@ public class XP extends ListenerAdapter {
                             ? "-# ✅ **" + theme.label + "** 테마를 저장했어요. 리더보드에서도 이 카드로 보여요."
                             : "-# ⚠️ 지금은 이 테마로 보이지만 저장하지 못했어요. 봇이 재시작하면 원래대로 돌아가요.";
                     CompletableFuture
-                            .supplyAsync(() -> renderCard(saved, saved, user, member, notice), CARD_EXECUTOR)
+                            .supplyAsync(() -> renderCard(saved, saved, user, member, notice, true), CARD_EXECUTOR)
                             .orTimeout(20, TimeUnit.SECONDS)
                             .whenComplete((card, error) -> {
                                 if (error == null && card != null) {
@@ -260,7 +265,7 @@ public class XP extends ListenerAdapter {
         Member member = event.getMember();
         event.deferEdit().queue();
         CompletableFuture
-                .supplyAsync(() -> renderCard(saved, shown, user, member, notice), CARD_EXECUTOR)
+                .supplyAsync(() -> renderCard(saved, shown, user, member, notice, true), CARD_EXECUTOR)
                 .orTimeout(20, TimeUnit.SECONDS)
                 .whenComplete((card, error) -> finishUpdate(event, user, card, error));
     }
@@ -280,9 +285,11 @@ public class XP extends ListenerAdapter {
      *
      * @param saved 저장된 상태 (저장 버튼을 누를 수 있는지 판단)
      * @param shown 지금 보여 줄 상태 (미리보기면 saved와 테마 · 색이 다름)
+     * @param editable 테마를 바꾸는 메뉴 · 버튼을 붙일지
      * @return 실패하면 null
      */
-    private static @Nullable RenderedCard renderCard(Snapshot saved, Snapshot shown, User user, @Nullable Member member, @Nullable String notice) {
+    private static @Nullable RenderedCard renderCard(Snapshot saved, Snapshot shown, User user, @Nullable Member member,
+                                                     @Nullable String notice, boolean editable) {
         try {
             CardData data = XPCardLoader.load(shown, user, member);
             byte[] png = XPCardRenderer.png(XPCardRenderer.card(shown.theme(), data));
@@ -290,15 +297,24 @@ public class XP extends ListenerAdapter {
             FileUpload file = FileUpload.fromData(png, "xp_card_" + shown.userId() + "_" + System.currentTimeMillis() + ".png");
             boolean isSaved = saved.theme() == shown.theme() && saved.accent() == shown.accent()
                     && (!shown.theme().usesBanner || saved.banner() == shown.banner());
-            return new RenderedCard(cardMessage(shown, data, file, isSaved, notice));
+            return new RenderedCard(cardMessage(shown, data, file, isSaved, notice, editable));
         } catch (Exception e) {
             LOGGER.error("XP 카드 생성 실패: user={}", shown.userId(), e);
             return null;
         }
     }
 
-    private static Container cardMessage(Snapshot shown, CardData data, FileUpload file, boolean isSaved, @Nullable String notice) {
+    private static Container cardMessage(Snapshot shown, CardData data, FileUpload file, boolean isSaved,
+                                         @Nullable String notice, boolean editable) {
         CardTheme theme = shown.theme();
+        if (!editable) {
+            return Container.of(
+                    TextDisplay.of("### " + MarkdownSanitizer.escape(data.displayName()) + " · LV." + data.level()),
+                    MediaGallery.of(MediaGalleryItem.fromFile(file)
+                            .withDescription(data.displayName() + "의 XP 카드: 레벨 " + data.level() + ", 순위 " + data.rankText())),
+                    TextDisplay.of(EDIT_HINT)
+            ).withAccentColor(data.accent());
+        }
         String state = shown.userId() + ":" + theme.key + ":" + shown.accent() + ":" + (shown.banner() ? 1 : 0);
 
         StringSelectMenu.Builder menu = StringSelectMenu.create(THEME_MENU + shown.userId())
