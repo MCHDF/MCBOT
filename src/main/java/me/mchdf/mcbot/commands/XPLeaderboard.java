@@ -230,9 +230,11 @@ public class XPLeaderboard extends ListenerAdapter {
                 int position = i + 1;
                 loading.add(CompletableFuture.supplyAsync(() -> load(jda, entry, asCard, now + "_" + position), FETCH_EXECUTOR));
             }
+            // 한 명씩이 아니라 전체에 마감을 둔다. 부른 쪽의 제한 시간(40초)보다 먼저 끝나야 이 스레드가 다음 요청을 받을 수 있다.
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(35);
             List<Loaded> loaded = new ArrayList<>();
             for (CompletableFuture<Loaded> entry : loading) {
-                loaded.add(entry.get(30, TimeUnit.SECONDS));
+                loaded.add(entry.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS));
             }
             return message(period, shownPage, pages, ranked, loaded, cards, viewerId);
         } catch (Exception e) {
