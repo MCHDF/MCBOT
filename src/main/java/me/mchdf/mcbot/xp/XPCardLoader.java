@@ -27,12 +27,13 @@ public final class XPCardLoader {
     /**
      * 이벤트 스레드에서 읽어 둔 유저 값. 유저 데이터는 스레드에 안전하지 않으므로 값만 복사해 넘깁니다.
      *
-     * @param name DB에 저장된 사용자명 (Discord에서 유저를 찾지 못했을 때 표시)
+     * @param name   DB에 저장된 사용자명 (Discord에서 유저를 찾지 못했을 때 표시)
+     * @param banner 프로필 배너를 배경으로 쓸지 (배너를 쓰는 테마에서만 의미가 있음)
      */
-    public record Snapshot(String userId, String name, int level, int xp, int rank, CardTheme theme, int accent) {
+    public record Snapshot(String userId, String name, int level, int xp, int rank, CardTheme theme, int accent, boolean banner) {
 
-        public Snapshot withCard(CardTheme newTheme, int newAccent) {
-            return new Snapshot(userId, name, level, xp, rank, newTheme, newTheme.validAccent(newAccent));
+        public Snapshot withCard(CardTheme newTheme, int newAccent, boolean newBanner) {
+            return new Snapshot(userId, name, level, xp, rank, newTheme, newTheme.validAccent(newAccent), newBanner);
         }
     }
 
@@ -56,7 +57,7 @@ public final class XPCardLoader {
             avatar = download(member != null
                     ? member.getEffectiveAvatar(ImageFormat.PNG)
                     : user.getEffectiveAvatar(ImageFormat.PNG), 256, "아바타", snapshot.userId());
-            if (snapshot.theme() == CardTheme.BOLD) {
+            if (snapshot.theme().usesBanner && snapshot.banner()) {
                 banner = banner(user);
             }
         }

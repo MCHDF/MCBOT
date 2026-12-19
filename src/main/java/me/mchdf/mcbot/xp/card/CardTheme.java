@@ -53,6 +53,8 @@ public enum CardTheme {
     public final String description;
     /** 카드 모서리 반지름 (px) */
     public final int radius;
+    /** 프로필 배너를 배경으로 쓸 수 있는 테마인지 */
+    public final boolean usesBanner;
     final CardPainter painter;
     private final List<Color> accents;
 
@@ -62,6 +64,7 @@ public enum CardTheme {
         this.description = description;
         this.radius = radius;
         this.painter = painter;
+        this.usesBanner = "bold".equals(key);
         this.accents = List.of(accents).stream().map(Color::decode).toList();
     }
 
