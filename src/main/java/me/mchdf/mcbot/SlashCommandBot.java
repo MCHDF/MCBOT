@@ -100,6 +100,7 @@ public class SlashCommandBot {
                         .addOptions(new OptionData(OptionType.STRING, "option", "옵션을 선택해주세요!")
                                 .addChoice("랭킹", "xp_ranking")
                                 .addChoice("카드", "xp_card")
+                                .addChoice("카드 수정", "xp_card_edit")
                                 .setRequired(true)),
                 Commands.slash("rps", "미니게임 - 가위바위보")
         );
