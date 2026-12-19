@@ -32,6 +32,12 @@ public final class XPHistory {
     /** 아직 DB에 더하지 않은 XP: 유저 ID → 날짜 → XP */
     private static final Map<String, Map<LocalDate, Integer>> PENDING = new HashMap<>();
 
+    /**
+     * 저장({@link #flush})을 한 번에 하나만 돌리고, 저장 중에는 조회({@link #recent})를 기다리게 한다.
+     * 종료 훅의 저장이 타이머의 저장과 겹치면, 타이머가 꺼내 간 기록이 커밋되기 전에 프로세스가 끝나 사라질 수 있다.
+     */
+    private static final Object FLUSH_LOCK = new Object();
+
     private XPHistory() {
     }
 
@@ -82,6 +88,12 @@ public final class XPHistory {
      * @return 저장에 성공했거나 저장할 것이 없으면 true
      */
     public static boolean flush() {
+        synchronized (FLUSH_LOCK) {
+            return flushLocked();
+        }
+    }
+
+    private static boolean flushLocked() {
         Map<String, Map<LocalDate, Integer>> drained = drain();
         if (drained.isEmpty()) {
             return true;
@@ -93,6 +105,7 @@ public final class XPHistory {
         ) {
             // 일부만 들어간 뒤 실패하면 다시 넣을 때 두 번 더해지므로 한 트랜잭션으로 묶는다.
             connection.setAutoCommit(false);
+            boolean committed = false;
             try {
                 for (Map.Entry<String, Map<LocalDate, Integer>> user : drained.entrySet()) {
                     for (Map.Entry<LocalDate, Integer> day : user.getValue().entrySet()) {
@@ -104,11 +117,19 @@ public final class XPHistory {
                 }
                 statement.executeBatch();
                 connection.commit();
+                committed = true;
             } catch (Exception e) {
                 connection.rollback();
                 throw e;
             } finally {
-                connection.setAutoCommit(true);
+                try {
+                    connection.setAutoCommit(true);
+                } catch (Exception e) {
+                    // 커밋은 이미 끝났다. 여기서 실패했다고 기록을 다시 넣으면 두 번 더해지므로 넘어간다.
+                    if (!committed) {
+                        LOGGER.warn("일별 XP 기록 저장 후 연결 정리 실패: {}", e.toString());
+                    }
+                }
             }
             return true;
         } catch (Exception e) {
@@ -124,6 +145,13 @@ public final class XPHistory {
      * @return 길이 7의 배열. 기록을 읽지 못하면 null
      */
     public static @Nullable int[] recent(String userId) {
+        // 저장이 기록을 꺼낸 뒤 커밋하기 전에는 그 XP가 DB에도 메모리에도 없으므로, 저장이 끝난 뒤에 읽는다.
+        synchronized (FLUSH_LOCK) {
+            return recentLocked(userId);
+        }
+    }
+
+    private static @Nullable int[] recentLocked(String userId) {
         LocalDate today = today();
         LocalDate oldest = today.minusDays(DAYS - 1);
         int[] result = new int[DAYS];

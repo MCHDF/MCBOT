@@ -71,6 +71,10 @@ public class XP extends ListenerAdapter {
 
     /** 카드 생성(아바타 다운로드 · DB 조회 · 렌더링)이 다른 이벤트 처리를 막지 않도록 따로 돌린다. */
     private static final ExecutorService CARD_EXECUTOR = daemonPool(2, "xp-card");
+    /** 리더보드는 오래 걸릴 수 있어, 카드 요청이 그 뒤에서 기다리지 않도록 따로 돌린다. */
+    private static final ExecutorService RANKING_EXECUTOR = daemonPool(1, "xp-ranking");
+    /** DB에 테마를 저장하는 용도. 카드 그리기가 밀려도 저장은 바로 되도록 따로 둔다. */
+    private static final ExecutorService SAVE_EXECUTOR = daemonPool(1, "xp-save");
     /** 리더보드에 나오는 유저들의 프로필을 한꺼번에 받아 오는 용도 */
     private static final ExecutorService FETCH_EXECUTOR = daemonPool(4, "xp-fetch");
 
@@ -200,17 +204,33 @@ public class XP extends ListenerAdapter {
         XPManager.userData(user).setCard(theme, accent);
         Snapshot saved = snapshot(user);
 
+        Member member = event.getMember();
         event.deferEdit().queue();
+        // 저장과 카드 그리기를 나눈다: 카드를 다시 그리지 못해도 저장 결과는 그대로 알려 준다.
         CompletableFuture
-                .supplyAsync(() -> {
-                    boolean stored = DsUser.saveCardTheme(user.getId(), theme, accent);
+                .supplyAsync(() -> DsUser.saveCardTheme(user.getId(), theme, accent), SAVE_EXECUTOR)
+                .thenAccept(stored -> {
                     String notice = stored
                             ? "-# ✅ **" + theme.label + "** 테마를 저장했어요. 리더보드에서도 이 카드로 보여요."
                             : "-# ⚠️ 지금은 이 테마로 보이지만 저장하지 못했어요. 봇이 재시작하면 원래대로 돌아가요.";
-                    return renderCard(saved, saved, user, event.getMember(), notice);
-                }, CARD_EXECUTOR)
-                .orTimeout(20, TimeUnit.SECONDS)
-                .whenComplete((card, error) -> finishUpdate(event, user, card, error));
+                    CompletableFuture
+                            .supplyAsync(() -> renderCard(saved, saved, user, member, notice), CARD_EXECUTOR)
+                            .orTimeout(20, TimeUnit.SECONDS)
+                            .whenComplete((card, error) -> {
+                                if (error == null && card != null) {
+                                    finishUpdate(event, user, card, null);
+                                    return;
+                                }
+                                LOGGER.error("저장 후 XP 카드 다시 그리기 실패: user={}", user.getId(), error);
+                                event.getHook().sendMessage(notice.substring("-# ".length())
+                                        + "\n카드를 다시 그리지는 못했어요. `/xp`로 다시 열어 주세요.").setEphemeral(true).queue();
+                            });
+                })
+                .exceptionally(error -> {
+                    LOGGER.error("XP 카드 테마 저장 실패: user={}", user.getId(), error);
+                    event.getHook().sendMessage(CARD_FAILED).setEphemeral(true).queue();
+                    return null;
+                });
     }
 
     private static void update(GenericComponentInteractionCreateEvent event, Snapshot saved, Snapshot shown, @Nullable String notice) {
@@ -287,7 +307,8 @@ public class XP extends ListenerAdapter {
     // ------------------------------------------------------------------ 리더보드
 
     public static void showRanking(SlashCommandInteractionEvent event) {
-        // 유저 데이터는 이벤트 스레드에서 읽는다. 순위는 목록 순서대로 1위부터 매긴다.
+        // 유저 데이터는 이벤트 스레드에서 읽는다.
+        // 레벨과 XP가 같으면 카드(XPManager.rankOf)와 똑같이 같은 순위를 준다.
         List<UserData> top = XPManager.topUsers(RANKING_SIZE);
         List<Snapshot> snapshots = new ArrayList<>();
         for (int i = 0; i < top.size(); i++) {
@@ -295,13 +316,17 @@ public class XP extends ListenerAdapter {
             // 4위부터는 한 줄로만 나오므로 테마에 딸린 것(배너 · 최근 7일 XP)을 받아 올 필요가 없다.
             CardTheme theme = i < RANKING_CARDS ? data.getCardTheme() : CardTheme.DEFAULT;
             int accent = i < RANKING_CARDS ? data.getCardAccent() : 0;
-            snapshots.add(new Snapshot(data.getId(), data.getName(), Math.max(1, data.getLevel()), data.getXP(), i + 1, theme, accent));
+            int rank = i + 1;
+            if (i > 0 && top.get(i - 1).getLevel() == data.getLevel() && top.get(i - 1).getXP() == data.getXP()) {
+                rank = snapshots.get(i - 1).rank();
+            }
+            snapshots.add(new Snapshot(data.getId(), data.getName(), Math.max(1, data.getLevel()), data.getXP(), rank, theme, accent));
         }
 
         JDA jda = event.getJDA();
         event.deferReply().queue();
         CompletableFuture
-                .supplyAsync(() -> renderRanking(jda, snapshots), CARD_EXECUTOR)
+                .supplyAsync(() -> renderRanking(jda, snapshots), RANKING_EXECUTOR)
                 .orTimeout(40, TimeUnit.SECONDS)
                 .whenComplete((file, error) -> {
                     if (error != null || file == null) {
