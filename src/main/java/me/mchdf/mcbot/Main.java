@@ -74,6 +74,7 @@ public final class Main extends ListenerAdapter {
                 .addEventListeners(
                         new Love(),
                         new XP(),
+                        new XPLeaderboard(),
                         new RSP(),
                         new Dice(),
                         new Counting(),

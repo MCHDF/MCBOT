@@ -16,7 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 날짜별로 얻은 XP 기록 ({@code xp_daily}). "주간 활동" 카드 테마의 최근 7일 그래프에 씁니다.
+ * 날짜별로 얻은 XP 기록 ({@code xp_daily}). "주간 활동" 카드 테마의 최근 7일 그래프와 리더보드의 기간별 순위에 씁니다.
  * <p>
  * 메시지마다 DB에 쓰지 않도록 메모리에 모아 두었다가 유저 데이터를 저장할 때({@link #flush}) 함께 더합니다.
  * 이벤트 스레드(기록)와 저장 타이머 · 카드 스레드(조회)가 같이 쓰므로 모든 접근을 동기화합니다.
@@ -137,6 +137,45 @@ public final class XPHistory {
             restore(drained, today());
             return false;
         }
+    }
+
+    /**
+     * {@code from}부터 오늘까지 유저마다 얻은 XP 합계 (유저 ID → XP). DB 조회가 필요하므로 이벤트 스레드 밖에서 부릅니다.
+     * 그 기간에 XP를 얻지 않은 유저는 들어 있지 않습니다.
+     *
+     * @return 기록을 읽지 못하면 null
+     */
+    public static @Nullable Map<String, Long> totalsSince(LocalDate from) {
+        // recent와 같은 이유로 저장이 끝난 뒤에 읽는다.
+        synchronized (FLUSH_LOCK) {
+            Map<String, Long> totals = new HashMap<>();
+            try (
+                    Connection connection = SQLDataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement(
+                            "SELECT user_id, SUM(xp) AS total FROM xp_daily WHERE day >= ? GROUP BY user_id")
+            ) {
+                statement.setDate(1, Date.valueOf(from));
+                try (ResultSet rs = statement.executeQuery()) {
+                    while (rs.next()) {
+                        totals.put(rs.getString("user_id"), rs.getLong("total"));
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.warn("기간별 XP 합계 조회 실패: from={} {}", from, e.toString());
+                return null;
+            }
+            addPending(totals, from);
+            return totals;
+        }
+    }
+
+    /** 아직 DB에 더하지 않은 XP 중 {@code from} 이후의 것을 합계에 더합니다. */
+    static synchronized void addPending(Map<String, Long> totals, LocalDate from) {
+        PENDING.forEach((userId, days) -> days.forEach((day, amount) -> {
+            if (!day.isBefore(from)) {
+                totals.merge(userId, (long) amount, Long::sum);
+            }
+        }));
     }
 
     /**
