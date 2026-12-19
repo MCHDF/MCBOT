@@ -33,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -375,20 +376,25 @@ public class XP extends ListenerAdapter {
         CompletableFuture
                 .supplyAsync(() -> renderRanking(jda, snapshots), RANKING_EXECUTOR)
                 .orTimeout(40, TimeUnit.SECONDS)
-                .whenComplete((file, error) -> {
-                    if (error != null || file == null) {
+                .whenComplete((files, error) -> {
+                    if (error != null || files == null) {
                         LOGGER.error("XP 리더보드 생성 실패", error);
                         event.getHook().sendMessage(RANKING_FAILED).queue();
                         return;
                     }
-                    event.getHook().sendMessageComponents(Container.of(MediaGallery.of(
-                                    MediaGalleryItem.fromFile(file).withDescription("MCBOT XP 리더보드 상위 " + snapshots.size() + "명"))))
+                    // 패널마다 갤러리를 따로 둔다. 한 갤러리에 여러 장을 넣으면 Discord가 격자로 배치한다.
+                    List<MediaGallery> galleries = new ArrayList<>();
+                    for (int i = 0; i < files.size(); i++) {
+                        galleries.add(MediaGallery.of(MediaGalleryItem.fromFile(files.get(i)).withDescription(
+                                "MCBOT XP 리더보드 상위 " + snapshots.size() + "명 (" + (i + 1) + "/" + files.size() + ")")));
+                    }
+                    event.getHook().sendMessageComponents(Container.of(galleries))
                             .useComponentsV2().setAllowedMentions(List.of()).queue();
                 });
     }
 
-    /** 리더보드 이미지를 만든다. 이벤트 스레드 밖에서 부른다. 실패하면 null */
-    private static @Nullable FileUpload renderRanking(JDA jda, List<Snapshot> snapshots) {
+    /** 리더보드 이미지(위에서 아래로 이어지는 패널들)를 만든다. 이벤트 스레드 밖에서 부른다. 실패하면 null */
+    private static @Nullable List<FileUpload> renderRanking(JDA jda, List<Snapshot> snapshots) {
         try {
             // 유저 조회와 프로필 사진 다운로드를 한 명씩 하면 오래 걸리므로 동시에 받는다.
             List<CompletableFuture<LeaderboardRenderer.Entry>> loading = snapshots.stream()
@@ -401,8 +407,13 @@ public class XP extends ListenerAdapter {
             for (CompletableFuture<LeaderboardRenderer.Entry> entry : loading) {
                 entries.add(entry.get(30, TimeUnit.SECONDS));
             }
-            byte[] png = XPCardRenderer.png(LeaderboardRenderer.render("MCBOT XP 리더보드", entries));
-            return FileUpload.fromData(png, "xp_leaderboard_" + System.currentTimeMillis() + ".png");
+            List<BufferedImage> panels = LeaderboardRenderer.panels("MCBOT XP 리더보드", entries);
+            long now = System.currentTimeMillis();
+            List<FileUpload> files = new ArrayList<>();
+            for (int i = 0; i < panels.size(); i++) {
+                files.add(FileUpload.fromData(XPCardRenderer.png(panels.get(i)), "xp_leaderboard_" + now + "_" + (i + 1) + ".png"));
+            }
+            return files;
         } catch (Exception e) {
             LOGGER.error("XP 리더보드 생성 실패", e);
             return null;

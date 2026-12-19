@@ -6,6 +6,7 @@ import me.mchdf.mcbot.xp.card.CardText.Style;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -13,6 +14,7 @@ import java.util.List;
  * <p>
  * 1 · 2 · 3위는 각자 고른 테마의 XP 카드를 점점 작게(역계단) 그리고 오른쪽에 순위 칸을 둡니다.
  * 4위부터는 한 줄짜리 목록으로 그립니다.
+ * Discord에서 메시지 폭에 꽉 차게 보이도록 가로로 넓은 패널 여러 장으로 나눠 그립니다.
  */
 public final class LeaderboardRenderer {
 
@@ -34,6 +36,8 @@ public final class LeaderboardRenderer {
     private static final int CARD_GAP = 14;
     private static final int ROW_HEIGHT = 56;
     private static final int ROW_GAP = 8;
+    /** 패널의 가로세로 비율 하한. Discord는 이미지 높이를 약 350px로 제한해, 이보다 세로로 길면 폭이 줄어든다. */
+    private static final double MIN_ASPECT = 2.0;
     /** 1 · 2 · 3위 카드의 크기 비율 */
     private static final double[] CARD_SCALES = {1.0, 0.88, 0.76};
 
@@ -61,76 +65,108 @@ public final class LeaderboardRenderer {
     private LeaderboardRenderer() {
     }
 
+    /** 패널에 세로로 쌓는 한 덩어리 (제목 줄, 카드 한 장, 4위부터의 목록) */
+    private record Block(int height, int gapBefore, Painter painter) {
+    }
+
+    private interface Painter {
+        void paint(Graphics2D g, float top);
+    }
+
     /**
+     * 리더보드를 위에서 아래로 이어 붙일 패널 여러 장으로 그립니다.
+     * <p>
+     * Discord는 세로로 긴 이미지를 높이에 맞춰 줄여서 보여 주므로, 한 장으로 그리면 메시지 폭을 다 쓰지 못합니다.
+     * 패널마다 가로세로 비율을 {@link #MIN_ASPECT} 이상으로 지켜 모두 메시지 폭에 꽉 차게 합니다.
+     *
      * @param title   왼쪽 위 제목
      * @param entries 순위 순서대로 (1위부터)
+     * @return 패널들 (모두 폭 {@link #WIDTH}, 한 장 이상)
      */
-    public static BufferedImage render(String title, List<Entry> entries) {
+    public static List<BufferedImage> panels(String title, List<Entry> entries) {
         int cards = Math.min(CARD_SCALES.length, entries.size());
-        int rows = entries.size() - cards;
 
-        int height = PADDING + HEADER_HEIGHT;
-        if (cards > 0) {
-            height += SECTION_GAP;
-            for (int i = 0; i < cards; i++) {
-                height += (int) Math.round(CardDraw.HEIGHT * CARD_SCALES[i]) + (i > 0 ? CARD_GAP : 0);
-            }
-        }
-        if (rows > 0) {
-            height += SECTION_GAP + rows * ROW_HEIGHT + (rows - 1) * ROW_GAP;
-        }
+        List<Block> blocks = new ArrayList<>();
+        blocks.add(new Block(HEADER_HEIGHT, 0, (g, top) -> header(g, title, entries.size(), top)));
         if (entries.isEmpty()) {
-            height += SECTION_GAP + ROW_HEIGHT;
+            blocks.add(new Block(ROW_HEIGHT, SECTION_GAP, (g, top) -> CardText.drawCentered(g, "아직 순위에 오른 유저가 없어요",
+                    PADDING, top, WIDTH - PADDING * 2, ROW_HEIGHT, EMPTY, MUTED)));
         }
-        height += PADDING;
-
-        BufferedImage content = new BufferedImage(WIDTH, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = content.createGraphics();
-        try {
-            CardDraw.quality(g);
-            // 모서리를 매끄럽게: 둥근 바탕을 먼저 그리고 나머지는 그 안쪽에만 그린다.
-            CardDraw.fillRound(g, 0, 0, WIDTH, height, RADIUS, BACKGROUND);
-
-            float y = PADDING;
-            float subtitleWidth = CardText.width(g, "TOP " + entries.size(), SUBTITLE);
-            float subtitleHeight = CardText.lineHeightPx(g, SUBTITLE, CardText.NORMAL);
-            String shownTitle = CardText.ellipsize(g, title, TITLE, WIDTH - PADDING * 2 - subtitleWidth - 24);
-            CardText.draw(g, shownTitle, PADDING, y + (HEADER_HEIGHT - 34 * 1.2f) / 2f, 1.2f, TITLE, TEXT);
-            if (!entries.isEmpty()) {
-                CardText.drawRight(g, "TOP " + entries.size(), WIDTH - PADDING, y + (HEADER_HEIGHT - subtitleHeight) / 2f,
-                        CardText.NORMAL, SUBTITLE, MUTED);
-            }
-            y += HEADER_HEIGHT;
-
-            if (entries.isEmpty()) {
-                y += SECTION_GAP;
-                CardText.drawCentered(g, "아직 순위에 오른 유저가 없어요", PADDING, y, WIDTH - PADDING * 2, ROW_HEIGHT, EMPTY, MUTED);
-                return content;
-            }
-
-            y += SECTION_GAP;
-            for (int i = 0; i < cards; i++) {
-                if (i > 0) {
-                    y += CARD_GAP;
-                }
-                Entry entry = entries.get(i);
-                BufferedImage card = XPCardRenderer.card(entry.theme(), entry.card(), CARD_SCALES[i]);
-                g.drawImage(card, PADDING, Math.round(y), null);
-                side(g, entries, i, y, card.getHeight());
-                y += card.getHeight();
-            }
-
-            if (rows > 0) {
-                y += SECTION_GAP;
+        for (int i = 0; i < cards; i++) {
+            int index = i;
+            int cardHeight = (int) Math.round(CardDraw.HEIGHT * CARD_SCALES[i]);
+            blocks.add(new Block(cardHeight, i == 0 ? SECTION_GAP : CARD_GAP, (g, top) -> {
+                Entry entry = entries.get(index);
+                BufferedImage card = XPCardRenderer.card(entry.theme(), entry.card(), CARD_SCALES[index]);
+                g.drawImage(card, PADDING, Math.round(top), null);
+                side(g, entries, index, top, card.getHeight());
+            }));
+        }
+        int rows = entries.size() - cards;
+        if (rows > 0) {
+            blocks.add(new Block(rows * ROW_HEIGHT + (rows - 1) * ROW_GAP, SECTION_GAP, (g, top) -> {
+                float y = top;
                 for (int i = cards; i < entries.size(); i++) {
                     row(g, entries.get(i), y);
                     y += ROW_HEIGHT + ROW_GAP;
                 }
+            }));
+        }
+
+        // 위에서부터 패널에 채우고, 비율을 못 지키게 되면 다음 패널로 넘긴다. 제목 줄은 항상 다음 덩어리와 같은 패널에 둔다.
+        int maxHeight = (int) (WIDTH / MIN_ASPECT);
+        List<BufferedImage> panels = new ArrayList<>();
+        List<Block> current = new ArrayList<>();
+        int height = PADDING * 2;
+        for (int i = 0; i < blocks.size(); i++) {
+            Block block = blocks.get(i);
+            boolean keepWithHeader = i == 1;
+            int added = block.height() + (current.isEmpty() ? 0 : block.gapBefore());
+            if (!current.isEmpty() && !keepWithHeader && height + added > maxHeight) {
+                panels.add(panel(current, height));
+                current = new ArrayList<>();
+                height = PADDING * 2;
+                added = block.height();
+            }
+            current.add(block);
+            height += added;
+        }
+        panels.add(panel(current, height));
+        return panels;
+    }
+
+    private static BufferedImage panel(List<Block> blocks, int height) {
+        BufferedImage image = new BufferedImage(WIDTH, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            CardDraw.quality(g);
+            // 모서리를 매끄럽게: 둥근 바탕을 먼저 그리고 나머지는 그 안쪽에만 그린다.
+            CardDraw.fillRound(g, 0, 0, WIDTH, height, RADIUS, BACKGROUND);
+            float y = PADDING;
+            for (int i = 0; i < blocks.size(); i++) {
+                Block block = blocks.get(i);
+                if (i > 0) {
+                    y += block.gapBefore();
+                }
+                block.painter().paint(g, y);
+                y += block.height();
             }
         } finally {
             g.dispose();
         }
-        return content;
+        return image;
+    }
+
+    /** 제목 줄: 왼쪽에 제목, 오른쪽에 인원 */
+    private static void header(Graphics2D g, String title, int count, float y) {
+        float subtitleWidth = CardText.width(g, "TOP " + count, SUBTITLE);
+        float subtitleHeight = CardText.lineHeightPx(g, SUBTITLE, CardText.NORMAL);
+        String shownTitle = CardText.ellipsize(g, title, TITLE, WIDTH - PADDING * 2 - subtitleWidth - 24);
+        CardText.draw(g, shownTitle, PADDING, y + (HEADER_HEIGHT - 34 * 1.2f) / 2f, 1.2f, TITLE, TEXT);
+        if (count > 0) {
+            CardText.drawRight(g, "TOP " + count, WIDTH - PADDING, y + (HEADER_HEIGHT - subtitleHeight) / 2f,
+                    CardText.NORMAL, SUBTITLE, MUTED);
+        }
     }
 
     /** 카드 오른쪽의 순위 칸: 순위, XP 합계, 앞뒤 순위와의 차이 */
