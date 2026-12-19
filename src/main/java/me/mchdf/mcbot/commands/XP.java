@@ -24,6 +24,7 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.GenericComponentInteractionCreateEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.utils.FileUpload;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import org.jetbrains.annotations.NotNull;
@@ -40,7 +41,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * {@code /xp}: XP 카드.
+ * {@code /xp}: XP 카드. 랭킹은 {@link XPLeaderboard}가 맡습니다.
  * <p>
  * "카드"는 카드만 보여 주고, "카드 수정"은 나만 보이는 메시지로 카드와 함께 선택 메뉴 · 버튼을 띄워 테마와 강조 색을 바꿉니다.
  * 고르면 미리보기만 바뀌고, "이 테마로 저장"을 눌러야 저장됩니다.
@@ -87,8 +88,9 @@ public class XP extends ListenerAdapter {
         }
 
         switch (event.getOption("option").getAsString()) {
-            case "xp_card" -> showCard(event, false);
-            case "xp_card_edit" -> showCard(event, true);
+            case "xp_ranking" -> XPLeaderboard.show(event);
+            case "xp_card" -> showCard(event, false, false);
+            case "xp_card_edit" -> showCard(event, true, true);
             default -> event.reply("알 수 없는 옵션입니다.").setEphemeral(true).queue();
         }
     }
@@ -108,16 +110,19 @@ public class XP extends ListenerAdapter {
     }
 
     /**
-     * @param editable true면 테마를 바꾸는 메뉴 · 버튼을 함께 보여 준다. 미리보기가 채널에 쌓이지 않도록 나만 보이는 메시지로 보낸다.
+     * 명령이나 버튼을 쓴 사람의 카드를 보여 준다.
+     *
+     * @param editable  true면 테마를 바꾸는 메뉴 · 버튼을 함께 보여 준다
+     * @param ephemeral 나만 보이는 메시지로 보낼지. 수정 화면은 미리보기가 채널에 쌓이지 않도록 항상 그렇게 보낸다
      */
-    private static void showCard(SlashCommandInteractionEvent event, boolean editable) {
+    static void showCard(IReplyCallback event, boolean editable, boolean ephemeral) {
         User user = event.getUser();
         // DM에서는 멤버가 없다. 그때는 전역 이름과 전역 프로필 사진을 쓴다.
         Member member = event.getMember();
         Snapshot saved = snapshot(user);
 
         // 아바타 다운로드와 이미지 생성이 3초를 넘길 수 있어 먼저 응답을 예약한다.
-        event.deferReply(editable).queue();
+        event.deferReply(ephemeral).queue();
         CompletableFuture
                 .supplyAsync(() -> renderCard(saved, saved, user, member, null, editable), CARD_EXECUTOR)
                 .orTimeout(20, TimeUnit.SECONDS)
