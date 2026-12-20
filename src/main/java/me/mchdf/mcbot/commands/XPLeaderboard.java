@@ -209,9 +209,12 @@ public class XPLeaderboard extends ListenerAdapter {
     private record Loaded(Ranked ranked, String displayName, @Nullable String username, @Nullable FileUpload card,
                           @Nullable String cardDescription, @Nullable String avatarUrl) {
 
-        /** 이름 뒤에 붙이는 {@code  @사용자명}. 사용자명을 모르면 빈 문자열 */
+        /**
+         * 이름 뒤에 붙이는 멘션 (누르면 프로필이 열림). 유저를 찾지 못했으면 빈 문자열.
+         * 메시지를 보낼 때 허용 멘션을 비우므로 알림은 가지 않는다.
+         */
         String tag() {
-            return username == null ? "" : " @" + MarkdownSanitizer.escape(username);
+            return username == null ? "" : " <@" + ranked.player().userId() + ">";
         }
     }
 
