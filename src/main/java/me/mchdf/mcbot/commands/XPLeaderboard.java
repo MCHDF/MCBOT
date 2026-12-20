@@ -202,11 +202,17 @@ public class XPLeaderboard extends ListenerAdapter {
     /**
      * 한 페이지에 나오는 한 명을 그릴 준비가 된 상태
      *
+     * @param username  Discord 사용자명 (@ 없이). 유저를 찾지 못했으면 null
      * @param card      카드로 보여 줄 사람만 있음
      * @param avatarUrl 카드가 아닌 사람의 프로필 사진
      */
-    private record Loaded(Ranked ranked, String displayName, @Nullable FileUpload card, @Nullable String cardDescription,
-                          @Nullable String avatarUrl) {
+    private record Loaded(Ranked ranked, String displayName, @Nullable String username, @Nullable FileUpload card,
+                          @Nullable String cardDescription, @Nullable String avatarUrl) {
+
+        /** 이름 뒤에 붙이는 {@code  @사용자명}. 사용자명을 모르면 빈 문자열 */
+        String tag() {
+            return username == null ? "" : " @" + MarkdownSanitizer.escape(username);
+        }
     }
 
     /**
@@ -259,7 +265,8 @@ public class XPLeaderboard extends ListenerAdapter {
         User user = retrieveUser(jda, player.userId());
         if (!asCard) {
             String name = user != null ? user.getEffectiveName() : player.name();
-            return new Loaded(entry, name == null || name.isBlank() ? "알 수 없는 유저" : name, null, null,
+            return new Loaded(entry, name == null || name.isBlank() ? "알 수 없는 유저" : name,
+                    user != null ? user.getName() : null, null, null,
                     user != null ? user.getEffectiveAvatarUrl() : DEFAULT_AVATAR);
         }
         try {
@@ -268,7 +275,7 @@ public class XPLeaderboard extends ListenerAdapter {
                     player.theme(), player.accent(), player.banner());
             CardData data = XPCardLoader.load(snapshot, user, null);
             byte[] png = XPCardRenderer.png(XPCardRenderer.card(player.theme(), data));
-            return new Loaded(entry, data.displayName(), FileUpload.fromData(png, "xp_ranking_" + fileKey + ".png"),
+            return new Loaded(entry, data.displayName(), data.username(), FileUpload.fromData(png, "xp_ranking_" + fileKey + ".png"),
                     data.displayName() + "의 XP 카드: " + entry.rank() + "위, 레벨 " + data.level(), null);
         } catch (Exception e) {
             throw new IllegalStateException("리더보드 카드 생성 실패: user=" + player.userId(), e);
@@ -304,7 +311,8 @@ public class XPLeaderboard extends ListenerAdapter {
             boolean own = rankedEntry.player().userId().equals(viewerId);
             viewerInProfiles |= own;
             StringBuilder text = new StringBuilder("### #").append(rankedEntry.rank()).append(' ')
-                    .append(MarkdownSanitizer.escape(entry.displayName())).append(own ? " (나)" : "")
+                    .append(MarkdownSanitizer.escape(entry.displayName())).append(entry.tag())
+                    .append(own ? " (나)" : "")
                     .append("\n레벨 **").append(rankedEntry.player().level()).append("** · **")
                     .append(plus).append(CardData.number(rankedEntry.score())).append(" XP**");
             // 첫 페이지라 페이지 안의 위치가 전체에서의 위치와 같다.
@@ -331,6 +339,7 @@ public class XPLeaderboard extends ListenerAdapter {
                 rows.append("**#").append(rankedEntry.rank()).append(' ')
                         .append(MarkdownSanitizer.escape(entry.displayName()))
                         .append(rankedEntry.player().userId().equals(viewerId) ? " (나)" : "").append("**")
+                        .append(entry.tag())
                         .append(" · LV ").append(rankedEntry.player().level())
                         .append(" · ").append(plus)
                         .append(CardData.number(rankedEntry.score())).append(" XP");
