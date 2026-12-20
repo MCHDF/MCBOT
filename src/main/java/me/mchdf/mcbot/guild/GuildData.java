@@ -17,6 +17,8 @@ public class GuildData {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GuildData.class);
     public static final String DEFAULT_COUNT_CHANNEL_TITLE = "멤버 수 :";
+    /** 카운트 채널 제목의 최대 길이. guild_count_member.channel_title 컬럼(varchar(50))에 맞춤 */
+    public static final int MAX_COUNT_CHANNEL_TITLE_LENGTH = 50;
 
     private final String guildId;
     private volatile LogConfig logConfig = LogConfig.defaults();

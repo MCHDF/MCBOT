@@ -56,11 +56,6 @@ public class About extends ListenerAdapter {
     private static final String POLICY_URL = "https://github.com/MCHDF/MCBOT-Policy";
 
     /** 초대 링크에 포함할 권한 (현재 기능 기준 최소 권한) */
-    /** 봇을 서버에 추가하는 주소 (/about 버튼과 관리 홈페이지가 함께 씀) */
-    public static String inviteUrl(JDA jda) {
-        return jda.getInviteUrl(INVITE_PERMISSIONS);
-    }
-
     private static final Permission[] INVITE_PERMISSIONS = {
             Permission.VIEW_CHANNEL,
             Permission.MESSAGE_SEND,
@@ -74,6 +69,11 @@ public class About extends ListenerAdapter {
             Permission.MANAGE_THREADS,
             Permission.CREATE_PRIVATE_THREADS
     };
+
+    /** 봇을 서버에 추가하는 주소 (/about 버튼과 관리 홈페이지가 함께 씀) */
+    public static String inviteUrl(JDA jda) {
+        return jda.getInviteUrl(INVITE_PERMISSIONS);
+    }
 
     /** 주요 기능 섹션 */
     private enum Feature {

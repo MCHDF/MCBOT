@@ -46,7 +46,8 @@ public final class DashboardService implements DashboardBackend {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DashboardService.class);
 
-    static final int MAX_COUNT_TITLE_LENGTH = 90;
+    /** DB 컬럼 길이를 넘으면 INSERT와 주기 저장이 실패하므로 /countch-manager와 같은 상한을 씀 */
+    static final int MAX_COUNT_TITLE_LENGTH = GuildData.MAX_COUNT_CHANNEL_TITLE_LENGTH;
 
     private static final Map<Permission, String> PERMISSION_NAMES = Map.of(
             Permission.VIEW_CHANNEL, "채널 보기",
