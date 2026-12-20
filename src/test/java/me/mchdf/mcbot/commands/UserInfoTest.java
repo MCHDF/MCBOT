@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserInfoTest {
@@ -44,5 +45,17 @@ class UserInfoTest {
     void statusLabelTreatsInvisibleAsOffline() {
         assertEquals("오프라인", UserInfo.statusLabel(OnlineStatus.INVISIBLE));
         assertEquals("온라인", UserInfo.statusLabel(OnlineStatus.ONLINE));
+    }
+
+    @Test
+    void canViewAlwaysAllowsSelf() {
+        assertTrue(UserInfo.canView(true, false));
+        assertTrue(UserInfo.canView(true, true));
+    }
+
+    @Test
+    void canViewOthersOnlyWhenGuildAllows() {
+        assertTrue(UserInfo.canView(false, true));
+        assertFalse(UserInfo.canView(false, false));
     }
 }

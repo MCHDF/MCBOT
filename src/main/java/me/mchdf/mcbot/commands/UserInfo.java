@@ -1,8 +1,11 @@
 package me.mchdf.mcbot.commands;
 
-import me.mchdf.mcbot.utils.Config;
+import me.mchdf.mcbot.database.query.MCGuild;
+import me.mchdf.mcbot.guild.GuildData;
+import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.OnlineStatus;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
@@ -25,9 +28,14 @@ public class UserInfo extends ListenerAdapter {
 
     @Override
     public void onSlashCommandInteraction(@NotNull SlashCommandInteractionEvent event) {
-        if (!event.getName().equals("info")) {
-            return;
+        switch (event.getName()) {
+            case "info" -> onInfo(event);
+            case "info-manager" -> onInfoManager(event);
+            default -> { }
         }
+    }
+
+    private static void onInfo(SlashCommandInteractionEvent event) {
         Guild guild = event.getGuild();
         Member self = event.getMember();
         if (guild == null || self == null) {
@@ -39,7 +47,7 @@ public class UserInfo extends ListenerAdapter {
         OptionMapping option = event.getOption("user");
         if (option != null) {
             boolean isSelf = option.getAsUser().getIdLong() == self.getIdLong();
-            if (!isSelf && guild.getId().equals(Config.ZBC_GUILD_ID)) {
+            if (!canView(isSelf, isOthersAllowed(guild))) {
                 event.reply("현재 서버에서는 다른 유저의 정보 열람을 금지하고 있습니다.").setEphemeral(true).queue();
                 return;
             }
@@ -51,6 +59,58 @@ public class UserInfo extends ListenerAdapter {
         }
 
         event.replyEmbeds(buildEmbed(guild, member).build()).setEphemeral(true).queue();
+    }
+
+    private static void onInfoManager(SlashCommandInteractionEvent event) {
+        Guild guild = event.getGuild();
+        Member self = event.getMember();
+        if (guild == null || self == null) {
+            event.reply("이 명령어는 서버에서만 사용할 수 있습니다.").setEphemeral(true).queue();
+            return;
+        }
+        // 서버 설정에서 명령어 권한을 바꿔도 관리자만 설정을 바꿀 수 있게 한 번 더 확인
+        if (!self.hasPermission(Permission.ADMINISTRATOR)) {
+            event.reply("관리자만 사용할 수 있는 명령어입니다.").setEphemeral(true).queue();
+            return;
+        }
+        GuildData data = GuildDataManager.getData().fromGuild(guild);
+        OptionMapping option = event.getOption("option");
+        if (data == null || option == null) {
+            event.reply("서버 설정을 불러오지 못했어요. 잠시 후 다시 시도해주세요.").setEphemeral(true).queue();
+            return;
+        }
+
+        switch (option.getAsString()) {
+            case "info_allow" -> setOthersAllowed(event, data, true);
+            case "info_deny" -> setOthersAllowed(event, data, false);
+            default -> event.reply("현재 설정: " + othersAllowedLabel(data.isInfoOthersAllowed()))
+                    .setEphemeral(true).queue();
+        }
+    }
+
+    private static void setOthersAllowed(SlashCommandInteractionEvent event, GuildData data, boolean allowed) {
+        if (!MCGuild.saveInfoOthersAllowed(data.getID(), allowed)) {
+            event.reply("설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.").setEphemeral(true).queue();
+            return;
+        }
+        data.setInfoOthersAllowed(allowed);
+        event.reply("설정을 저장했어요: " + othersAllowedLabel(allowed)).setEphemeral(true).queue();
+    }
+
+    private static boolean isOthersAllowed(Guild guild) {
+        GuildData data = GuildDataManager.getData().fromGuild(guild);
+        return data == null || data.isInfoOthersAllowed();
+    }
+
+    /** 자기 자신은 언제나 볼 수 있고, 다른 멤버는 서버가 허용했을 때만 볼 수 있다. */
+    static boolean canView(boolean isSelf, boolean othersAllowed) {
+        return isSelf || othersAllowed;
+    }
+
+    static String othersAllowedLabel(boolean allowed) {
+        return allowed
+                ? "`/info`로 다른 유저의 정보를 볼 수 **있습니다**."
+                : "`/info`로 다른 유저의 정보를 볼 수 **없습니다**. (자기 자신만 조회 가능)";
     }
 
     private static EmbedBuilder buildEmbed(Guild guild, Member member) {

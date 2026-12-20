@@ -78,6 +78,14 @@ public class SlashCommandBot {
                 Commands.slash("info", "특정 유저 혹은 자신의 유저정보를 살펴봅니다.")
                         .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요."))
                         .setContexts(InteractionContextType.GUILD),
+                Commands.slash("info-manager", "/info로 다른 유저의 정보를 볼 수 있는지 설정합니다.")
+                        .addOptions(new OptionData(OptionType.STRING, "option", "Select Job")
+                                .addChoice("확인", "info_check")
+                                .addChoice("타인 조회 허용", "info_allow")
+                                .addChoice("타인 조회 금지", "info_deny")
+                                .setRequired(true))
+                        .setContexts(InteractionContextType.GUILD)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR)),
                 Commands.slash("log", "서버 로그를 관리합니다.")
                         .addSubcommands(new SubcommandData("setup", "로그 채널 설정 패널을 엽니다."))
                         .setContexts(InteractionContextType.GUILD)
