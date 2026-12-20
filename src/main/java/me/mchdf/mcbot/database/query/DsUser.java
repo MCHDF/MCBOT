@@ -114,8 +114,11 @@ public class DsUser {
                 statement.setString(1, userId);
                 statement.executeUpdate();
             } catch (SQLException e) {
-                // 007 마이그레이션 전이면 xp_daily가 없다. 유저만이라도 지운다.
-                e.printStackTrace();
+                // 007 마이그레이션 전이면 xp_daily가 없다(MySQL 1146). 그때만 유저만이라도 지운다.
+                // 다른 오류에서 유저를 지우면 날짜별 기록만 남아 다시 정리할 수 없으므로 그만둔다.
+                if (e.getErrorCode() != 1146) {
+                    throw e;
+                }
             }
             try (PreparedStatement statement = connection.prepareStatement("DELETE FROM users WHERE id = ?;")) {
                 statement.setString(1, userId);

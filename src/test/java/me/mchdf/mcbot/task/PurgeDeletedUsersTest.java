@@ -2,6 +2,7 @@ package me.mchdf.mcbot.task;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,5 +30,12 @@ class PurgeDeletedUsersTest {
         assertFalse(PurgeDeletedUsers.isDeleted("deleted_user_3b8be15f730e1", null, null));
         assertFalse(PurgeDeletedUsers.isDeleted("deleted_user_XYZ8be15f730", null, null));
         assertFalse(PurgeDeletedUsers.isDeleted("my_deleted_user_3b8be15f730e", null, null));
+    }
+
+    @Test
+    void removalLimitIsTenPercentButAtLeastTwentyFive() {
+        assertEquals(25, PurgeDeletedUsers.maxRemovals(0));
+        assertEquals(25, PurgeDeletedUsers.maxRemovals(259));
+        assertEquals(100, PurgeDeletedUsers.maxRemovals(1000));
     }
 }
