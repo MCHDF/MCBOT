@@ -2,17 +2,31 @@ package me.mchdf.mcbot.commands;
 
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.emoji.RichCustomEmoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class GuildInfo extends ListenerAdapter {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuildInfo.class);
+
     private static final int MAX_EMOJIS_SHOWN = 12;
+
+    /** 채널 요약에 보여줄 종류와 순서. 카테고리는 채널을 묶는 틀이라 세지 않는다. */
+    private static final Map<ChannelType, String> CHANNEL_LABELS = channelLabels();
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
@@ -24,26 +38,37 @@ public class GuildInfo extends ListenerAdapter {
             event.reply("이 명령어는 서버에서만 사용할 수 있습니다.").setEphemeral(true).queue();
             return;
         }
-        event.replyEmbeds(buildEmbed(GUILD).build()).setEphemeral(true).queue();
+        // 접속 중인 멤버 수는 Discord에 따로 물어봐야 해서 응답을 미뤄 둔다
+        event.deferReply(true).queue();
+        GUILD.retrieveMetaData().queue(
+                meta -> event.getHook().sendMessageEmbeds(buildEmbed(GUILD, meta.getApproximatePresences()).build()).queue(),
+                error -> {
+                    LOGGER.warn("길드 접속 인원 조회 실패 (guild {})", GUILD.getId(), error);
+                    event.getHook().sendMessageEmbeds(buildEmbed(GUILD, null).build()).queue();
+                });
     }
 
-    private static EmbedBuilder buildEmbed(Guild guild) {
-        String guildName = guild.getName();
+    private static EmbedBuilder buildEmbed(Guild guild, @Nullable Integer onlineCount) {
+        List<ChannelType> channelTypes = guild.getChannels().stream().map(GuildChannel::getType).toList();
+        long created = guild.getTimeCreated().toEpochSecond();
+        List<RichCustomEmoji> emojis = guild.getEmojis();
+
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle(guildName)
-                .setDescription("'" + guildName + "'에 대한 간단한 정보를 표시합니다.")
+                .setTitle(guild.getName())
+                .setDescription(guild.getDescription())
                 .addField("[ 길드 소유자 ]", "<@" + guild.getOwnerId() + ">", true)
-                .addField("[ 길드 생성일 ]", "<t:" + guild.getTimeCreated().toEpochSecond() + ":D>", true)
-                .addBlankField(true)
-                .addField("[ 멤버 ]", "**" + guild.getMemberCount() + "**명", true)
-                .addField("[ 채널 ]", "**" + guild.getChannels().size() + "**개", true)
-                .addField("[ 이모티콘 ]", emojiSummary(guild.getEmojis()), true)
+                .addField("[ 길드 생성일 ]", "<t:" + created + ":D> (<t:" + created + ":R>)", true)
+                .addField("[ ID ]", guild.getId(), true)
+                .addField("[ 멤버 ]", memberSummary(guild.getMemberCount(), onlineCount), true)
+                .addField("[ 채널 ]", channelSummary(channelTypes), true)
+                .addField("[ 역할 ]", "**" + guild.getRoles().size() + "**개", true)
+                .addField("[ 이모티콘 " + emojis.size() + "개 ]", emojiSummary(emojis), false)
+                .addField("[ 스티커 ]", "**" + guild.getStickers().size() + "**개", true)
                 .setTimestamp(Instant.now());
 
         if (guild.getBoostCount() > 0) {
             embed.setColor(Color.MAGENTA)
-                    .addField("[ 부스트 ]", "**" + guild.getBoostCount() + "**개", true)
-                    .addField("[ 티어 ]", "**" + guild.getBoostTier().getKey() + "**", true);
+                    .addField("[ 부스트 ]", "**" + guild.getBoostCount() + "**개 (티어 " + guild.getBoostTier().getKey() + ")", true);
         } else {
             embed.setColor(Color.CYAN);
         }
@@ -54,6 +79,50 @@ public class GuildInfo extends ListenerAdapter {
             embed.setImage(bannerUrl + "?size=1024");
         }
         return embed;
+    }
+
+    static String memberSummary(int memberCount, @Nullable Integer onlineCount) {
+        String summary = "**" + memberCount + "**명";
+        return onlineCount == null ? summary : summary + "\n접속 중 약 " + onlineCount + "명";
+    }
+
+    /** 카테고리를 뺀 채널 수와 종류별 개수. 예: "**16**개" 아래에 "텍스트 12 · 음성 3 · 포럼 1" */
+    static String channelSummary(List<ChannelType> types) {
+        Map<ChannelType, Integer> counts = new EnumMap<>(ChannelType.class);
+        for (ChannelType type : types) {
+            if (type != ChannelType.CATEGORY) {
+                counts.merge(type, 1, Integer::sum);
+            }
+        }
+        int total = 0;
+        int labeled = 0;
+        List<String> parts = new ArrayList<>();
+        for (int count : counts.values()) {
+            total += count;
+        }
+        for (Map.Entry<ChannelType, String> label : CHANNEL_LABELS.entrySet()) {
+            Integer count = counts.get(label.getKey());
+            if (count != null) {
+                parts.add(label.getValue() + " " + count);
+                labeled += count;
+            }
+        }
+        if (total > labeled) {
+            parts.add("기타 " + (total - labeled));
+        }
+        String summary = "**" + total + "**개";
+        return parts.isEmpty() ? summary : summary + "\n" + String.join(" · ", parts);
+    }
+
+    private static Map<ChannelType, String> channelLabels() {
+        Map<ChannelType, String> labels = new LinkedHashMap<>();
+        labels.put(ChannelType.TEXT, "텍스트");
+        labels.put(ChannelType.VOICE, "음성");
+        labels.put(ChannelType.NEWS, "공지");
+        labels.put(ChannelType.STAGE, "스테이지");
+        labels.put(ChannelType.FORUM, "포럼");
+        labels.put(ChannelType.MEDIA, "미디어");
+        return labels;
     }
 
     private static String emojiSummary(List<RichCustomEmoji> emojis) {
