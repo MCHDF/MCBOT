@@ -23,4 +23,9 @@ public class Config {
     /** 첨부파일 저장 루트 (선택, 없으면 파일을 내려받지 않고 기록만 남김) */
     public static final String ATTACHMENT_DIR = dotenv.get("ATTACHMENT_DIR");
 
+    /** 관리 홈페이지용 내부 API (선택, 포트와 토큰이 모두 있어야 켜짐). 자세한 내용은 web/README.md */
+    public static final String DASHBOARD_API_HOST = dotenv.get("DASHBOARD_API_HOST", "127.0.0.1");
+    public static final String DASHBOARD_API_PORT = dotenv.get("DASHBOARD_API_PORT");
+    public static final String DASHBOARD_API_TOKEN = dotenv.get("DASHBOARD_API_TOKEN");
+
 }

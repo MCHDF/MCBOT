@@ -56,6 +56,11 @@ public class About extends ListenerAdapter {
     private static final String POLICY_URL = "https://github.com/MCHDF/MCBOT-Policy";
 
     /** 초대 링크에 포함할 권한 (현재 기능 기준 최소 권한) */
+    /** 봇을 서버에 추가하는 주소 (/about 버튼과 관리 홈페이지가 함께 씀) */
+    public static String inviteUrl(JDA jda) {
+        return jda.getInviteUrl(INVITE_PERMISSIONS);
+    }
+
     private static final Permission[] INVITE_PERMISSIONS = {
             Permission.VIEW_CHANNEL,
             Permission.MESSAGE_SEND,
@@ -206,7 +211,7 @@ public class About extends ListenerAdapter {
 
         // 인사 + 초대 버튼
         children.add(Section.of(
-                Button.link(jda.getInviteUrl(INVITE_PERMISSIONS), "서버에 추가").withEmoji(Emoji.fromUnicode("➕")),
+                Button.link(inviteUrl(jda), "서버에 추가").withEmoji(Emoji.fromUnicode("➕")),
                 TextDisplay.of("## 👋 안녕하세요, " + self.getName() + "입니다\n"
                         + "소소한 유틸리티와 미니게임, 서버 관리 기능을 한곳에서 제공하는 디스코드 봇입니다.")
         ));

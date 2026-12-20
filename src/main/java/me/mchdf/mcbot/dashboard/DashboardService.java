@@ -1,0 +1,425 @@
+package me.mchdf.mcbot.dashboard;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import me.mchdf.mcbot.commands.About;
+import me.mchdf.mcbot.database.SQLDataSource;
+import me.mchdf.mcbot.database.query.LogConfigs;
+import me.mchdf.mcbot.database.query.MCGuild;
+import me.mchdf.mcbot.guild.GuildData;
+import me.mchdf.mcbot.guild.GuildDataManager;
+import me.mchdf.mcbot.log.LogCategory;
+import me.mchdf.mcbot.log.LogConfig;
+import me.mchdf.mcbot.log.LogConfig.CategorySettings;
+import me.mchdf.mcbot.log.LogEvent;
+import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
+import net.dv8tion.jda.api.entities.channel.attribute.ICategorizableChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+
+/**
+ * 대시보드 요청을 봇의 메모리 설정과 DB에 반영합니다.
+ * <p>
+ * 슬래시 명령어(/log setup, /countch-manager, /info-manager)와 같은 저장 경로를 쓰므로,
+ * 웹에서 바꾼 설정은 재시작 없이 바로 적용되고 30초 주기 저장에 덮어써지지 않습니다.
+ */
+public final class DashboardService implements DashboardBackend {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(DashboardService.class);
+
+    static final int MAX_COUNT_TITLE_LENGTH = 90;
+
+    private static final Map<Permission, String> PERMISSION_NAMES = Map.of(
+            Permission.VIEW_CHANNEL, "채널 보기",
+            Permission.MESSAGE_SEND, "메시지 보내기",
+            Permission.MESSAGE_EMBED_LINKS, "링크 첨부",
+            Permission.MESSAGE_ATTACH_FILES, "파일 첨부",
+            Permission.MANAGE_CHANNEL, "채널 관리하기",
+            Permission.VOICE_CONNECT, "연결"
+    );
+    /** 멤버 카운트 채널의 이름을 바꾸려면 필요한 권한 */
+    private static final List<Permission> COUNT_CHANNEL_PERMISSIONS =
+            List.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT, Permission.MANAGE_CHANNEL);
+
+    private final JDA jda;
+
+    public DashboardService(JDA jda) {
+        this.jda = jda;
+    }
+
+    // ------------------------------------------------------------------ 조회
+
+    @Override
+    public JsonObject meta() {
+        JsonObject json = new JsonObject();
+        json.addProperty("name", jda.getSelfUser().getName());
+        json.addProperty("avatarUrl", jda.getSelfUser().getEffectiveAvatarUrl());
+        json.addProperty("inviteUrl", About.inviteUrl(jda));
+        json.addProperty("guildCount", jda.getGuilds().size());
+        return json;
+    }
+
+    @Override
+    public JsonArray ownedGuilds(long userId) {
+        JsonArray guilds = new JsonArray();
+        for (Guild guild : jda.getGuilds()) {
+            if (guild.getOwnerIdLong() != userId || GuildDataManager.getData().fromGuild(guild) == null) {
+                continue;
+            }
+            JsonObject item = new JsonObject();
+            item.addProperty("id", guild.getId());
+            item.addProperty("name", guild.getName());
+            item.addProperty("iconUrl", guild.getIconUrl());
+            item.addProperty("memberCount", guild.getMemberCount());
+            guilds.add(item);
+        }
+        return guilds;
+    }
+
+    @Override
+    public JsonObject guild(long guildId, long userId) throws ApiException {
+        Guild guild = ownedGuild(guildId, userId);
+        GuildData data = data(guild);
+
+        JsonObject json = new JsonObject();
+        json.add("guild", overview(guild));
+        json.add("channels", channels(guild));
+        json.add("settings", settings(guild, data));
+        json.add("logCategories", logCategories());
+        return json;
+    }
+
+    private JsonObject overview(Guild guild) {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", guild.getId());
+        json.addProperty("name", guild.getName());
+        json.addProperty("iconUrl", guild.getIconUrl());
+        json.addProperty("memberCount", guild.getMemberCount());
+        json.addProperty("onlineCount", onlineCount(guild));
+        int text = 0;
+        int voice = 0;
+        for (GuildChannel channel : guild.getChannels()) {
+            switch (channel.getType()) {
+                case TEXT, NEWS, FORUM, MEDIA -> text++;
+                case VOICE, STAGE -> voice++;
+                default -> { }
+            }
+        }
+        json.addProperty("textChannelCount", text);
+        json.addProperty("voiceChannelCount", voice);
+        json.addProperty("roleCount", Math.max(0, guild.getRoles().size() - 1)); // @everyone 제외
+        json.addProperty("boostCount", guild.getBoostCount());
+        json.addProperty("boostTier", Math.max(0, guild.getBoostTier().getKey()));
+        json.addProperty("createdAt", guild.getTimeCreated().toInstant().toString());
+        json.addProperty("botJoinedAt", guild.getSelfMember().getTimeJoined().toInstant().toString());
+        return json;
+    }
+
+    /** 대략적인 접속 인원. Discord에 물어봐야 해서 오래 걸리거나 실패하면 null */
+    private static @Nullable Integer onlineCount(Guild guild) {
+        try {
+            return guild.retrieveMetaData().submit().get(3, TimeUnit.SECONDS).getApproximatePresences();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            LOGGER.debug("접속 인원 조회 실패 (guild {})", guild.getId(), e);
+            return null;
+        }
+    }
+
+    private JsonArray channels(Guild guild) {
+        JsonArray channels = new JsonArray();
+        for (GuildChannel channel : guild.getChannels()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("id", channel.getId());
+            item.addProperty("name", channel.getName());
+            item.addProperty("type", channel.getType().name());
+            String parentId = null;
+            if (channel instanceof ICategorizableChannel categorizable && categorizable.getParentCategoryIdLong() != 0) {
+                parentId = categorizable.getParentCategoryId();
+            }
+            item.addProperty("parentId", parentId);
+            // 봇에게 없는 권한. 화면에서 고르기 전에 알려 주는 용도이고, 저장할 때 다시 확인함
+            List<Permission> needed = switch (channel.getType()) {
+                case TEXT -> List.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND,
+                        Permission.MESSAGE_EMBED_LINKS, Permission.MESSAGE_ATTACH_FILES);
+                case VOICE -> COUNT_CHANNEL_PERMISSIONS;
+                default -> List.of();
+            };
+            JsonArray missing = new JsonArray();
+            missingPermissions(guild, channel, needed).forEach(permission -> missing.add(permission.name()));
+            item.add("missingPermissions", missing);
+            channels.add(item);
+        }
+        return channels;
+    }
+
+    private static JsonObject settings(Guild guild, GuildData data) {
+        JsonObject json = new JsonObject();
+        json.add("log", LogConfigJson.toJson(data.getLogConfig()));
+        json.add("countChannel", countChannelJson(guild, data));
+        json.addProperty("infoOthers", data.isInfoOthersAllowed());
+        return json;
+    }
+
+    private static JsonObject countChannelJson(Guild guild, GuildData data) {
+        JsonObject json = new JsonObject();
+        json.addProperty("channelId", data.getCountChannelID());
+        String title = data.getCountChannelTitle();
+        json.addProperty("title", title != null && !title.isBlank() ? title.strip() : GuildData.DEFAULT_COUNT_CHANNEL_TITLE);
+        json.addProperty("defaultTitle", GuildData.DEFAULT_COUNT_CHANNEL_TITLE);
+        json.addProperty("memberCount", guild.getMemberCount());
+        return json;
+    }
+
+    /** 카테고리 · 이벤트 정의. 화면이 봇의 정의를 그대로 따라가도록 함께 내려 줌 */
+    static JsonArray logCategories() {
+        JsonArray categories = new JsonArray();
+        for (LogCategory category : LogCategory.values()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("key", category.key);
+            item.addProperty("label", category.label);
+            item.addProperty("color", String.format("#%06X", category.color.getRGB() & 0xFFFFFF));
+            item.addProperty("botsToggleable", category.botsToggleable);
+            item.addProperty("botsTitle", category.botsTitle);
+            item.addProperty("botsHint", category.botsHint);
+            JsonArray exclusionTypes = new JsonArray();
+            category.exclusionChannelTypes().forEach(type -> exclusionTypes.add(type.name()));
+            item.add("exclusionChannelTypes", exclusionTypes);
+            JsonArray permissions = new JsonArray();
+            category.requiredPermissions().forEach(permission -> {
+                JsonObject p = new JsonObject();
+                p.addProperty("key", permission.name());
+                p.addProperty("label", permissionName(permission));
+                permissions.add(p);
+            });
+            item.add("requiredPermissions", permissions);
+            JsonArray events = new JsonArray();
+            for (LogEvent event : category.events()) {
+                JsonObject e = new JsonObject();
+                e.addProperty("key", event.key);
+                e.addProperty("label", event.label);
+                e.addProperty("description", event.description);
+                events.add(e);
+            }
+            item.add("events", events);
+            categories.add(item);
+        }
+        return categories;
+    }
+
+    // ------------------------------------------------------------------ 로그 설정
+
+    @Override
+    public JsonObject updateLog(long guildId, long userId, JsonObject body) throws ApiException {
+        Guild guild = ownedGuild(guildId, userId);
+        GuildData data = data(guild);
+
+        LogConfig config = LogConfigJson.fromJson(body, data.getLogConfig());
+        List<String> problems = validateLog(guild, config);
+        if (!problems.isEmpty()) {
+            throw ApiException.invalid(problems);
+        }
+        if (!LogConfigs.save(guildId, config, userId)) {
+            throw ApiException.saveFailed();
+        }
+        data.setLogConfig(config);
+        LOGGER.info("로그 설정 저장 (guild {}, by {}, 대시보드) - {}", guild.getId(), Long.toUnsignedString(userId), config);
+        return settings(guild, data);
+    }
+
+    /** 저장 전 확인. /log setup 패널의 확인과 같은 기준 */
+    private static List<String> validateLog(Guild guild, LogConfig config) {
+        List<String> problems = new ArrayList<>();
+        if (config.defaultChannelId() != null && guild.getTextChannelById(config.defaultChannelId()) == null) {
+            problems.add("기본 로그 채널을 찾을 수 없어요. 다시 골라 주세요.");
+        }
+        for (LogCategory category : LogCategory.values()) {
+            CategorySettings settings = config.get(category);
+            if (settings.channelId() != null && guild.getTextChannelById(settings.channelId()) == null) {
+                problems.add(category.label + ": 로그 채널을 찾을 수 없어요. 다시 골라 주세요.");
+                continue;
+            }
+            for (long excludedId : settings.excludedChannels()) {
+                GuildChannel excluded = guild.getGuildChannelById(excludedId);
+                if (excluded == null || !category.exclusionChannelTypes().contains(excluded.getType())) {
+                    problems.add(category.label + ": 제외 채널 중 고를 수 없는 채널이 있어요.");
+                    break;
+                }
+            }
+            if (!settings.enabled()) {
+                continue;
+            }
+            if (settings.events().isEmpty()) {
+                problems.add(category.label + ": 기록할 이벤트를 하나 이상 골라 주세요.");
+            }
+            Long channelId = config.channelIdFor(category);
+            if (channelId == null) {
+                problems.add(category.label + ": 기록할 채널이 없어요. 기본 로그 채널을 고르거나 이 카테고리의 채널을 지정해 주세요.");
+                continue;
+            }
+            TextChannel channel = guild.getTextChannelById(channelId);
+            if (channel == null) {
+                continue; // 위에서 이미 알림
+            }
+            List<Permission> missing = missingPermissions(guild, channel, category.requiredPermissions());
+            if (!missing.isEmpty()) {
+                problems.add(category.label + ": 봇에게 #" + channel.getName() + " 채널의 " + names(missing) + " 권한이 없어요.");
+            }
+        }
+        return problems;
+    }
+
+    // ------------------------------------------------------------------ 멤버 카운트 채널
+
+    @Override
+    public JsonObject updateCountChannel(long guildId, long userId, JsonObject body) throws ApiException {
+        Guild guild = ownedGuild(guildId, userId);
+        GuildData data = data(guild);
+
+        if (!body.has("channelId")) {
+            throw ApiException.badRequest("channelId가 없어요.");
+        }
+        Long channelId = LogConfigJson.readId(body.get("channelId"), "channelId");
+
+        if (channelId == null) {
+            if (data.hasCountChannel()) {
+                data.removeCountChannel();
+                data.setMemberCountActivate(false);
+                LOGGER.info("카운트 채널 해제 (guild {}, by {}, 대시보드)", guild.getId(), Long.toUnsignedString(userId));
+            }
+            return settings(guild, data);
+        }
+
+        String title = readTitle(body.get("title"));
+        VoiceChannel channel = guild.getVoiceChannelById(channelId);
+        if (channel == null) {
+            throw ApiException.invalid(List.of("음성 채널을 찾을 수 없어요. 다시 골라 주세요."));
+        }
+        List<Permission> missing = missingPermissions(guild, channel, COUNT_CHANNEL_PERMISSIONS);
+        if (!missing.isEmpty()) {
+            throw ApiException.invalid(List.of(
+                    "봇에게 " + channel.getName() + " 채널의 " + names(missing) + " 권한이 없어서 채널 이름을 바꿀 수 없어요."));
+        }
+
+        if (!data.hasCountChannel()) {
+            // 주기 저장은 UPDATE만 하므로 행을 먼저 만들어 둠 (/countch-manager와 같은 방식)
+            try (
+                    Connection connection = SQLDataSource.getConnection();
+                    PreparedStatement create = connection.prepareStatement("INSERT INTO guild_count_member VALUES (?,?,?,?);")
+            ) {
+                create.setString(1, data.getID());
+                create.setString(2, channel.getId());
+                create.setString(3, title);
+                create.setBoolean(4, true);
+                create.executeUpdate();
+            } catch (SQLException e) {
+                LOGGER.error("카운트 채널 저장 실패 (guild {})", data.getID(), e);
+                throw ApiException.saveFailed();
+            }
+        }
+        data.setCountChannel(channel);
+        data.setCountChannelTitle(title);
+        data.setMemberCountActivate(true);
+        data.updateCountChannelName(guild.getMemberCount());
+        LOGGER.info("카운트 채널 저장 (guild {}, channel {}, by {}, 대시보드)", guild.getId(), channel.getId(), Long.toUnsignedString(userId));
+        return settings(guild, data);
+    }
+
+    /** 채널 제목을 읽습니다. 비어 있으면 기본 제목 */
+    static String readTitle(@Nullable JsonElement element) throws ApiException {
+        if (element == null || element.isJsonNull()) {
+            return GuildData.DEFAULT_COUNT_CHANNEL_TITLE;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            throw ApiException.badRequest("title은 문자열이어야 해요.");
+        }
+        String title = element.getAsString().strip();
+        if (title.isEmpty()) {
+            return GuildData.DEFAULT_COUNT_CHANNEL_TITLE;
+        }
+        if (title.length() > MAX_COUNT_TITLE_LENGTH) {
+            throw ApiException.invalid(List.of("채널 제목은 " + MAX_COUNT_TITLE_LENGTH + "자까지 쓸 수 있어요."));
+        }
+        return title;
+    }
+
+    // ------------------------------------------------------------------ /info 타인 조회
+
+    @Override
+    public JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) throws ApiException {
+        Guild guild = ownedGuild(guildId, userId);
+        GuildData data = data(guild);
+
+        JsonElement allowed = body.get("allowed");
+        if (allowed == null || !allowed.isJsonPrimitive() || !allowed.getAsJsonPrimitive().isBoolean()) {
+            throw ApiException.badRequest("allowed는 true 또는 false여야 해요.");
+        }
+        if (!MCGuild.saveInfoOthersAllowed(data.getID(), allowed.getAsBoolean())) {
+            throw ApiException.saveFailed();
+        }
+        data.setInfoOthersAllowed(allowed.getAsBoolean());
+        LOGGER.info("/info 타인 조회 저장 (guild {}, {}, by {}, 대시보드)", guild.getId(), allowed.getAsBoolean(), Long.toUnsignedString(userId));
+        return settings(guild, data);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** 봇이 들어가 있고 이 사용자가 소유한 길드만 돌려줍니다. */
+    private Guild ownedGuild(long guildId, long userId) throws ApiException {
+        Guild guild = jda.getGuildById(guildId);
+        if (guild == null) {
+            throw new ApiException(404, "guild_not_found", "봇이 이 서버에 없어요.");
+        }
+        if (guild.getOwnerIdLong() != userId) {
+            throw new ApiException(403, "not_owner", "서버 소유자만 설정을 바꿀 수 있어요.");
+        }
+        return guild;
+    }
+
+    private static GuildData data(Guild guild) throws ApiException {
+        GuildData data = GuildDataManager.getData().fromGuild(guild);
+        if (data == null) {
+            throw new ApiException(503, "guild_not_ready", "서버 정보를 아직 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+        }
+        return data;
+    }
+
+    private static List<Permission> missingPermissions(Guild guild, GuildChannel channel, Iterable<Permission> needed) {
+        List<Permission> missing = new ArrayList<>();
+        for (Permission permission : needed) {
+            if (!guild.getSelfMember().hasPermission(channel, permission)) {
+                missing.add(permission);
+            }
+        }
+        return missing;
+    }
+
+    private static String permissionName(Permission permission) {
+        return Objects.requireNonNullElse(PERMISSION_NAMES.get(permission), permission.getName());
+    }
+
+    private static String names(List<Permission> permissions) {
+        return String.join(", ", permissions.stream().map(DashboardService::permissionName).toList());
+    }
+}

@@ -19,9 +19,17 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import me.mchdf.mcbot.dashboard.DashboardApi;
+import me.mchdf.mcbot.dashboard.DashboardService;
+import me.mchdf.mcbot.utils.Config;
+import net.dv8tion.jda.api.JDA;
+
 public class Ready extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Ready.class);
+    private static final AtomicBoolean DASHBOARD_API_STARTED = new AtomicBoolean();
 
     @Override
     public void onReady(@NotNull ReadyEvent event) {
@@ -46,7 +54,30 @@ public class Ready extends ListenerAdapter {
         saveGuildData.run();
         threadLife.run();
         new PurgeDeletedUsers().run(event.getJDA());
+        startDashboardApi(event.getJDA());
         
         event.getJDA().getPresence().setStatus(OnlineStatus.ONLINE);
+    }
+
+    /** 관리 홈페이지용 내부 API. .env에 포트와 토큰이 모두 있을 때만 켠다. */
+    private static void startDashboardApi(JDA jda) {
+        String port = Config.DASHBOARD_API_PORT;
+        String token = Config.DASHBOARD_API_TOKEN;
+        if (port == null || port.isBlank() || token == null || token.isBlank()) {
+            LOGGER.info("대시보드 API 꺼짐 (DASHBOARD_API_PORT, DASHBOARD_API_TOKEN 미설정)");
+            return;
+        }
+        if (!DASHBOARD_API_STARTED.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            DashboardApi api = DashboardApi.start(Config.DASHBOARD_API_HOST, Integer.parseInt(port.strip()), token.strip(),
+                    new DashboardService(jda));
+            LOGGER.info("대시보드 API 시작 ({}:{})", Config.DASHBOARD_API_HOST, api.port());
+        } catch (Exception e) {
+            // API가 안 떠도 봇은 계속 동작
+            DASHBOARD_API_STARTED.set(false);
+            LOGGER.error("대시보드 API를 시작하지 못함", e);
+        }
     }
 }

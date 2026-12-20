@@ -8,3 +8,7 @@
 .class
 *.txt
 /gradle.properties
+
+# 관리 홈페이지
+/web/node_modules/
+/web/dist/
