@@ -35,9 +35,16 @@ public final class XPCardRenderer {
         } finally {
             g.dispose();
         }
-        if (theme.radius <= 0) {
+        return roundCorners(content, theme.radius * scale);
+    }
+
+    /** 이미지의 네 모서리를 {@code radius}만큼 둥글게 잘라냅니다 (바깥은 투명). 0 이하면 그대로 돌려줍니다. */
+    public static BufferedImage roundCorners(BufferedImage content, double radius) {
+        if (radius <= 0) {
             return content;
         }
+        int width = content.getWidth();
+        int height = content.getHeight();
 
         // 클립으로 자르면 모서리가 계단처럼 보이므로, 매끄럽게 그린 둥근 사각형을 틀로 삼아 그 안에만 카드를 남긴다.
         BufferedImage rounded = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
@@ -45,7 +52,7 @@ public final class XPCardRenderer {
         try {
             CardDraw.quality(mask);
             mask.setColor(Color.WHITE);
-            mask.fill(CardDraw.round(0, 0, width, height, theme.radius * scale));
+            mask.fill(CardDraw.round(0, 0, width, height, radius));
             mask.setComposite(AlphaComposite.SrcIn);
             mask.drawImage(content, 0, 0, null);
         } finally {
