@@ -100,14 +100,31 @@ public class DsUser {
     }
 
     public static void removeUser(User user) {
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("DELETE FROM users WHERE id = ?;")
-        ) {
-            statement.setString(1, user.getId());
-            statement.executeUpdate();
+        removeUser(user.getId());
+    }
+
+    /**
+     * 유저와 그 유저의 날짜별 XP 기록을 DB에서 지운다.
+     *
+     * @return 지웠으면 (또는 이미 없으면) true, DB 오류면 false
+     */
+    public static boolean removeUser(String userId) {
+        try (final Connection connection = SQLDataSource.getConnection()) {
+            try (PreparedStatement statement = connection.prepareStatement("DELETE FROM xp_daily WHERE user_id = ?;")) {
+                statement.setString(1, userId);
+                statement.executeUpdate();
+            } catch (SQLException e) {
+                // 007 마이그레이션 전이면 xp_daily가 없다. 유저만이라도 지운다.
+                e.printStackTrace();
+            }
+            try (PreparedStatement statement = connection.prepareStatement("DELETE FROM users WHERE id = ?;")) {
+                statement.setString(1, userId);
+                statement.executeUpdate();
+            }
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 }

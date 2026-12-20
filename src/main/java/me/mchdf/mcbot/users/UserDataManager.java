@@ -3,17 +3,19 @@ package me.mchdf.mcbot.users;
 import net.dv8tion.jda.api.entities.User;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class UserDataManager {
 
     private static UserDataManager userDataManager = null;
 
-    private final HashMap<String, UserData> userDataMap;
+    /** 삭제된 계정 정리({@code PurgeDeletedUsers})가 다른 스레드에서 유저를 빼므로 동시 접근에 안전한 맵을 쓴다. */
+    private final Map<String, UserData> userDataMap;
 
     private UserDataManager() {
-        this.userDataMap = new HashMap<>();
+        this.userDataMap = new ConcurrentHashMap<>();
     }
 
     public static UserDataManager getData() {
