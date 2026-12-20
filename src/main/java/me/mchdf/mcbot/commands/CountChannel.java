@@ -230,7 +230,7 @@ public class CountChannel extends ListenerAdapter {
         TextInput input = TextInput.create(INPUT_CHANNEL_TITLE, TextInputStyle.SHORT)
                 .setPlaceholder("변경할 채널 이름")
                 .setRequired(true)
-                .setMaxLength(90)
+                .setMaxLength(GuildData.MAX_COUNT_CHANNEL_TITLE_LENGTH)
                 .setPlaceholder("ex) 유저 수 : ").build();
         Modal.Builder builder = Modal.create(MODAL_CHANGE_TITLE, "멤버 카운트 채널 이름 변경")
                 .addComponents(Label.of("이름 수정", input));
