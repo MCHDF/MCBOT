@@ -26,7 +26,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * 관리 홈페이지(web/)의 서버가 호출하는 내부 HTTP API.
+ * 관리 홈페이지(별도 저장소 MCHDF/mcbot-web)의 서버가 호출하는 내부 HTTP API.
  * <p>
  * 브라우저가 직접 부르는 API가 아닙니다. 웹 서버가 Discord 로그인으로 확인한 사용자 ID를
  * {@code X-User-Id} 헤더에 담아 보내고, 공유 토큰({@code Authorization: Bearer})으로 자신을 증명합니다.
