@@ -86,12 +86,27 @@ public class GuildInfo extends ListenerAdapter {
                 .whenComplete((message, error) -> {
                     if (error != null || message == null) {
                         LOGGER.error("길드 정보 생성 실패 (guild {})", GUILD.getId(), error);
-                        event.getHook().sendMessage(FAILED).queue();
+                        sendFailure(event);
                         return;
                     }
-                    event.getHook().sendMessageComponents(message).useComponentsV2()
-                            .setAllowedMentions(List.of()).queue();
+                    // 보내다 실패해도 "생각 중" 상태로 남지 않도록 안내 문구라도 보낸다.
+                    try {
+                        event.getHook().sendMessageComponents(message).useComponentsV2()
+                                .setAllowedMentions(List.of())
+                                .queue(null, failure -> {
+                                    LOGGER.error("길드 정보 전송 실패 (guild {})", GUILD.getId(), failure);
+                                    sendFailure(event);
+                                });
+                    } catch (RuntimeException e) {
+                        LOGGER.error("길드 정보 전송 실패 (guild {})", GUILD.getId(), e);
+                        sendFailure(event);
+                    }
                 });
+    }
+
+    private static void sendFailure(SlashCommandInteractionEvent event) {
+        event.getHook().sendMessage(FAILED).queue(null,
+                failure -> LOGGER.warn("길드 정보 실패 안내 전송 실패: {}", failure.toString()));
     }
 
     private static Container buildMessage(Guild guild, Member viewer) {
@@ -101,18 +116,27 @@ public class GuildInfo extends ListenerAdapter {
                 .filter(channel -> viewer.hasPermission(channel, Permission.VIEW_CHANNEL))
                 .count();
         int tier = Math.max(0, guild.getBoostTier().getKey());
+        // 움직이는 그림(webp · gif)은 ImageIO가 읽지 못할 수 있어 PNG로 받는다.
         ImageProxy icon = guild.getIcon(ImageFormat.PNG);
         ImageProxy banner = guild.getBanner(ImageFormat.PNG);
 
+        // 네 가지 조회는 서로 상관이 없으므로 한꺼번에 시작해 두고 차례로 기다린다 (합쳐서 5초 남짓).
+        CompletableFuture<Guild.MetaData> metaRequest = guild.retrieveMetaData().submit();
+        CompletableFuture<Member> ownerRequest = guild.retrieveOwner().submit();
+        CompletableFuture<InputStream> iconRequest = icon == null ? null : icon.download(256);
+        CompletableFuture<InputStream> bannerRequest = banner == null ? null : banner.download(1024);
+
+        Guild.MetaData meta = await(metaRequest, "접속 인원", guild);
+        Member owner = await(ownerRequest, "소유자", guild);
         GuildCardData data = new GuildCardData(
                 guild.getName(),
-                subtitle(guild.getTimeCreated(), ownerName(guild)),
+                subtitle(guild.getTimeCreated(), owner == null ? null : owner.getEffectiveName()),
                 guild.getMemberCount(),
-                onlineCount(guild),
+                meta == null ? null : meta.getApproximatePresences(),
                 channels,
                 tier,
-                icon == null ? null : download(icon, 256, "아이콘", guild),
-                banner == null ? null : download(banner, 1024, "배너", guild));
+                image(iconRequest, "아이콘", guild),
+                image(bannerRequest, "배너", guild));
 
         byte[] png;
         try {
@@ -134,12 +158,15 @@ public class GuildInfo extends ListenerAdapter {
                 + "\n" + boostLine(guild.getBoostCount(), tier)));
         children.add(TextDisplay.of("-# ID " + guild.getId() + " · 인증 수준 " + verificationLabel(guild.getVerificationLevel())));
 
+        // 원본 링크는 움직이는 그림이면 움직이는 형식 그대로 연다. 크기는 JDA가 주소에 맞게 붙인다.
         List<Button> links = new ArrayList<>();
-        if (guild.getIconUrl() != null) {
-            links.add(Button.link(guild.getIconUrl() + "?size=1024", "아이콘 원본"));
+        ImageProxy iconOriginal = guild.getIcon();
+        if (iconOriginal != null) {
+            links.add(Button.link(iconOriginal.getUrl(1024), "아이콘 원본"));
         }
-        if (guild.getBannerUrl() != null) {
-            links.add(Button.link(guild.getBannerUrl() + "?size=1024", "배너 원본"));
+        ImageProxy bannerOriginal = guild.getBanner();
+        if (bannerOriginal != null) {
+            links.add(Button.link(bannerOriginal.getUrl(1024), "배너 원본"));
         }
         if (!links.isEmpty()) {
             children.add(ActionRow.of(links));
@@ -147,31 +174,30 @@ public class GuildInfo extends ListenerAdapter {
         return Container.of(children).withAccentColor(ACCENT);
     }
 
-    /** 접속 중 인원 (Discord가 주는 근사값). 가져오지 못하면 null */
-    private static @Nullable Integer onlineCount(Guild guild) {
+    /** 조회 결과를 기다린다. 가져오지 못하면 null (그 값만 빼고 카드를 그린다) */
+    private static <T> @Nullable T await(CompletableFuture<T> request, String what, Guild guild) {
         try {
-            return guild.retrieveMetaData().submit().get(TIMEOUT_SECONDS, TimeUnit.SECONDS).getApproximatePresences();
+            return request.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
-            LOGGER.warn("길드 접속 인원 조회 실패 (guild {}): {}", guild.getId(), e.toString());
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            LOGGER.warn("길드 {} 조회 실패 (guild {}): {}", what, guild.getId(), e.toString());
             return null;
         }
     }
 
-    /** 소유자의 서버 표시 이름. 가져오지 못하면 null */
-    private static @Nullable String ownerName(Guild guild) {
-        try {
-            return guild.retrieveOwner().submit().get(TIMEOUT_SECONDS, TimeUnit.SECONDS).getEffectiveName();
-        } catch (Exception e) {
-            LOGGER.warn("길드 소유자 조회 실패 (guild {}): {}", guild.getId(), e.toString());
+    private static @Nullable BufferedImage image(@Nullable CompletableFuture<InputStream> request, String what, Guild guild) {
+        if (request == null) {
             return null;
         }
-    }
-
-    private static @Nullable BufferedImage download(ImageProxy image, int size, String what, Guild guild) {
-        try (InputStream in = image.download(size).get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+        try (InputStream in = request.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
             return ImageIO.read(in);
         } catch (Exception e) {
-            LOGGER.warn("서버 카드용 {}을 불러오지 못함 (guild {}): {}", what, guild.getId(), e.toString());
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            LOGGER.warn("서버 카드용 {} 그림을 불러오지 못함 (guild {}): {}", what, guild.getId(), e.toString());
             return null;
         }
     }

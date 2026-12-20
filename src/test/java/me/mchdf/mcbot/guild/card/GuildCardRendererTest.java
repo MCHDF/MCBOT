@@ -37,7 +37,7 @@ class GuildCardRendererTest {
     void rendersExtremeValues() throws IOException {
         check(new GuildCardData("Very Long Server Name 아주아주 긴 서버 이름입니다 정말 길어요 끝까지 가 봅시다",
                 "2015년 12월 31일 개설 · 소유자 a_very_long_username_32_chars_xx 그리고 더 긴 표시 이름",
-                1_234_567, 987_654, 500, 3, null, gradient(300, 100, 0xFFFFFF, 0xEEEEEE)), "guild-extreme");
+                1_234_567, 9_876_543, 1_000_500, 3, null, gradient(300, 100, 0xFFFFFF, 0xEEEEEE)), "guild-extreme");
     }
 
     @Test

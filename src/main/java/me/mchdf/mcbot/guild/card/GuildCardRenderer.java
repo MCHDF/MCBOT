@@ -109,30 +109,51 @@ public final class GuildCardRenderer {
     /** 아래 줄: 멤버 · 온라인 · 채널, 오른쪽 끝에 부스트 알약 */
     private static void stats(Graphics2D g, GuildCardData data) {
         float bottom = CardDraw.HEIGHT - PADDING_Y;
-        float labelHeight = CardText.lineHeightPx(g, LABEL, CardText.NORMAL);
-        float top = bottom - NUMBER.size() - 4 - labelHeight;
-
-        float x = PADDING_X;
-        x += stat(g, x, top, CardData.number(data.members()), "멤버", INK) + STAT_GAP;
-        if (data.online() != null) {
-            x += stat(g, x, top, CardData.number(data.online()), "온라인", LIME) + STAT_GAP;
-        }
-        stat(g, x, top, CardData.number(data.channels()), "채널", INK);
+        float right = CardDraw.WIDTH - PADDING_X;
 
         if (data.boostTier() > 0) {
             String text = "부스트 LV." + data.boostTier();
             float height = CardText.lineHeightPx(g, PILL, CardText.NORMAL) + 16;
             float width = CardText.width(g, text, PILL) + 36;
-            float left = CardDraw.WIDTH - PADDING_X - width;
+            float left = right - width;
             CardDraw.fillRound(g, left, bottom - height, width, height, 999, LIME);
             CardText.draw(g, text, left + 18, bottom - height + 8, CardText.NORMAL, PILL, BACKGROUND);
+            right = left - STAT_GAP / 2f;
         }
+
+        String members = CardData.number(data.members());
+        String online = data.online() == null ? null : CardData.number(data.online());
+        String channels = CardData.number(data.channels());
+
+        // 숫자가 아주 커서 알약과 겹칠 것 같으면 들어갈 때까지 숫자 글자를 줄인다.
+        Style number = NUMBER;
+        while (number.size() > 24 && statsWidth(g, number, members, online, channels) > right - PADDING_X) {
+            number = number.size(number.size() - 2);
+        }
+
+        float labelHeight = CardText.lineHeightPx(g, LABEL, CardText.NORMAL);
+        float top = bottom - number.size() - 4 - labelHeight;
+        float x = PADDING_X;
+        x += stat(g, x, top, members, "멤버", number, INK) + STAT_GAP;
+        if (online != null) {
+            x += stat(g, x, top, online, "온라인", number, LIME) + STAT_GAP;
+        }
+        stat(g, x, top, channels, "채널", number, INK);
+    }
+
+    private static float statsWidth(Graphics2D g, Style number, String members, String online, String channels) {
+        float width = statWidth(g, number, members, "멤버") + STAT_GAP + statWidth(g, number, channels, "채널");
+        return online == null ? width : width + STAT_GAP + statWidth(g, number, online, "온라인");
+    }
+
+    private static float statWidth(Graphics2D g, Style number, String value, String label) {
+        return Math.max(CardText.width(g, value, number), CardText.width(g, label, LABEL));
     }
 
     /** 큰 숫자와 그 아래 이름표. 차지한 너비를 돌려줍니다. */
-    private static float stat(Graphics2D g, float x, float top, String number, String label, Color numberColor) {
-        float numberWidth = CardText.draw(g, number, x, top, 1f, NUMBER, numberColor);
-        float labelWidth = CardText.draw(g, label, x, top + NUMBER.size() + 4, CardText.NORMAL, LABEL, MUTED);
+    private static float stat(Graphics2D g, float x, float top, String value, String label, Style number, Color numberColor) {
+        float numberWidth = CardText.draw(g, value, x, top, 1f, number, numberColor);
+        float labelWidth = CardText.draw(g, label, x, top + number.size() + 4, CardText.NORMAL, LABEL, MUTED);
         return Math.max(numberWidth, labelWidth);
     }
 
