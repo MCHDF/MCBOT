@@ -3,6 +3,7 @@ package me.mchdf.mcbot;
 import me.mchdf.mcbot.database.PiSQL;
 import me.mchdf.mcbot.database.query.Messages;
 
+import me.mchdf.mcbot.task.PurgeDeletedUsers;
 import me.mchdf.mcbot.task.SaveUserData;
 import me.mchdf.mcbot.task.TicketThreadLife;
 import org.jetbrains.annotations.NotNull;
@@ -44,6 +45,7 @@ public class Ready extends ListenerAdapter {
         saveUserData.run();
         saveGuildData.run();
         threadLife.run();
+        new PurgeDeletedUsers().run(event.getJDA());
         
         event.getJDA().getPresence().setStatus(OnlineStatus.ONLINE);
     }
