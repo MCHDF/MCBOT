@@ -2,6 +2,7 @@ package me.mchdf.mcbot.commands;
 
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.emoji.RichCustomEmoji;
@@ -41,11 +42,21 @@ public class GuildInfo extends ListenerAdapter {
         // 접속 중인 멤버 수는 Discord에 따로 물어봐야 해서 응답을 미뤄 둔다
         event.deferReply(true).queue();
         GUILD.retrieveMetaData().queue(
-                meta -> event.getHook().sendMessageEmbeds(buildEmbed(GUILD, meta.getApproximatePresences()).build()).queue(),
+                meta -> sendInfo(event, GUILD, meta.getApproximatePresences()),
                 error -> {
                     LOGGER.warn("길드 접속 인원 조회 실패 (guild {})", GUILD.getId(), error);
-                    event.getHook().sendMessageEmbeds(buildEmbed(GUILD, null).build()).queue();
+                    sendInfo(event, GUILD, null);
                 });
+    }
+
+    /** 임베드를 만들다 실패해도 "생각 중" 상태로 남지 않도록 안내 문구라도 보낸다. */
+    private static void sendInfo(SlashCommandInteractionEvent event, Guild guild, @Nullable Integer onlineCount) {
+        try {
+            event.getHook().sendMessageEmbeds(buildEmbed(guild, onlineCount).build()).queue();
+        } catch (RuntimeException e) {
+            LOGGER.error("길드 정보 임베드 생성 실패 (guild {})", guild.getId(), e);
+            event.getHook().sendMessage("길드 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.").queue();
+        }
     }
 
     private static EmbedBuilder buildEmbed(Guild guild, @Nullable Integer onlineCount) {
@@ -61,7 +72,7 @@ public class GuildInfo extends ListenerAdapter {
                 .addField("[ ID ]", guild.getId(), true)
                 .addField("[ 멤버 ]", memberSummary(guild.getMemberCount(), onlineCount), true)
                 .addField("[ 채널 ]", channelSummary(channelTypes), true)
-                .addField("[ 역할 ]", "**" + guild.getRoles().size() + "**개", true)
+                .addField("[ 역할 ]", "**" + roleCount(guild) + "**개", true)
                 .addField("[ 이모티콘 " + emojis.size() + "개 ]", emojiSummary(emojis), false)
                 .addField("[ 스티커 ]", "**" + guild.getStickers().size() + "**개", true)
                 .setTimestamp(Instant.now());
@@ -79,6 +90,12 @@ public class GuildInfo extends ListenerAdapter {
             embed.setImage(bannerUrl + "?size=1024");
         }
         return embed;
+    }
+
+    /** @everyone은 모든 서버에 있는 기본 역할이라 세지 않는다 (/info의 역할 목록과 같은 기준). */
+    private static int roleCount(Guild guild) {
+        Role everyone = guild.getPublicRole();
+        return (int) guild.getRoles().stream().filter(role -> !role.equals(everyone)).count();
     }
 
     static String memberSummary(int memberCount, @Nullable Integer onlineCount) {
