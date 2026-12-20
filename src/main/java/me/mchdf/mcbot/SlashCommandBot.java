@@ -79,7 +79,7 @@ public class SlashCommandBot {
                         .addOptions(new OptionData(OptionType.USER, "user", "확인할 유저를 입력해주세요."))
                         .setContexts(InteractionContextType.GUILD),
                 Commands.slash("info-manager", "/info로 다른 유저의 정보를 볼 수 있는지 설정합니다.")
-                        .addOptions(new OptionData(OptionType.STRING, "option", "Select Job")
+                        .addOptions(new OptionData(OptionType.STRING, "option", "확인하거나 바꿀 설정을 선택해주세요.")
                                 .addChoice("확인", "info_check")
                                 .addChoice("타인 조회 허용", "info_allow")
                                 .addChoice("타인 조회 금지", "info_deny")
