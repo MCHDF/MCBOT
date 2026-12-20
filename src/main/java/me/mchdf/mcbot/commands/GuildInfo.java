@@ -1,7 +1,9 @@
 package me.mchdf.mcbot.commands;
 
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
@@ -35,32 +37,38 @@ public class GuildInfo extends ListenerAdapter {
             return;
         }
         final Guild GUILD = event.getGuild();
-        if (GUILD == null) {
+        final Member VIEWER = event.getMember();
+        if (GUILD == null || VIEWER == null) {
             event.reply("이 명령어는 서버에서만 사용할 수 있습니다.").setEphemeral(true).queue();
             return;
         }
         // 접속 중인 멤버 수는 Discord에 따로 물어봐야 해서 응답을 미뤄 둔다
         event.deferReply(true).queue();
         GUILD.retrieveMetaData().queue(
-                meta -> sendInfo(event, GUILD, meta.getApproximatePresences()),
+                meta -> sendInfo(event, GUILD, VIEWER, meta.getApproximatePresences()),
                 error -> {
                     LOGGER.warn("길드 접속 인원 조회 실패 (guild {})", GUILD.getId(), error);
-                    sendInfo(event, GUILD, null);
+                    sendInfo(event, GUILD, VIEWER, null);
                 });
     }
 
     /** 임베드를 만들다 실패해도 "생각 중" 상태로 남지 않도록 안내 문구라도 보낸다. */
-    private static void sendInfo(SlashCommandInteractionEvent event, Guild guild, @Nullable Integer onlineCount) {
+    private static void sendInfo(SlashCommandInteractionEvent event, Guild guild, Member viewer,
+                                 @Nullable Integer onlineCount) {
         try {
-            event.getHook().sendMessageEmbeds(buildEmbed(guild, onlineCount).build()).queue();
+            event.getHook().sendMessageEmbeds(buildEmbed(guild, viewer, onlineCount).build()).queue();
         } catch (RuntimeException e) {
             LOGGER.error("길드 정보 임베드 생성 실패 (guild {})", guild.getId(), e);
             event.getHook().sendMessage("길드 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.").queue();
         }
     }
 
-    private static EmbedBuilder buildEmbed(Guild guild, @Nullable Integer onlineCount) {
-        List<ChannelType> channelTypes = guild.getChannels().stream().map(GuildChannel::getType).toList();
+    private static EmbedBuilder buildEmbed(Guild guild, Member viewer, @Nullable Integer onlineCount) {
+        // 명령어를 쓴 멤버가 볼 수 있는 채널만 센다. 전체 개수를 보여주면 숨겨진 채널이 몇 개인지 드러난다.
+        List<ChannelType> channelTypes = guild.getChannels().stream()
+                .filter(channel -> viewer.hasPermission(channel, Permission.VIEW_CHANNEL))
+                .map(GuildChannel::getType)
+                .toList();
         long created = guild.getTimeCreated().toEpochSecond();
         List<RichCustomEmoji> emojis = guild.getEmojis();
 
@@ -103,7 +111,7 @@ public class GuildInfo extends ListenerAdapter {
         return onlineCount == null ? summary : summary + "\n접속 중 약 " + onlineCount + "명";
     }
 
-    /** 카테고리를 뺀 채널 수와 종류별 개수. 예: "**16**개" 아래에 "텍스트 12 · 음성 3 · 포럼 1" */
+    /** 넘겨받은 채널 중 카테고리를 뺀 채널 수와 종류별 개수. 예: "**16**개" 아래에 "텍스트 12 · 음성 3 · 포럼 1" */
     static String channelSummary(List<ChannelType> types) {
         Map<ChannelType, Integer> counts = new EnumMap<>(ChannelType.class);
         for (ChannelType type : types) {
