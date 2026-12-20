@@ -28,6 +28,9 @@ public final class GuildCardRenderer {
     private static final Color INK = CardDraw.hex("#F4F7F2");
     private static final Color MUTED = CardDraw.hex("#C5D8CC");
     private static final Color LIME = CardDraw.hex("#D4F53C");
+    /** Discord가 서버 부스트에 쓰는 분홍색과, 그 위에 올리는 글자색 */
+    private static final Color BOOST = CardDraw.hex("#FF73FA");
+    private static final Color ON_BOOST = CardDraw.hex("#3A0F38");
 
     private static final Style NAME = new Style(Family.GROTESK, 700, 44, -0.02f);
     private static final Style SUBTITLE = new Style(Family.GROTESK, 500, 18);
@@ -116,8 +119,8 @@ public final class GuildCardRenderer {
             float height = CardText.lineHeightPx(g, PILL, CardText.NORMAL) + 16;
             float width = CardText.width(g, text, PILL) + 36;
             float left = right - width;
-            CardDraw.fillRound(g, left, bottom - height, width, height, 999, LIME);
-            CardText.draw(g, text, left + 18, bottom - height + 8, CardText.NORMAL, PILL, BACKGROUND);
+            CardDraw.fillRound(g, left, bottom - height, width, height, 999, BOOST);
+            CardText.draw(g, text, left + 18, bottom - height + 8, CardText.NORMAL, PILL, ON_BOOST);
             right = left - STAT_GAP / 2f;
         }
 
