@@ -16,12 +16,15 @@ import java.util.Map;
 /**
  * 리더보드의 순위 계산과 페이지 나누기. 유저 데이터나 Discord에 닿지 않는 계산만 모았습니다.
  * <p>
- * 첫 페이지는 {@link #FIRST_PAGE_SIZE}명(그중 {@link #CARDS}명은 카드 이미지), 다음 페이지부터는 {@link #PAGE_SIZE}명씩입니다.
+ * 첫 페이지는 {@link #FIRST_PAGE_SIZE}명(그중 {@link #CARDS}명은 카드 이미지, 다음 {@link #PROFILES}명은 프로필 사진이 붙은 줄),
+ * 다음 페이지부터는 {@link #PAGE_SIZE}명씩입니다.
  */
 public final class XPRanking {
 
     /** 첫 페이지에서 카드 이미지로 보여 주는 인원 */
-    public static final int CARDS = 3;
+    public static final int CARDS = 1;
+    /** 첫 페이지에서 카드 다음에 프로필 사진과 함께 보여 주는 인원 */
+    public static final int PROFILES = 2;
     public static final int FIRST_PAGE_SIZE = 8;
     public static final int PAGE_SIZE = 10;
 
@@ -142,6 +145,17 @@ public final class XPRanking {
         return ranked.subList(from, to);
     }
 
+    /** {@code index}번째 사람의 바로 위 순위 (동점인 사람은 건너뜀). 위에 아무도 없으면 null */
+    public static @Nullable Ranked ahead(List<Ranked> ranked, int index) {
+        int rank = ranked.get(index).rank();
+        for (int i = index - 1; i >= 0; i--) {
+            if (ranked.get(i).rank() < rank) {
+                return ranked.get(i);
+            }
+        }
+        return null;
+    }
+
     /**
      * 리더보드를 연 사람의 순위 한 줄. 예: {@code 내 순위 #3 · 2위까지 7,510 XP}
      *
@@ -162,11 +176,9 @@ public final class XPRanking {
         String line = "내 순위 #" + own.rank();
 
         // 바로 위 순위(동점인 사람은 건너뜀)와의 차이. 1위면 바로 아래 순위와의 차이
-        for (int i = index - 1; i >= 0; i--) {
-            Ranked ahead = ranked.get(i);
-            if (ahead.rank() < own.rank()) {
-                return line + " · " + ahead.rank() + "위까지 " + CardData.number(ahead.score() - own.score()) + " XP";
-            }
+        Ranked ahead = ahead(ranked, index);
+        if (ahead != null) {
+            return line + " · " + ahead.rank() + "위까지 " + CardData.number(ahead.score() - own.score()) + " XP";
         }
         for (int i = index + 1; i < ranked.size(); i++) {
             Ranked behind = ranked.get(i);
