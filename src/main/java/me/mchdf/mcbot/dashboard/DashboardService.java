@@ -186,8 +186,8 @@ public final class DashboardService implements DashboardBackend {
     private static JsonObject countChannelJson(Guild guild, GuildData data) {
         JsonObject json = new JsonObject();
         json.addProperty("channelId", data.getCountChannelID());
-        String title = data.getCountChannelTitle();
-        json.addProperty("title", title != null && !title.isBlank() ? title.strip() : GuildData.DEFAULT_COUNT_CHANNEL_TITLE);
+        // 꺼져 있으면 끄기 전에 쓰던 제목을 내려 줘서, 다시 켤 때 화면이 그 제목을 채워 보내게 함
+        json.addProperty("title", data.getCountChannelTitleOrLast());
         json.addProperty("defaultTitle", GuildData.DEFAULT_COUNT_CHANNEL_TITLE);
         json.addProperty("memberCount", guild.getMemberCount());
         return json;
@@ -305,6 +305,10 @@ public final class DashboardService implements DashboardBackend {
 
         if (channelId == null) {
             if (data.hasCountChannel()) {
+                // 채널 설정(행)은 지우지만 제목은 기억해 둠. 저장에 실패해도 끄는 것은 그대로 진행
+                String title = data.getCountChannelTitleOrLast();
+                data.setLastCountChannelTitle(title);
+                MCGuild.saveLastCountChannelTitle(data.getID(), title);
                 data.removeCountChannel();
                 data.setMemberCountActivate(false);
                 LOGGER.info("카운트 채널 해제 (guild {}, by {}, 대시보드)", guild.getId(), Long.toUnsignedString(userId));
