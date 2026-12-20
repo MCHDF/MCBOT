@@ -248,7 +248,7 @@ export function createApp(config: Config) {
   if (config.clientDir) {
     const clientDir = config.clientDir;
     app.use(express.static(clientDir, { index: false, maxAge: "1h" }));
-    app.get("/*rest", (_req, res) => {
+    app.get("/{*rest}", (_req, res) => {
       res.setHeader("Cache-Control", "no-cache");
       res.sendFile(path.join(clientDir, "index.html"));
     });

@@ -245,3 +245,25 @@ test("설정값을 확인한다", () => {
   assert.throws(() => loadConfig({ ...env, DISCORD_CLIENT_SECRET: "" }, null), /DISCORD_CLIENT_SECRET/);
   assert.throws(() => loadConfig({ ...env, PUBLIC_URL: "mcbot.example" }, null), /PUBLIC_URL/);
 });
+
+test("빌드된 화면은 모든 화면 주소에서 index.html 로 서빙된다", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const clientDir = mkdtempSync(join(tmpdir(), "mcbot-client-"));
+  writeFileSync(join(clientDir, "index.html"), "<!doctype html><title>MCBOT</title>");
+  writeFileSync(join(clientDir, "app.js"), "console.log(1)");
+  const url = await listen(createApp({
+    port: 0, publicUrl: "http://web.test", discordClientId: "c", discordClientSecret: "s",
+    discordApiUrl: "http://127.0.0.1:1", discordAuthorizeUrl: "https://discord.test/authorize",
+    sessionSecret: "s".repeat(40), botApiUrl: "http://127.0.0.1:1", botApiToken: BOT_TOKEN, supportUrl: null, clientDir,
+  }));
+  for (const path of ["/", "/anything/else"]) {
+    const response = await fetch(url + path);
+    assert.equal(response.status, 200, path);
+    assert.match(await response.text(), /<title>MCBOT<\/title>/, path);
+  }
+  assert.match((await fetch(url + "/app.js")).headers.get("content-type")!, /javascript/);
+  assert.equal((await fetch(url + "/api/nope")).status, 404);
+  assert.equal((await fetch(url + "/servers", { redirect: "manual" })).headers.get("location"), "/");
+});
