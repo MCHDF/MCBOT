@@ -83,6 +83,17 @@ class XPRankingTest {
     }
 
     @Test
+    void aheadSkipsTiedPlayers() {
+        List<Ranked> ranked = XPRanking.rank(List.of(
+                player("a", 3, 100), player("b", 2, 250), player("c", 2, 250), player("d", 1, 40)), null);
+
+        assertNull(XPRanking.ahead(ranked, 0));
+        assertEquals("a", XPRanking.ahead(ranked, 1).player().userId());
+        assertEquals("a", XPRanking.ahead(ranked, 2).player().userId());
+        assertEquals(2, XPRanking.ahead(ranked, 3).rank());
+    }
+
+    @Test
     void ownLineWithoutAnyoneToCompareOrWithoutRank() {
         List<Ranked> alone = XPRanking.rank(List.of(player("a", 1, 0)), null);
         assertEquals("내 순위 #1", XPRanking.ownLine(alone, "a", false));

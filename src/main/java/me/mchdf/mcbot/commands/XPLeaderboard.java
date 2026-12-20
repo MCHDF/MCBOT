@@ -19,10 +19,12 @@ import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.components.container.ContainerChildComponent;
 import net.dv8tion.jda.api.components.mediagallery.MediaGallery;
 import net.dv8tion.jda.api.components.mediagallery.MediaGalleryItem;
+import net.dv8tion.jda.api.components.section.Section;
 import net.dv8tion.jda.api.components.selections.SelectOption;
 import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.components.separator.Separator;
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
+import net.dv8tion.jda.api.components.thumbnail.Thumbnail;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
@@ -49,8 +51,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * {@code /xp} 랭킹: 컴포넌트로 만든 리더보드.
  * <p>
- * 이미지를 한 장으로 합치지 않고 각자의 XP 카드를 그대로 씁니다. 갤러리에 한 장을 넣으면 메시지 폭을 다 쓰고
- * 두 장을 넣으면 반씩 나뉘므로, 1위는 크게, 2 · 3위는 나란히 보입니다. 4위부터는 글로 적습니다.
+ * 순위가 내려갈수록 표시가 작아집니다. 1위는 XP 카드 이미지(한 장짜리 갤러리라 메시지 폭을 다 씀),
+ * 2 · 3위는 프로필 사진이 붙은 두 줄, 4위부터는 한 줄씩입니다.
+ * 카드를 여러 장 나란히 넣으면 Discord가 정사각형으로 잘라 버리므로 카드는 1위 한 장만 씁니다.
  * 기간과 페이지는 버튼 ID에 담으므로 봇이 재시작해도 예전 리더보드의 버튼이 그대로 동작합니다.
  * <ul>
  *   <li>{@code xplb:period:<유저ID>}: 기간 선택 메뉴</li>
@@ -67,6 +70,8 @@ public class XPLeaderboard extends ListenerAdapter {
     private static final String NOT_OWNER = "다른 사람이 연 리더보드는 넘길 수 없어요. `/xp`의 **랭킹**으로 직접 열어 주세요.";
     private static final String TITLE = "XP 리더보드";
     private static final int ACCENT = 0x5EE6A8;
+    /** 유저를 찾지 못했을 때 쓰는 Discord 기본 프로필 사진 */
+    private static final String DEFAULT_AVATAR = "https://cdn.discordapp.com/embed/avatars/0.png";
 
     private static final String PREFIX = "xplb:";
     private static final String PERIOD_MENU = PREFIX + "period:";
@@ -194,8 +199,14 @@ public class XPLeaderboard extends ListenerAdapter {
         return players;
     }
 
-    /** 한 페이지에 나오는 한 명을 그릴 준비가 된 상태 */
-    private record Loaded(Ranked ranked, String displayName, @Nullable FileUpload card, @Nullable String cardDescription) {
+    /**
+     * 한 페이지에 나오는 한 명을 그릴 준비가 된 상태
+     *
+     * @param card      카드로 보여 줄 사람만 있음
+     * @param avatarUrl 카드가 아닌 사람의 프로필 사진
+     */
+    private record Loaded(Ranked ranked, String displayName, @Nullable FileUpload card, @Nullable String cardDescription,
+                          @Nullable String avatarUrl) {
     }
 
     /**
@@ -248,7 +259,8 @@ public class XPLeaderboard extends ListenerAdapter {
         User user = retrieveUser(jda, player.userId());
         if (!asCard) {
             String name = user != null ? user.getEffectiveName() : player.name();
-            return new Loaded(entry, name == null || name.isBlank() ? "알 수 없는 유저" : name, null, null);
+            return new Loaded(entry, name == null || name.isBlank() ? "알 수 없는 유저" : name, null, null,
+                    user != null ? user.getEffectiveAvatarUrl() : DEFAULT_AVATAR);
         }
         try {
             // 카드에 적히는 순위는 지금 보고 있는 기간의 순위다.
@@ -257,7 +269,7 @@ public class XPLeaderboard extends ListenerAdapter {
             CardData data = XPCardLoader.load(snapshot, user, null);
             byte[] png = XPCardRenderer.png(XPCardRenderer.card(player.theme(), data));
             return new Loaded(entry, data.displayName(), FileUpload.fromData(png, "xp_ranking_" + fileKey + ".png"),
-                    data.displayName() + "의 XP 카드: " + entry.rank() + "위, 레벨 " + data.level());
+                    data.displayName() + "의 XP 카드: " + entry.rank() + "위, 레벨 " + data.level(), null);
         } catch (Exception e) {
             throw new IllegalStateException("리더보드 카드 생성 실패: user=" + player.userId(), e);
         }
@@ -278,38 +290,57 @@ public class XPLeaderboard extends ListenerAdapter {
         if (loaded.isEmpty()) {
             children.add(TextDisplay.of("아직 순위에 오른 유저가 없어요."));
         }
+        String plus = period == Period.ALL ? "" : "+";
         // 1위: 한 장짜리 갤러리라 메시지 폭을 다 쓴다.
-        if (cards >= 1) {
-            children.add(MediaGallery.of(galleryItem(loaded.get(0))));
+        for (int i = 0; i < cards; i++) {
+            children.add(MediaGallery.of(galleryItem(loaded.get(i))));
         }
-        // 2 · 3위: 두 장짜리 갤러리라 반씩 나뉜다.
-        if (cards >= 2) {
-            List<MediaGalleryItem> items = new ArrayList<>();
-            for (int i = 1; i < cards; i++) {
-                items.add(galleryItem(loaded.get(i)));
+        // 2 · 3위: 프로필 사진이 붙은 두 줄. 바로 위 순위와의 차이도 적는다.
+        int profiles = page == 0 ? Math.min(loaded.size(), cards + XPRanking.PROFILES) : cards;
+        boolean viewerInProfiles = false;
+        for (int i = cards; i < profiles; i++) {
+            Loaded entry = loaded.get(i);
+            Ranked rankedEntry = entry.ranked();
+            boolean own = rankedEntry.player().userId().equals(viewerId);
+            viewerInProfiles |= own;
+            StringBuilder text = new StringBuilder("### #").append(rankedEntry.rank()).append(' ')
+                    .append(MarkdownSanitizer.escape(entry.displayName())).append(own ? " (나)" : "")
+                    .append("\n레벨 **").append(rankedEntry.player().level()).append("** · **")
+                    .append(plus).append(CardData.number(rankedEntry.score())).append(" XP**");
+            // 첫 페이지라 페이지 안의 위치가 전체에서의 위치와 같다.
+            Ranked ahead = XPRanking.ahead(ranked, i);
+            if (ahead != null) {
+                text.append(" · ").append(ahead.rank()).append("위까지 ")
+                        .append(CardData.number(ahead.score() - rankedEntry.score()));
             }
-            children.add(MediaGallery.of(items));
+            children.add(Section.of(
+                    Thumbnail.fromUrl(entry.avatarUrl()).withDescription(entry.displayName() + "의 프로필 사진"),
+                    TextDisplay.of(text.toString())));
         }
-        if (loaded.size() > cards) {
-            if (cards > 0) {
+        if (loaded.size() > profiles) {
+            if (profiles > 0) {
                 children.add(Separator.createDivider(Separator.Spacing.SMALL));
             }
             StringBuilder rows = new StringBuilder();
-            for (int i = cards; i < loaded.size(); i++) {
+            for (int i = profiles; i < loaded.size(); i++) {
                 Loaded entry = loaded.get(i);
                 Ranked rankedEntry = entry.ranked();
                 if (rows.length() > 0) {
                     rows.append('\n');
                 }
                 rows.append("**#").append(rankedEntry.rank()).append(' ')
-                        .append(MarkdownSanitizer.escape(entry.displayName())).append("**")
+                        .append(MarkdownSanitizer.escape(entry.displayName()))
+                        .append(rankedEntry.player().userId().equals(viewerId) ? " (나)" : "").append("**")
                         .append(" · LV ").append(rankedEntry.player().level())
-                        .append(" · ").append(period == Period.ALL ? "" : "+")
+                        .append(" · ").append(plus)
                         .append(CardData.number(rankedEntry.score())).append(" XP");
             }
             children.add(TextDisplay.of(rows.toString()));
         }
-        children.add(TextDisplay.of("-# " + XPRanking.ownLine(ranked, viewerId, period != Period.ALL)));
+        // 연 사람이 2 · 3위 줄에 있으면 순위와 차이가 이미 적혀 있으므로 따로 적지 않는다.
+        if (!viewerInProfiles) {
+            children.add(TextDisplay.of("-# " + XPRanking.ownLine(ranked, viewerId, period != Period.ALL)));
+        }
 
         StringSelectMenu.Builder menu = StringSelectMenu.create(PERIOD_MENU + viewerId).setPlaceholder("기간");
         for (Period option : Period.values()) {
