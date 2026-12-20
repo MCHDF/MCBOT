@@ -3,6 +3,7 @@ package me.mchdf.mcbot.database.query;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.slf4j.LoggerFactory;
 public class MCGuild {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MCGuild.class);
+    private static final String INFO_OTHERS_COLUMN = "info_others";
 
     public static void initialize() {
         GuildDataManager guildManager = GuildDataManager.getData();
@@ -33,6 +35,10 @@ public class MCGuild {
             ResultSet countCh = countChState.executeQuery();
             int count = SQLDataSource.getRowCount(rs);
             LOGGER.debug("Loading Guild Data from Database...");
+            boolean hasInfoOthers = hasColumn(rs, INFO_OTHERS_COLUMN);
+            if (!hasInfoOthers) {
+                LOGGER.warn("guild_config.{} 컬럼이 없음 (009 마이그레이션 미적용). /info 타인 조회는 모든 길드에서 허용으로 동작함", INFO_OTHERS_COLUMN);
+            }
             while (rs.next()) {
                 GuildData guildData = new GuildData(rs.getString("guild_id"));
                 String guild_id = rs.getString("guild_id");
@@ -40,6 +46,9 @@ public class MCGuild {
                     guildData.setAllowCollectMessage();
                 } else {
                     guildData.setDenyCollectMessage();
+                }
+                if (hasInfoOthers) {
+                    guildData.setInfoOthersAllowed(rs.getBoolean(INFO_OTHERS_COLUMN));
                 }
                 guildManager.addGuild(guild_id, guildData);
             }
@@ -65,6 +74,36 @@ public class MCGuild {
             LOGGER.debug("Found " + count + " Guild Objects and All Loaded!");
         } catch (SQLException e) {
             e.printStackTrace();
+        }
+    }
+
+    private static boolean hasColumn(ResultSet rs, String column) throws SQLException {
+        ResultSetMetaData meta = rs.getMetaData();
+        for (int i = 1; i <= meta.getColumnCount(); i++) {
+            if (meta.getColumnLabel(i).equalsIgnoreCase(column)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * /info 타인 조회 허용 여부를 저장.
+     *
+     * @return 저장에 성공했으면 true (실패하면 메모리의 설정을 바꾸지 말 것)
+     */
+    public static boolean saveInfoOthersAllowed(String guildId, boolean allowed) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE guild_config SET " + INFO_OTHERS_COLUMN + " = ? WHERE guild_id = ?")
+        ) {
+            statement.setBoolean(1, allowed);
+            statement.setString(2, guildId);
+            return statement.executeUpdate() == 1;
+        } catch (SQLException e) {
+            LOGGER.error("/info 타인 조회 설정 저장 실패 (guild {})", guildId, e);
+            return false;
         }
     }
 

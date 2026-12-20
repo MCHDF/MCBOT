@@ -26,6 +26,7 @@ public class GuildData {
     private boolean member_count_activate = false;
 
     private boolean collect_msg = false;
+    private volatile boolean infoOthersAllowed = true;
 
     private String ticketCa = null;
     private String ticketTh = null;
@@ -176,6 +177,17 @@ public class GuildData {
 
     public boolean isAllowedCollectMessage() {
         return this.collect_msg;
+    }
+
+    // ------------------------------------------------------------------ /info 설정
+
+    /** /info로 다른 멤버의 정보를 볼 수 있는지 (저장은 MCGuild가 즉시 처리하고, 성공한 뒤에 여기에 반영) */
+    public boolean isInfoOthersAllowed() {
+        return this.infoOthersAllowed;
+    }
+
+    public void setInfoOthersAllowed(boolean allowed) {
+        this.infoOthersAllowed = allowed;
     }
 
     //
