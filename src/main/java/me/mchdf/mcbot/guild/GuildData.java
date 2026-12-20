@@ -24,6 +24,8 @@ public class GuildData {
     private volatile LogConfig logConfig = LogConfig.defaults();
     private String countChannel = null;
     private String countChannelTitle = null;
+    /** 카운트 채널을 껐을 때 쓰던 제목. 다시 켤 때 그대로 쓸 수 있게 기억해 둠 (guild_config.count_title) */
+    private volatile String lastCountChannelTitle = null;
     private int member_count;
     private boolean member_count_activate = false;
 
@@ -145,6 +147,23 @@ public class GuildData {
         } else {
             return null;
         }
+    }
+
+    /** 카운트 채널을 끄기 전에 쓰던 제목. 없으면 null */
+    public @Nullable String getLastCountChannelTitle() {
+        return this.lastCountChannelTitle;
+    }
+
+    public void setLastCountChannelTitle(@Nullable String title) {
+        this.lastCountChannelTitle = title == null || title.isBlank() ? null : title.strip();
+    }
+
+    /** 대시보드에 보여 줄 제목: 지금 제목, 없으면 끄기 전에 쓰던 제목, 그것도 없으면 기본 제목 */
+    public String getCountChannelTitleOrLast() {
+        if (this.countChannelTitle != null && !this.countChannelTitle.isBlank()) {
+            return this.countChannelTitle.strip();
+        }
+        return this.lastCountChannelTitle != null ? this.lastCountChannelTitle : DEFAULT_COUNT_CHANNEL_TITLE;
     }
 
     public void removeCountChannelTitle() {

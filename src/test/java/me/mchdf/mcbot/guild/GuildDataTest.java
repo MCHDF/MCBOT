@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import me.mchdf.mcbot.log.LogConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GuildDataTest {
@@ -29,5 +30,26 @@ class GuildDataTest {
 
         data.setCountChannelTitle("  ");
         assertEquals("멤버 수 : 5", data.getCountChannelName(5));
+    }
+
+    @Test
+    void dashboardTitleFallsBackToTheTitleUsedBeforeTurningOff() {
+        GuildData data = new GuildData("guild-id");
+        assertEquals(GuildData.DEFAULT_COUNT_CHANNEL_TITLE, data.getCountChannelTitleOrLast());
+
+        data.setCountChannelTitle(" 유저 수 : ");
+        assertEquals("유저 수 :", data.getCountChannelTitleOrLast());
+
+        // 끌 때: 쓰던 제목을 기억하고 지금 제목은 지워짐
+        data.setLastCountChannelTitle(data.getCountChannelTitleOrLast());
+        data.removeCountChannelTitle();
+        assertEquals("유저 수 :", data.getCountChannelTitleOrLast());
+
+        // 다시 켜서 제목을 바꾸면 지금 제목이 먼저
+        data.setCountChannelTitle("인원 :");
+        assertEquals("인원 :", data.getCountChannelTitleOrLast());
+
+        data.setLastCountChannelTitle("   ");
+        assertNull(data.getLastCountChannelTitle());
     }
 }

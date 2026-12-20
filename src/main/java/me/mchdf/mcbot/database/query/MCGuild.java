@@ -21,6 +21,7 @@ public class MCGuild {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MCGuild.class);
     private static final String INFO_OTHERS_COLUMN = "info_others";
+    private static final String COUNT_TITLE_COLUMN = "count_title";
 
     public static void initialize() {
         GuildDataManager guildManager = GuildDataManager.getData();
@@ -39,6 +40,10 @@ public class MCGuild {
             if (!hasInfoOthers) {
                 LOGGER.warn("guild_config.{} 컬럼이 없음 (009 마이그레이션 미적용). /info 타인 조회는 모든 길드에서 허용으로 동작함", INFO_OTHERS_COLUMN);
             }
+            boolean hasCountTitle = hasColumn(rs, COUNT_TITLE_COLUMN);
+            if (!hasCountTitle) {
+                LOGGER.warn("guild_config.{} 컬럼이 없음 (010 마이그레이션 미적용). 카운트 채널을 껐을 때의 제목은 재시작하면 잊어버림", COUNT_TITLE_COLUMN);
+            }
             while (rs.next()) {
                 GuildData guildData = new GuildData(rs.getString("guild_id"));
                 String guild_id = rs.getString("guild_id");
@@ -49,6 +54,9 @@ public class MCGuild {
                 }
                 if (hasInfoOthers) {
                     guildData.setInfoOthersAllowed(rs.getBoolean(INFO_OTHERS_COLUMN));
+                }
+                if (hasCountTitle) {
+                    guildData.setLastCountChannelTitle(rs.getString(COUNT_TITLE_COLUMN));
                 }
                 guildManager.addGuild(guild_id, guildData);
             }
@@ -103,6 +111,26 @@ public class MCGuild {
             return statement.executeUpdate() == 1;
         } catch (SQLException e) {
             LOGGER.error("/info 타인 조회 설정 저장 실패 (guild {})", guildId, e);
+            return false;
+        }
+    }
+
+    /**
+     * 카운트 채널을 끄기 전에 쓰던 제목을 저장. 다시 켤 때 대시보드가 이 제목을 채워 줌.
+     *
+     * @return 저장에 성공했으면 true (실패해도 메모리에는 남으므로 재시작 전까지는 기억함)
+     */
+    public static boolean saveLastCountChannelTitle(String guildId, String title) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE guild_config SET " + COUNT_TITLE_COLUMN + " = ? WHERE guild_id = ?")
+        ) {
+            statement.setString(1, title);
+            statement.setString(2, guildId);
+            return statement.executeUpdate() == 1;
+        } catch (SQLException e) {
+            LOGGER.warn("카운트 채널 제목 기억 실패 (guild {}). 010 마이그레이션을 적용했는지 확인할 것", guildId, e);
             return false;
         }
     }
