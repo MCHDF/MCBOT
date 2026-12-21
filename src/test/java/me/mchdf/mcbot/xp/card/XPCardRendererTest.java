@@ -97,9 +97,10 @@ class XPCardRendererTest {
     }
 
     @Test
-    void boldDimsTheBannerAndUsesWhiteInkAndOnlyBoldUsesBanner() {
+    void boldDimsTheBannerAndUsesWhiteInkAndOnlyBoldAndProfileUseBanner() {
         for (CardTheme theme : CardTheme.values()) {
-            assertEquals(theme == CardTheme.BOLD, theme.usesBanner, theme.key);
+            assertEquals(theme == CardTheme.BOLD || theme == CardTheme.PROFILE, theme.usesBanner, theme.key);
+            assertEquals(theme == CardTheme.PROFILE, theme.usesProfile, theme.key);
         }
         BufferedImage onLight = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0xFFFFFF)));
         BufferedImage onDark = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0x101010)));
@@ -113,6 +114,100 @@ class XPCardRendererTest {
         assertTrue(extremeLuma(onLight, false) >= 102, "후광 없음");
         // 배너가 없으면 강조 색 단색 배경
         assertEquals(CardTheme.BOLD.accent(0).getRGB(), noBanner.getRGB(CardDraw.WIDTH / 2, 150));
+    }
+
+    @Test
+    void profileUsesBannerAsBackgroundAndPlainBaseWithout() {
+        CardData plain = normal(CardTheme.PROFILE, 0);
+        BufferedImage noBanner = XPCardRenderer.card(CardTheme.PROFILE, plain);
+        BufferedImage onLight = XPCardRenderer.card(CardTheme.PROFILE,
+                new CardData("MMMM", "mmmm", 6, 1563, 1800, 7, CardTheme.PROFILE.accent(0), avatar(), solid(0xFFFFFF), null, 5));
+        // 이름 줄과 LEVEL 줄 사이의 빈 자리: 배너가 없으면 바탕색, 있으면 밝기를 60% 낮춘 배너 (흰색 255 → 102)
+        assertEquals(0xFF101114, noBanner.getRGB(CardDraw.WIDTH / 2, 160));
+        assertEquals(0xFF666666, onLight.getRGB(CardDraw.WIDTH / 2, 160));
+    }
+
+    @Test
+    void profileDrawsDecorAndFillsTheBarWithNameColors() throws IOException {
+        Color from = new Color(0x7E4FCB), to = new Color(0x67CB98);
+        ProfileDecor decor = new ProfileDecor(decoration(), nameplate(), new ProfileDecor.NameStyle(10, 2, List.of(from, to)));
+        CardData base = new CardData("MCHDF 하늘", "mchdf", 6, 1800, 1800, 7, CardTheme.PROFILE.accent(0), avatar(), null, null, 5);
+        BufferedImage plain = XPCardRenderer.card(CardTheme.PROFILE, base);
+        BufferedImage styled = XPCardRenderer.card(CardTheme.PROFILE, base.withDecor(decor));
+        save(styled, "profile-decor");
+        save(XPCardRenderer.card(CardTheme.PROFILE, extreme(CardTheme.PROFILE).withDecor(decor)), "profile-decor-extreme");
+        save(XPCardRenderer.card(CardTheme.PROFILE, base.withDecor(decor), 0.76), "profile-decor-small");
+
+        // 막대(y 236 ~ 250, x 40 ~ 894)의 양 끝: 스타일이 없으면 강조 색, 있으면 이름 색의 그라데이션
+        int barY = CardDraw.HEIGHT - 32 - 7;
+        assertEquals(CardTheme.PROFILE.accent(0).getRGB(), plain.getRGB(60, barY));
+        assertEquals(CardTheme.PROFILE.accent(0).getRGB(), plain.getRGB(CardDraw.WIDTH - 60, barY));
+        assertClose(from, new Color(styled.getRGB(48, barY)), 6);
+        assertClose(to, new Color(styled.getRGB(CardDraw.WIDTH - 48, barY)), 6);
+
+        // 이름표: 띠의 오른쪽 끝(그림 자리)은 이름표 색, 띠 바깥은 그대로 바탕색
+        assertClose(new Color(0xE8590C), new Color(styled.getRGB(CardDraw.WIDTH - 60, 92)), 30);
+        assertEquals(0xFF101114, styled.getRGB(CardDraw.WIDTH - 20, 92));
+        // 아바타 장식: 아바타(x 40 ~ 156) 바깥으로 1.2배만큼 나온 자리에 장식 색
+        assertClose(new Color(0x12B886), new Color(styled.getRGB(34, 92)), 40);
+        assertEquals(0xFF101114, plain.getRGB(34, 92));
+    }
+
+    @Test
+    void everyNameFontIsBundled() {
+        String fallback = CardFonts.system(700, 20).getFamily();
+        int bundled = 0;
+        for (int fontId = 0; fontId <= 20; fontId++) {
+            CardFonts.Family family = new ProfileDecor.NameStyle(fontId, 1, List.of()).family();
+            if (family != null) {
+                bundled++;
+                assertNotEquals(fallback, CardFonts.font(family, 700, 20, 0).getFamily(), "글꼴 " + fontId);
+            }
+        }
+        assertEquals(12, bundled);
+        // 기본 글꼴(11)과 넣지 않은 글꼴(5 · 7 · 9)은 카드의 기본 글꼴로 그린다.
+        for (int fontId : new int[]{0, 5, 7, 9, 11, 17}) {
+            assertEquals(null, new ProfileDecor.NameStyle(fontId, 1, List.of()).family());
+        }
+    }
+
+    @Test
+    void nameStyleUsesGradientOnlyForMultiColorEffects() {
+        List<Color> two = List.of(Color.RED, Color.BLUE);
+        assertTrue(new ProfileDecor.NameStyle(11, 2, two).isGradient());
+        assertTrue(new ProfileDecor.NameStyle(11, 6, two).isGradient());
+        assertTrue(!new ProfileDecor.NameStyle(11, 1, two).isGradient());
+        assertTrue(!new ProfileDecor.NameStyle(11, 5, two).isGradient());
+        assertTrue(!new ProfileDecor.NameStyle(11, 2, List.of(Color.RED)).isGradient());
+    }
+
+    private static void assertClose(Color expected, Color actual, int tolerance) {
+        assertTrue(Math.abs(expected.getRed() - actual.getRed()) <= tolerance
+                        && Math.abs(expected.getGreen() - actual.getGreen()) <= tolerance
+                        && Math.abs(expected.getBlue() - actual.getBlue()) <= tolerance,
+                "expected " + expected + " but was " + actual);
+    }
+
+    /** 가운데가 뚫린 고리 모양 장식 (288 × 288) */
+    private static BufferedImage decoration() {
+        BufferedImage image = new BufferedImage(288, 288, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(0x12B886));
+        g.setStroke(new java.awt.BasicStroke(26));
+        g.drawOval(14, 14, 260, 260);
+        g.dispose();
+        return image;
+    }
+
+    /** 오른쪽 끝에만 그림이 있는 이름표 (448 × 84) */
+    private static BufferedImage nameplate() {
+        BufferedImage image = new BufferedImage(448, 84, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setPaint(new GradientPaint(200, 0, new Color(0xE8, 0x59, 0x0C, 0), 330, 0, new Color(0xE8590C)));
+        g.fillRect(200, 0, 248, 84);
+        g.dispose();
+        return image;
     }
 
     private static CardData withBanner(BufferedImage banner) {

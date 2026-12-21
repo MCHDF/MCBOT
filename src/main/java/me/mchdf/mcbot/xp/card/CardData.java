@@ -21,6 +21,7 @@ import java.util.Locale;
  * @param banner      프로필 배너. 없을 수 있고, 쓰는 테마만 씁니다.
  * @param recentXp    최근 7일 동안 날마다 얻은 XP (가장 오래된 날 → 오늘, 길이 7). 기록이 없으면 null
  * @param todayIndex  오늘의 요일 (0 = 월 … 6 = 일)
+ * @param decor       Discord 프로필 꾸미기(아바타 장식 · 이름표 · 이름 스타일). 없을 수 있고, 쓰는 테마만 씁니다.
  */
 public record CardData(
         String displayName,
@@ -33,8 +34,15 @@ public record CardData(
         @Nullable BufferedImage avatar,
         @Nullable BufferedImage banner,
         @Nullable int[] recentXp,
-        int todayIndex
+        int todayIndex,
+        @Nullable ProfileDecor decor
 ) {
+
+    /** 프로필 꾸미기가 없는 카드 */
+    public CardData(String displayName, @Nullable String username, int level, int xp, int required, int rank, Color accent,
+                    @Nullable BufferedImage avatar, @Nullable BufferedImage banner, @Nullable int[] recentXp, int todayIndex) {
+        this(displayName, username, level, xp, required, rank, accent, avatar, banner, recentXp, todayIndex, null);
+    }
 
     public CardData {
         level = Math.max(1, level);
@@ -77,11 +85,15 @@ public record CardData(
     }
 
     public CardData withAccent(Color newAccent) {
-        return new CardData(displayName, username, level, xp, required, rank, newAccent, avatar, banner, recentXp, todayIndex);
+        return new CardData(displayName, username, level, xp, required, rank, newAccent, avatar, banner, recentXp, todayIndex, decor);
     }
 
     public CardData withRank(int newRank) {
-        return new CardData(displayName, username, level, xp, required, newRank, accent, avatar, banner, recentXp, todayIndex);
+        return new CardData(displayName, username, level, xp, required, newRank, accent, avatar, banner, recentXp, todayIndex, decor);
+    }
+
+    public CardData withDecor(@Nullable ProfileDecor newDecor) {
+        return new CardData(displayName, username, level, xp, required, rank, accent, avatar, banner, recentXp, todayIndex, newDecor);
     }
 
     /** 1240 → "1,240" */

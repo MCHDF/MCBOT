@@ -2,6 +2,7 @@ package me.mchdf.mcbot.xp;
 
 import me.mchdf.mcbot.xp.card.CardData;
 import me.mchdf.mcbot.xp.card.CardTheme;
+import me.mchdf.mcbot.xp.card.ProfileDecor;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.utils.ImageFormat;
@@ -16,7 +17,7 @@ import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 카드에 들어갈 값 중 네트워크 · DB에서 가져와야 하는 것(프로필 사진, 배너, 최근 7일 XP)을 채웁니다.
+ * 카드에 들어갈 값 중 네트워크 · DB에서 가져와야 하는 것(프로필 사진, 배너, 프로필 꾸미기, 최근 7일 XP)을 채웁니다.
  * 몇 초가 걸릴 수 있으므로 이벤트 스레드 밖에서 부릅니다.
  */
 public final class XPCardLoader {
@@ -76,6 +77,7 @@ public final class XPCardLoader {
             username = user.getName();
         }
         int[] recent = snapshot.theme() == CardTheme.WEEKLY ? XPHistory.recent(snapshot.userId()) : null;
+        ProfileDecor decor = user != null && snapshot.theme().usesProfile ? ProfileDecorLoader.load(user) : null;
 
         return new CardData(
                 displayName == null || displayName.isBlank() ? "알 수 없는 유저" : displayName,
@@ -88,7 +90,8 @@ public final class XPCardLoader {
                 avatar,
                 banner,
                 recent,
-                XPHistory.today().getDayOfWeek().getValue() - 1
+                XPHistory.today().getDayOfWeek().getValue() - 1,
+                decor
         );
     }
 
