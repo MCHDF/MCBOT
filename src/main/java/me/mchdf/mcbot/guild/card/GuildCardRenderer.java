@@ -162,26 +162,6 @@ public final class GuildCardRenderer {
 
     /** CSS의 {@code brightness(0.4) saturate(0.9)}처럼 채도를 조금 빼고 어둡게 만듭니다. */
     static BufferedImage dim(BufferedImage source) {
-        int width = source.getWidth();
-        int height = source.getHeight();
-        int[] pixels = source.getRGB(0, 0, width, height, null, 0, width);
-        for (int i = 0; i < pixels.length; i++) {
-            int rgb = pixels[i];
-            double red = (rgb >> 16) & 0xFF;
-            double green = (rgb >> 8) & 0xFF;
-            double blue = rgb & 0xFF;
-            double gray = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-            pixels[i] = 0xFF000000
-                    | channel(gray + (red - gray) * BANNER_SATURATION) << 16
-                    | channel(gray + (green - gray) * BANNER_SATURATION) << 8
-                    | channel(gray + (blue - gray) * BANNER_SATURATION);
-        }
-        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        result.setRGB(0, 0, width, height, pixels, 0, width);
-        return result;
-    }
-
-    private static int channel(double value) {
-        return (int) Math.max(0, Math.min(255, Math.round(value * BANNER_BRIGHTNESS)));
+        return CardDraw.dim(source, BANNER_BRIGHTNESS, BANNER_SATURATION);
     }
 }

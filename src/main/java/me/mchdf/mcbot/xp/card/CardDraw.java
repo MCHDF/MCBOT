@@ -199,4 +199,35 @@ public final class CardDraw {
         }
         return current.getSubimage(radius, radius, w, h);
     }
+
+    /**
+     * 이미지를 어둡게 만들고 채도를 조절합니다 (CSS filter: brightness · saturate와 비슷한 결과).
+     * 배너를 배경으로 깔 때 그 위의 밝은 글자가 묻히지 않게 하려고 씁니다. 결과는 불투명합니다.
+     *
+     * @param brightness 밝기 배율 (1 = 그대로, 0.4 = 60% 어둡게)
+     * @param saturation 채도 배율 (1 = 그대로, 0 = 흑백)
+     */
+    public static BufferedImage dim(BufferedImage source, double brightness, double saturation) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        int[] pixels = source.getRGB(0, 0, width, height, null, 0, width);
+        for (int i = 0; i < pixels.length; i++) {
+            int rgb = pixels[i];
+            double red = (rgb >> 16) & 0xFF;
+            double green = (rgb >> 8) & 0xFF;
+            double blue = rgb & 0xFF;
+            double gray = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+            pixels[i] = 0xFF000000
+                    | dimChannel((gray + (red - gray) * saturation) * brightness) << 16
+                    | dimChannel((gray + (green - gray) * saturation) * brightness) << 8
+                    | dimChannel((gray + (blue - gray) * saturation) * brightness);
+        }
+        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        result.setRGB(0, 0, width, height, pixels, 0, width);
+        return result;
+    }
+
+    private static int dimChannel(double value) {
+        return (int) Math.max(0, Math.min(255, Math.round(value)));
+    }
 }

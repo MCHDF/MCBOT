@@ -97,16 +97,20 @@ class XPCardRendererTest {
     }
 
     @Test
-    void boldPicksInkByBannerBrightnessAndOnlyBoldUsesBanner() {
+    void boldDimsTheBannerAndUsesWhiteInkAndOnlyBoldUsesBanner() {
         for (CardTheme theme : CardTheme.values()) {
             assertEquals(theme == CardTheme.BOLD, theme.usesBanner, theme.key);
         }
-        // 이름 글자가 지나가는 줄을 훑어, 가장 어두운/밝은 픽셀로 글자색을 확인한다.
-        BufferedImage onLight = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0xF4F4F4)));
+        BufferedImage onLight = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0xFFFFFF)));
         BufferedImage onDark = XPCardRenderer.card(CardTheme.BOLD, withBanner(solid(0x101010)));
         BufferedImage noBanner = XPCardRenderer.card(CardTheme.BOLD, normal(CardTheme.BOLD, 0));
-        assertTrue(extremeLuma(onLight, false) < 40, "밝은 배너에서는 검은 글자");
+        // 배너는 밝기를 60% 낮춰 깐다: 흰색 255 → 102 (글자 · 막대가 없는 자리에서 확인)
+        assertEquals(0xFF666666, onLight.getRGB(CardDraw.WIDTH / 2, 150));
+        // 이름 글자가 지나가는 줄을 훑어, 가장 밝은/어두운 픽셀로 글자색을 확인한다.
+        assertTrue(extremeLuma(onLight, true) > 215, "밝은 배너에서도 흰 글자");
         assertTrue(extremeLuma(onDark, true) > 215, "어두운 배너에서는 흰 글자");
+        // 글자 둘레에 후광이 없으므로 배경보다 어두운 픽셀이 없다.
+        assertTrue(extremeLuma(onLight, false) >= 102, "후광 없음");
         // 배너가 없으면 강조 색 단색 배경
         assertEquals(CardTheme.BOLD.accent(0).getRGB(), noBanner.getRGB(CardDraw.WIDTH / 2, 150));
     }
