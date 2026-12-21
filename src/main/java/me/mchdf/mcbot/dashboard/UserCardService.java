@@ -46,8 +46,9 @@ final class UserCardService {
 
     /**
      * 받아 둔 프로필 사진 · 배너. 배너는 배너를 쓰는 테마를 처음 그릴 때 받습니다.
+     * 받지 못한 그림은 넣어 두지 않으므로(avatar가 null, bannerLoaded가 false) 다음 미리보기에서 다시 받습니다.
      *
-     * @param bannerLoaded 배너를 받아 봤는지 (받아 봤는데 없으면 banner가 null)
+     * @param bannerLoaded 배너가 있는지 확인했는지 (확인했는데 없으면 banner가 null)
      */
     private record Images(long at, @Nullable BufferedImage avatar, boolean bannerLoaded, @Nullable BufferedImage banner) {
     }
@@ -212,13 +213,29 @@ final class UserCardService {
         long now = System.currentTimeMillis();
         Images cached = images.get(user.getIdLong());
         if (cached == null || now - cached.at() > IMAGE_CACHE_MS) {
-            cached = new Images(now, XPCardLoader.avatar(user, null), false, null);
-        } else if (!wantsBanner || cached.bannerLoaded()) {
+            cached = new Images(now, null, false, null);
+        }
+        boolean needsAvatar = cached.avatar() == null;
+        boolean needsBanner = wantsBanner && !cached.bannerLoaded();
+        if (!needsAvatar && !needsBanner) {
             return cached;
         }
-        if (wantsBanner) {
-            cached = new Images(cached.at(), cached.avatar(), true, XPCardLoader.banner(user));
+        BufferedImage avatar = needsAvatar ? XPCardLoader.avatar(user, null) : cached.avatar();
+        boolean bannerLoaded = cached.bannerLoaded();
+        BufferedImage banner = cached.banner();
+        if (needsBanner) {
+            try {
+                banner = XPCardLoader.loadBanner(user);
+                bannerLoaded = true;
+            } catch (Exception e) {
+                // 이번 카드는 배너 없이 그리고, 다음 미리보기에서 다시 받는다.
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                LOGGER.warn("XP 카드 미리보기용 배너를 불러오지 못함: user={} {}", user.getId(), e.toString());
+            }
         }
+        cached = new Images(cached.at(), avatar, bannerLoaded, banner);
         if (images.size() >= IMAGE_CACHE_SIZE) {
             images.values().removeIf(entry -> now - entry.at() > IMAGE_CACHE_MS);
             if (images.size() >= IMAGE_CACHE_SIZE) {

@@ -41,6 +41,16 @@ public class UserDataManager {
         addUser(user.getId(), new UserData(user));
     }
 
+    /**
+     * 아직 없는 유저면 새로 넣습니다. 여러 스레드(이벤트 · 대시보드 API)가 같은 유저를 동시에 넣어도
+     * 한 번만 들어가고, 먼저 들어간 데이터가 덮어써지지 않습니다.
+     *
+     * @return 이번에 새로 넣었으면 true (DB 등록은 true를 받은 쪽만 합니다)
+     */
+    public boolean register(User user) {
+        return this.userDataMap.putIfAbsent(user.getId(), new UserData(user)) == null;
+    }
+
     public void initUser(User user) {
 
     }

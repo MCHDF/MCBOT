@@ -107,12 +107,32 @@ public final class XPCardLoader {
     /** 프로필 배너. 배너가 없거나 가져오지 못하면 null */
     public static @Nullable BufferedImage banner(User user) {
         try {
-            User.Profile profile = user.retrieveProfile().submit().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            ImageProxy banner = profile.getBanner(ImageFormat.PNG);
-            return banner == null ? null : download(banner, 1024, "배너", user.getId());
+            return loadBanner(user);
         } catch (Exception e) {
-            LOGGER.warn("XP 카드용 프로필을 불러오지 못함: user={} {}", user.getId(), e.toString());
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            LOGGER.warn("XP 카드용 배너를 불러오지 못함: user={} {}", user.getId(), e.toString());
             return null;
+        }
+    }
+
+    /**
+     * 프로필 배너. 배너가 없으면 null이고, 가져오지 못하면 예외를 던집니다.
+     * "없음"과 "실패"를 구분해야 하는 곳(받은 결과를 기억해 두는 미리보기)에서 씁니다.
+     */
+    public static @Nullable BufferedImage loadBanner(User user) throws Exception {
+        User.Profile profile = user.retrieveProfile().submit().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        ImageProxy banner = profile.getBanner(ImageFormat.PNG);
+        if (banner == null) {
+            return null;
+        }
+        try (InputStream in = banner.download(1024).get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            BufferedImage image = ImageIO.read(in);
+            if (image == null) {
+                throw new java.io.IOException("배너 그림을 읽을 수 없음");
+            }
+            return image;
         }
     }
 
