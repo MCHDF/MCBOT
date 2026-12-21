@@ -63,6 +63,9 @@ public final class ProfileDecorLoader {
     private static final Map<Long, CachedUser> USERS = new ConcurrentHashMap<>();
     private static final Map<String, BufferedImage> IMAGES = new ConcurrentHashMap<>();
     private static final Map<String, Animation> ANIMATIONS = new ConcurrentHashMap<>();
+    /** 움직이는 그림을 받거나 풀지 못한 주소와 그 시각. 잠시 동안은 다시 시도하지 않는다 (카드마다 몇 MB를 다시 받지 않도록). */
+    private static final Map<String, Long> FAILED_ANIMATIONS = new ConcurrentHashMap<>();
+    private static final long FAILED_RETRY_MS = 5 * 60 * 1000L;
 
     private ProfileDecorLoader() {
     }
@@ -164,7 +167,7 @@ public final class ProfileDecorLoader {
     /** 움직이는 장식의 장면들. 움직이지 않는 그림이거나 받지 못하면 null */
     private static @Nullable Animation animation(String url, User user) {
         Animation cached = ANIMATIONS.get(url);
-        if (cached != null) {
+        if (cached != null || recentlyFailed(url)) {
             return cached;
         }
         try (InputStream in = new ImageProxy(url).download().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
@@ -174,6 +177,7 @@ public final class ProfileDecorLoader {
             }
             List<Apng.Frame> decoded = Apng.decode(data);
             if (decoded.size() < 2) {
+                failed(url);
                 return null;
             }
             // 카드에서 그리는 크기로 미리 줄여 둔다 (원본 그대로면 장식 하나에 20MB쯤 든다).
@@ -193,6 +197,7 @@ public final class ProfileDecorLoader {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
+            failed(url);
             LOGGER.warn("XP 카드용 움직이는 장식을 불러오지 못함: user={} {} {}", user.getId(), url, e.toString());
             return null;
         }
@@ -201,7 +206,7 @@ public final class ProfileDecorLoader {
     /** 움직이는 이름표의 장면들 (정지 그림과 같은 크기). 받거나 풀지 못하면 null */
     private static @Nullable Animation video(String url, BufferedImage still, User user) {
         Animation cached = ANIMATIONS.get(url);
-        if (cached != null) {
+        if (cached != null || recentlyFailed(url)) {
             return cached;
         }
         try (InputStream in = new ImageProxy(url).download().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
@@ -219,9 +224,22 @@ public final class ProfileDecorLoader {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
+            failed(url);
             LOGGER.warn("XP 카드용 움직이는 이름표를 불러오지 못함: user={} {} {}", user.getId(), url, e.toString());
             return null;
         }
+    }
+
+    private static boolean recentlyFailed(String url) {
+        Long at = FAILED_ANIMATIONS.get(url);
+        return at != null && System.currentTimeMillis() - at <= FAILED_RETRY_MS;
+    }
+
+    private static void failed(String url) {
+        if (FAILED_ANIMATIONS.size() >= USER_CACHE_SIZE) {
+            FAILED_ANIMATIONS.clear();
+        }
+        FAILED_ANIMATIONS.put(url, System.currentTimeMillis());
     }
 
     private static @Nullable BufferedImage image(String url, User user) {

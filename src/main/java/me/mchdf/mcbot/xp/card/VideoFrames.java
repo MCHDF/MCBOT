@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 투명 배경이 있는 동영상(webm · VP9)을 장면별 그림으로 풉니다. Discord의 움직이는 이름표가 이 형식입니다.
@@ -51,9 +52,11 @@ public final class VideoFrames {
             process.getOutputStream().close();
             // 출력이 멈춘 채 끝나지 않으면 읽기도 끝나지 않으므로, 제한 시간이 지나면 ffmpeg를 끝낸다.
             Process running = process;
+            AtomicBoolean killed = new AtomicBoolean();
             Thread watchdog = Thread.ofVirtual().start(() -> {
                 try {
                     if (!running.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                        killed.set(true);
                         running.destroyForcibly();
                     }
                 } catch (InterruptedException ignored) {
@@ -71,7 +74,8 @@ public final class VideoFrames {
             } finally {
                 watchdog.interrupt();
             }
-            if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            // 중간에 끊긴 동영상은 장면이 몇 개 나왔더라도 쓰지 않는다 (잘린 채로 기억되지 않도록).
+            if (killed.get() || !process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 throw new IOException("ffmpeg가 제한 시간 안에 끝나지 않음");
             }
             if (frames.size() < 2) {
