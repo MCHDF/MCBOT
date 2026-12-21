@@ -284,10 +284,16 @@ public class XP extends ListenerAdapter {
     private static @Nullable RenderedCard renderCard(Snapshot saved, Snapshot shown, User user, @Nullable Member member,
                                                      @Nullable String notice, boolean editable) {
         try {
-            CardData data = XPCardLoader.load(shown, user, member);
-            byte[] png = XPCardRenderer.png(XPCardRenderer.card(shown.theme(), data));
+            CardData data = XPCardLoader.load(shown, user, member, true);
+            // 프로필 장식이 움직이면 움직이는 WebP로, 아니면(또는 만들지 못하면) PNG로 올린다.
+            byte[] image = XPCardRenderer.animatedWebp(shown.theme(), data);
+            String extension = ".webp";
+            if (image == null) {
+                image = XPCardRenderer.png(XPCardRenderer.card(shown.theme(), data));
+                extension = ".png";
+            }
             // 이름이 같으면 Discord가 예전 이미지를 보여 줄 수 있어 매번 다른 이름으로 올린다.
-            FileUpload file = FileUpload.fromData(png, "xp_card_" + shown.userId() + "_" + System.currentTimeMillis() + ".png");
+            FileUpload file = FileUpload.fromData(image, "xp_card_" + shown.userId() + "_" + System.currentTimeMillis() + extension);
             boolean isSaved = saved.theme() == shown.theme() && saved.accent() == shown.accent()
                     && (!shown.theme().usesBanner || saved.banner() == shown.banner());
             return new RenderedCard(cardMessage(shown, data, file, isSaved, notice, editable));

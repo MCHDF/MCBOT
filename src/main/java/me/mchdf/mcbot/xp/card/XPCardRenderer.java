@@ -1,5 +1,7 @@
 package me.mchdf.mcbot.xp.card;
 
+import org.jetbrains.annotations.Nullable;
+
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
 import java.awt.Color;
@@ -7,6 +9,8 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 테마와 값을 받아 XP 카드 이미지를 만듭니다. */
 public final class XPCardRenderer {
@@ -59,6 +63,24 @@ public final class XPCardRenderer {
             mask.dispose();
         }
         return rounded;
+    }
+
+    /**
+     * 움직이는 카드(WebP). 아바타 장식이 움직이는 카드에서만 만들 수 있습니다.
+     *
+     * @return 움직이는 것이 없거나 이 서버에서 WebP를 만들 수 없으면 null (그때는 {@link #png}를 씁니다)
+     */
+    public static @Nullable byte[] animatedWebp(CardTheme theme, CardData data) {
+        ProfileDecor decor = data.decor();
+        if (decor == null || decor.decorationFrames() == null || !theme.usesProfile) {
+            return null;
+        }
+        ProfileDecor.Animation animation = decor.decorationFrames();
+        List<BufferedImage> frames = new ArrayList<>();
+        for (int i = 0; i < animation.frames().size(); i++) {
+            frames.add(card(theme, data.withDecor(decor.atFrame(i))));
+        }
+        return AnimatedWebp.encode(frames, animation.delaysMs());
     }
 
     public static byte[] png(BufferedImage image) throws IOException {

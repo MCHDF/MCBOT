@@ -66,6 +66,12 @@ public final class ProfileCard implements CardPainter {
     private static final int BANNER_BLUR = 8;
     private static final double BANNER_BRIGHTNESS = 0.4;
 
+    /** 마지막으로 처리한 배너. 움직이는 카드는 같은 배너로 수십 장면을 그리므로 흐림을 한 번만 하려고 둔다. */
+    private record Prepared(BufferedImage source, BufferedImage result) {
+    }
+
+    private volatile Prepared prepared;
+
     @Override
     public void paint(Graphics2D g, CardData data) {
         ProfileDecor decor = data.decor();
@@ -76,8 +82,7 @@ public final class ProfileCard implements CardPainter {
         // 배경
         CardDraw.fillRect(g, 0, 0, W, H, BASE);
         if (data.banner() != null) {
-            BufferedImage banner = CardDraw.blur(CardDraw.cover(data.banner(), W, H), BANNER_BLUR);
-            g.drawImage(CardDraw.dim(banner, BANNER_BRIGHTNESS, 1.0), 0, 0, null);
+            g.drawImage(background(data.banner()), 0, 0, null);
         }
 
         if (nameplate != null) {
@@ -127,6 +132,17 @@ public final class ProfileCard implements CardPainter {
     }
 
     // ------------------------------------------------------------------ 조각
+
+    private BufferedImage background(BufferedImage banner) {
+        Prepared last = prepared;
+        if (last != null && last.source() == banner) {
+            return last.result();
+        }
+        BufferedImage blurred = CardDraw.blur(CardDraw.cover(banner, W, H), BANNER_BLUR);
+        BufferedImage result = CardDraw.dim(blurred, BANNER_BRIGHTNESS, 1.0);
+        prepared = new Prepared(banner, result);
+        return result;
+    }
 
     /** 이름 줄 뒤의 띠. 옅은 바탕 위에 이름표 그림을 높이에 맞춰 오른쪽 끝에 붙인다. */
     private static void nameplate(Graphics2D g, BufferedImage nameplate) {

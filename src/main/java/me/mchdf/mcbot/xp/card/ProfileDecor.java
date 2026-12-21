@@ -14,12 +14,46 @@ import java.util.List;
  * @param avatarDecoration 아바타 장식 (정사각형, 아바타의 1.2배 크기로 겹침). 없으면 null
  * @param nameplate        이름표 그림 (가로로 긴 띠, 그림은 오른쪽 끝). 없으면 null
  * @param nameStyle        표시 이름 스타일. 없으면 null
+ * @param decorationFrames 움직이는 아바타 장식의 장면들. 장식이 움직이지 않거나 정지 카드만 그릴 때는 null
  */
 public record ProfileDecor(
         @Nullable BufferedImage avatarDecoration,
         @Nullable BufferedImage nameplate,
-        @Nullable NameStyle nameStyle
+        @Nullable NameStyle nameStyle,
+        @Nullable Animation decorationFrames
 ) {
+
+    /** 카드에서 아바타 장식을 그리는 크기(px). 움직이는 장식의 장면은 이 크기로 줄여서 들고 있습니다. */
+    public static final int DECORATION_PIXELS = 140;
+
+    /** 움직이지 않는 꾸미기 */
+    public ProfileDecor(@Nullable BufferedImage avatarDecoration, @Nullable BufferedImage nameplate, @Nullable NameStyle nameStyle) {
+        this(avatarDecoration, nameplate, nameStyle, null);
+    }
+
+    /**
+     * 움직이는 그림.
+     *
+     * @param frames   장면들 (2개 이상, 같은 크기)
+     * @param delaysMs 장면마다 보여 주는 시간
+     */
+    public record Animation(List<BufferedImage> frames, int[] delaysMs) {
+
+        public Animation {
+            frames = List.copyOf(frames);
+            if (frames.size() < 2 || frames.size() != delaysMs.length) {
+                throw new IllegalArgumentException("장면은 2개 이상이고 시간과 개수가 같아야 함");
+            }
+        }
+    }
+
+    /** 아바타 장식을 {@code index}번째 장면으로 바꾼 꾸미기 (움직이는 카드의 한 장면을 그릴 때) */
+    public ProfileDecor atFrame(int index) {
+        if (decorationFrames == null) {
+            return this;
+        }
+        return new ProfileDecor(decorationFrames.frames().get(index), nameplate, nameStyle, decorationFrames);
+    }
 
     /** 그릴 것이 하나도 없는지 */
     public boolean isEmpty() {

@@ -1,6 +1,9 @@
 package me.mchdf.mcbot.xp;
 
+import me.mchdf.mcbot.xp.card.Apng;
+import me.mchdf.mcbot.xp.card.CardDraw;
 import me.mchdf.mcbot.xp.card.ProfileDecor;
+import me.mchdf.mcbot.xp.card.ProfileDecor.Animation;
 import me.mchdf.mcbot.xp.card.ProfileDecor.NameStyle;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.requests.Route;
@@ -40,6 +43,9 @@ public final class ProfileDecorLoader {
     private static final int USER_CACHE_SIZE = 500;
     /** 장식 그림은 여러 유저가 같은 것을 쓰고 바뀌지 않으므로 받아 둔다. */
     private static final int IMAGE_CACHE_SIZE = 64;
+    /** 움직이는 장식은 하나에 5MB쯤 들어서 조금만 받아 둔다. */
+    private static final int ANIMATION_CACHE_SIZE = 8;
+    private static final int MAX_ANIMATION_BYTES = 8 * 1024 * 1024;
 
     /**
      * 유저 정보에서 읽은 꾸미기. 그림은 아직 받지 않은 상태입니다.
@@ -55,12 +61,17 @@ public final class ProfileDecorLoader {
 
     private static final Map<Long, CachedUser> USERS = new ConcurrentHashMap<>();
     private static final Map<String, BufferedImage> IMAGES = new ConcurrentHashMap<>();
+    private static final Map<String, Animation> ANIMATIONS = new ConcurrentHashMap<>();
 
     private ProfileDecorLoader() {
     }
 
-    /** 유저의 프로필 꾸미기. 꾸미기가 없거나 가져오지 못하면 null (카드는 꾸미기 없이 그려집니다) */
-    public static @Nullable ProfileDecor load(User user) {
+    /**
+     * 유저의 프로필 꾸미기. 꾸미기가 없거나 가져오지 못하면 null (카드는 꾸미기 없이 그려집니다)
+     *
+     * @param animated 아바타 장식이 움직이는 것이면 그 장면들도 받을지
+     */
+    public static @Nullable ProfileDecor load(User user, boolean animated) {
         Described described = describe(user);
         if (described == null) {
             return null;
@@ -69,7 +80,11 @@ public final class ProfileDecorLoader {
                 : image(CDN + "avatar-decoration-presets/" + described.decorationAsset() + ".png?size=240&passthrough=false", user);
         BufferedImage nameplate = described.nameplateAsset() == null ? null
                 : image(CDN + "assets/collectibles/" + described.nameplateAsset() + "static.png", user);
-        ProfileDecor decor = new ProfileDecor(decoration, nameplate, described.nameStyle());
+        // 움직이는 장식은 ID가 "a_"로 시작한다. 장면을 받지 못하면 정지 그림만으로 그린다.
+        Animation frames = animated && decoration != null && described.decorationAsset().startsWith("a_")
+                ? animation(CDN + "avatar-decoration-presets/" + described.decorationAsset() + ".png?size=240&passthrough=true", user)
+                : null;
+        ProfileDecor decor = new ProfileDecor(decoration, nameplate, described.nameStyle(), frames);
         return decor.isEmpty() ? null : decor;
     }
 
@@ -139,6 +154,43 @@ public final class ProfileDecorLoader {
         NameStyle result = new NameStyle(style.getInt("font_id", 0), style.getInt("effect_id", 0), colors);
         // 글꼴도 색도 기본값이면 스타일이 없는 것과 같다.
         return result.family() == null && colors.isEmpty() ? null : result;
+    }
+
+    /** 움직이는 장식의 장면들. 움직이지 않는 그림이거나 받지 못하면 null */
+    private static @Nullable Animation animation(String url, User user) {
+        Animation cached = ANIMATIONS.get(url);
+        if (cached != null) {
+            return cached;
+        }
+        try (InputStream in = new ImageProxy(url).download().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            byte[] data = in.readNBytes(MAX_ANIMATION_BYTES + 1);
+            if (data.length > MAX_ANIMATION_BYTES) {
+                throw new java.io.IOException("그림이 너무 큼");
+            }
+            List<Apng.Frame> decoded = Apng.decode(data);
+            if (decoded.size() < 2) {
+                return null;
+            }
+            // 카드에서 그리는 크기로 미리 줄여 둔다 (원본 그대로면 장식 하나에 20MB쯤 든다).
+            List<BufferedImage> frames = new ArrayList<>();
+            int[] delays = new int[decoded.size()];
+            for (int i = 0; i < delays.length; i++) {
+                frames.add(CardDraw.cover(decoded.get(i).image(), ProfileDecor.DECORATION_PIXELS, ProfileDecor.DECORATION_PIXELS));
+                delays[i] = decoded.get(i).delayMs();
+            }
+            Animation animation = new Animation(frames, delays);
+            if (ANIMATIONS.size() >= ANIMATION_CACHE_SIZE) {
+                ANIMATIONS.clear();
+            }
+            ANIMATIONS.put(url, animation);
+            return animation;
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            LOGGER.warn("XP 카드용 움직이는 장식을 불러오지 못함: user={} {} {}", user.getId(), url, e.toString());
+            return null;
+        }
     }
 
     private static @Nullable BufferedImage image(String url, User user) {
