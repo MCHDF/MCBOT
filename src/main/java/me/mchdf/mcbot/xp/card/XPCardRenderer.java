@@ -15,6 +15,8 @@ import java.util.List;
 /** 테마와 값을 받아 XP 카드 이미지를 만듭니다. */
 public final class XPCardRenderer {
 
+    private static final Object ANIMATION_LOCK = new Object();
+
     private XPCardRenderer() {
     }
 
@@ -66,21 +68,32 @@ public final class XPCardRenderer {
     }
 
     /**
-     * 움직이는 카드(WebP). 아바타 장식이 움직이는 카드에서만 만들 수 있습니다.
+     * 움직이는 카드(WebP). 아바타 장식이나 이름표가 움직이는 카드에서만 만들 수 있습니다.
+     * 둘 다 움직이면 더 오래 도는 쪽의 장면 시간을 따르고, 다른 쪽은 그 시각에 맞는 장면을 고릅니다.
      *
      * @return 움직이는 것이 없거나 이 서버에서 WebP를 만들 수 없으면 null (그때는 {@link #png}를 씁니다)
      */
     public static @Nullable byte[] animatedWebp(CardTheme theme, CardData data) {
         ProfileDecor decor = data.decor();
-        if (decor == null || decor.decorationFrames() == null || !theme.usesProfile) {
+        if (decor == null || !decor.isAnimated() || !theme.usesProfile) {
             return null;
         }
-        ProfileDecor.Animation animation = decor.decorationFrames();
-        List<BufferedImage> frames = new ArrayList<>();
-        for (int i = 0; i < animation.frames().size(); i++) {
-            frames.add(card(theme, data.withDecor(decor.atFrame(i))));
+        ProfileDecor.Animation timeline = decor.decorationFrames();
+        ProfileDecor.Animation other = decor.nameplateFrames();
+        if (timeline == null || other != null && other.totalMs() > timeline.totalMs()) {
+            timeline = other;
         }
-        return AnimatedWebp.encode(frames, animation.delaysMs());
+        int[] delays = timeline.delaysMs();
+        // 움직이는 카드 한 장은 장면 수십 개를 한꺼번에 들고 있어 100MB쯤 쓴다. 여러 장이 겹치지 않게 한 번에 하나만 만든다.
+        synchronized (ANIMATION_LOCK) {
+            List<BufferedImage> frames = new ArrayList<>();
+            int time = 0;
+            for (int delay : delays) {
+                frames.add(card(theme, data.withDecor(decor.at(time))));
+                time += Math.max(1, delay);
+            }
+            return AnimatedWebp.encode(frames, delays);
+        }
     }
 
     public static byte[] png(BufferedImage image) throws IOException {

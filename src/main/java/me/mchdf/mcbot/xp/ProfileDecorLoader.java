@@ -5,6 +5,7 @@ import me.mchdf.mcbot.xp.card.CardDraw;
 import me.mchdf.mcbot.xp.card.ProfileDecor;
 import me.mchdf.mcbot.xp.card.ProfileDecor.Animation;
 import me.mchdf.mcbot.xp.card.ProfileDecor.NameStyle;
+import me.mchdf.mcbot.xp.card.VideoFrames;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.requests.Route;
 import net.dv8tion.jda.api.utils.ImageProxy;
@@ -43,8 +44,8 @@ public final class ProfileDecorLoader {
     private static final int USER_CACHE_SIZE = 500;
     /** 장식 그림은 여러 유저가 같은 것을 쓰고 바뀌지 않으므로 받아 둔다. */
     private static final int IMAGE_CACHE_SIZE = 64;
-    /** 움직이는 장식은 하나에 5MB쯤 들어서 조금만 받아 둔다. */
-    private static final int ANIMATION_CACHE_SIZE = 8;
+    /** 움직이는 장식은 하나에 5MB, 이름표는 9MB쯤 들어서 조금만 받아 둔다. */
+    private static final int ANIMATION_CACHE_SIZE = 12;
     private static final int MAX_ANIMATION_BYTES = 8 * 1024 * 1024;
 
     /**
@@ -84,7 +85,11 @@ public final class ProfileDecorLoader {
         Animation frames = animated && decoration != null && described.decorationAsset().startsWith("a_")
                 ? animation(CDN + "avatar-decoration-presets/" + described.decorationAsset() + ".png?size=240&passthrough=true", user)
                 : null;
-        ProfileDecor decor = new ProfileDecor(decoration, nameplate, described.nameStyle(), frames);
+        // 이름표의 움직이는 버전은 동영상으로만 온다. 풀지 못하면(ffmpeg 없음 등) 정지 그림만으로 그린다.
+        Animation nameplateFrames = animated && nameplate != null
+                ? video(CDN + "assets/collectibles/" + described.nameplateAsset() + "asset.webm", nameplate, user)
+                : null;
+        ProfileDecor decor = new ProfileDecor(decoration, nameplate, described.nameStyle(), frames, nameplateFrames);
         return decor.isEmpty() ? null : decor;
     }
 
@@ -189,6 +194,32 @@ public final class ProfileDecorLoader {
                 Thread.currentThread().interrupt();
             }
             LOGGER.warn("XP 카드용 움직이는 장식을 불러오지 못함: user={} {} {}", user.getId(), url, e.toString());
+            return null;
+        }
+    }
+
+    /** 움직이는 이름표의 장면들 (정지 그림과 같은 크기). 받거나 풀지 못하면 null */
+    private static @Nullable Animation video(String url, BufferedImage still, User user) {
+        Animation cached = ANIMATIONS.get(url);
+        if (cached != null) {
+            return cached;
+        }
+        try (InputStream in = new ImageProxy(url).download().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            byte[] data = in.readNBytes(MAX_ANIMATION_BYTES + 1);
+            if (data.length > MAX_ANIMATION_BYTES) {
+                throw new java.io.IOException("동영상이 너무 큼");
+            }
+            Animation animation = VideoFrames.decode(data, still.getWidth(), still.getHeight());
+            if (ANIMATIONS.size() >= ANIMATION_CACHE_SIZE) {
+                ANIMATIONS.clear();
+            }
+            ANIMATIONS.put(url, animation);
+            return animation;
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            LOGGER.warn("XP 카드용 움직이는 이름표를 불러오지 못함: user={} {} {}", user.getId(), url, e.toString());
             return null;
         }
     }

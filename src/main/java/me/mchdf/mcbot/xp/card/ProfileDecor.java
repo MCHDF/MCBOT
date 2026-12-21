@@ -15,12 +15,14 @@ import java.util.List;
  * @param nameplate        이름표 그림 (가로로 긴 띠, 그림은 오른쪽 끝). 없으면 null
  * @param nameStyle        표시 이름 스타일. 없으면 null
  * @param decorationFrames 움직이는 아바타 장식의 장면들. 장식이 움직이지 않거나 정지 카드만 그릴 때는 null
+ * @param nameplateFrames  움직이는 이름표의 장면들. 받지 못했거나 정지 카드만 그릴 때는 null
  */
 public record ProfileDecor(
         @Nullable BufferedImage avatarDecoration,
         @Nullable BufferedImage nameplate,
         @Nullable NameStyle nameStyle,
-        @Nullable Animation decorationFrames
+        @Nullable Animation decorationFrames,
+        @Nullable Animation nameplateFrames
 ) {
 
     /** 카드에서 아바타 장식을 그리는 크기(px). 움직이는 장식의 장면은 이 크기로 줄여서 들고 있습니다. */
@@ -28,7 +30,12 @@ public record ProfileDecor(
 
     /** 움직이지 않는 꾸미기 */
     public ProfileDecor(@Nullable BufferedImage avatarDecoration, @Nullable BufferedImage nameplate, @Nullable NameStyle nameStyle) {
-        this(avatarDecoration, nameplate, nameStyle, null);
+        this(avatarDecoration, nameplate, nameStyle, null, null);
+    }
+
+    /** 움직이는 것이 하나라도 있는지 */
+    public boolean isAnimated() {
+        return decorationFrames != null || nameplateFrames != null;
     }
 
     /**
@@ -45,14 +52,35 @@ public record ProfileDecor(
                 throw new IllegalArgumentException("장면은 2개 이상이고 시간과 개수가 같아야 함");
             }
         }
+
+        /** 한 바퀴 도는 시간 (ms) */
+        public int totalMs() {
+            int total = 0;
+            for (int delay : delaysMs) {
+                total += Math.max(1, delay);
+            }
+            return total;
+        }
+
+        /** 시작한 지 {@code timeMs}가 지났을 때 보이는 장면 (끝나면 처음부터 다시 돈다) */
+        public BufferedImage at(int timeMs) {
+            int time = Math.floorMod(timeMs, totalMs());
+            for (int i = 0; i < delaysMs.length; i++) {
+                time -= Math.max(1, delaysMs[i]);
+                if (time < 0) {
+                    return frames.get(i);
+                }
+            }
+            return frames.get(frames.size() - 1);
+        }
     }
 
-    /** 아바타 장식을 {@code index}번째 장면으로 바꾼 꾸미기 (움직이는 카드의 한 장면을 그릴 때) */
-    public ProfileDecor atFrame(int index) {
-        if (decorationFrames == null) {
-            return this;
-        }
-        return new ProfileDecor(decorationFrames.frames().get(index), nameplate, nameStyle, decorationFrames);
+    /** 시작한 지 {@code timeMs}가 지났을 때의 꾸미기: 움직이는 그림을 그 순간의 장면으로 바꿉니다 (움직이는 카드의 한 장면을 그릴 때) */
+    public ProfileDecor at(int timeMs) {
+        return new ProfileDecor(
+                decorationFrames == null ? avatarDecoration : decorationFrames.at(timeMs),
+                nameplateFrames == null ? nameplate : nameplateFrames.at(timeMs),
+                nameStyle, decorationFrames, nameplateFrames);
     }
 
     /** 그릴 것이 하나도 없는지 */

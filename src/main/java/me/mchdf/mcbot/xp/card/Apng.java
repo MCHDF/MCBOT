@@ -22,7 +22,7 @@ import java.util.zip.CRC32;
 public final class Apng {
 
     /** 너무 크거나 긴 그림은 풀지 않는다 (메모리 보호). */
-    private static final int MAX_SIDE = 1024;
+    private static final int MAX_SIDE = 512;
     private static final int MAX_FRAMES = 120;
 
     private static final byte[] SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};

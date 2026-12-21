@@ -131,7 +131,7 @@ class AnimatedCardTest {
 
         ProfileDecor.Animation animation = new ProfileDecor.Animation(
                 List.of(solid(140, 140, 0x8012B886), solid(140, 140, 0x80E8590C), solid(140, 140, 0x8012B886)), new int[]{80, 80, 80});
-        ProfileDecor moving = new ProfileDecor(solid(140, 140, 0x8012B886), null, null, animation);
+        ProfileDecor moving = new ProfileDecor(solid(140, 140, 0x8012B886), null, null, animation, null);
         // 다른 테마는 장식을 그리지 않으므로 움직일 것이 없다.
         assertNull(XPCardRenderer.animatedWebp(CardTheme.DARK, base.withDecor(moving)));
 
@@ -140,8 +140,37 @@ class AnimatedCardTest {
         assertEquals(CardDraw.WIDTH - 1, int24(webp, 24));
         assertEquals(CardDraw.HEIGHT - 1, int24(webp, 27));
         // 정지 카드는 정지 그림(avatarDecoration)을, 움직이는 카드의 장면은 그 장면의 그림을 쓴다.
-        assertEquals(animation.frames().get(1), moving.atFrame(1).avatarDecoration());
+        assertEquals(animation.frames().get(1), moving.at(80).avatarDecoration());
+        assertEquals(animation.frames().get(0), moving.at(240).avatarDecoration(), "한 바퀴 돌면 처음 장면");
         assertEquals(still.avatarDecoration().getRGB(0, 0), moving.avatarDecoration().getRGB(0, 0));
+    }
+
+    @Test
+    void nameplateAndDecorationFollowTheLongerTimeline() {
+        CardTheme theme = CardTheme.PROFILE;
+        CardData base = new CardData("하늘고래", "skywhale", 24, 1240, 2000, 3, theme.accent(0), null, null, null, 5);
+        // 이름표: 3장면 × 100ms (300ms), 장식: 2장면 × 100ms (200ms) → 이름표의 시간을 따른다.
+        ProfileDecor.Animation plate = new ProfileDecor.Animation(
+                List.of(solid(448, 84, 0xFFE8590C), solid(448, 84, 0xFF12B886), solid(448, 84, 0xFF4C6EF5)), new int[]{100, 100, 100});
+        ProfileDecor.Animation ring = new ProfileDecor.Animation(
+                List.of(solid(140, 140, 0x8012B886), solid(140, 140, 0x80E8590C)), new int[]{100, 100});
+        ProfileDecor decor = new ProfileDecor(ring.frames().get(0), plate.frames().get(0), null, ring, plate);
+        assertEquals(300, plate.totalMs());
+        assertEquals(plate.frames().get(2), decor.at(200).nameplate());
+        assertEquals(ring.frames().get(0), decor.at(200).avatarDecoration(), "짧은 쪽은 다시 처음부터");
+
+        byte[] webp = XPCardRenderer.animatedWebp(theme, base.withDecor(decor));
+        assertNotNull(webp);
+        int frames = 0;
+        for (int offset = 12; offset + 8 <= webp.length; ) {
+            int length = int32(webp, offset + 4);
+            frames += text(webp, offset).equals("ANMF") ? 1 : 0;
+            offset += 8 + length + (length & 1);
+        }
+        assertEquals(3, frames);
+
+        // 이름표만 움직여도 움직이는 카드가 된다.
+        assertNotNull(XPCardRenderer.animatedWebp(theme, base.withDecor(new ProfileDecor(null, plate.frames().get(0), null, null, plate))));
     }
 
     // ------------------------------------------------------------------ 도구
