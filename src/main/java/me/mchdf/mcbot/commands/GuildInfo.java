@@ -175,7 +175,7 @@ public class GuildInfo extends ListenerAdapter {
     }
 
     /** 조회 결과를 기다린다. 가져오지 못하면 null (그 값만 빼고 카드를 그린다) */
-    private static <T> @Nullable T await(CompletableFuture<T> request, String what, Guild guild) {
+    private static @Nullable <T> T await(CompletableFuture<T> request, String what, Guild guild) {
         try {
             return request.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
