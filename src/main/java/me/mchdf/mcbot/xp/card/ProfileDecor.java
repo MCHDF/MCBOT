@@ -16,13 +16,15 @@ import java.util.List;
  * @param nameStyle        표시 이름 스타일. 없으면 null
  * @param decorationFrames 움직이는 아바타 장식의 장면들. 장식이 움직이지 않거나 정지 카드만 그릴 때는 null
  * @param nameplateFrames  움직이는 이름표의 장면들. 받지 못했거나 정지 카드만 그릴 때는 null
+ * @param moment           움직이는 카드의 한 장면을 그릴 때 그 장면의 시각. 정지 카드는 {@link Moment#STILL}
  */
 public record ProfileDecor(
         @Nullable BufferedImage avatarDecoration,
         @Nullable BufferedImage nameplate,
         @Nullable NameStyle nameStyle,
         @Nullable Animation decorationFrames,
-        @Nullable Animation nameplateFrames
+        @Nullable Animation nameplateFrames,
+        Moment moment
 ) {
 
     /** 카드에서 아바타 장식을 그리는 크기(px). 움직이는 장식의 장면은 이 크기로 줄여서 들고 있습니다. */
@@ -33,9 +35,40 @@ public record ProfileDecor(
         this(avatarDecoration, nameplate, nameStyle, null, null);
     }
 
-    /** 움직이는 것이 하나라도 있는지 */
+    /** 아직 시각을 정하지 않은 꾸미기 (정지 카드로 그리거나, {@link #at}으로 장면을 고르기 전) */
+    public ProfileDecor(@Nullable BufferedImage avatarDecoration, @Nullable BufferedImage nameplate, @Nullable NameStyle nameStyle,
+                        @Nullable Animation decorationFrames, @Nullable Animation nameplateFrames) {
+        this(avatarDecoration, nameplate, nameStyle, decorationFrames, nameplateFrames, Moment.STILL);
+    }
+
+    /** 움직이는 것이 하나라도 있는지 (아바타 장식 · 이름표 · 이름 효과) */
     public boolean isAnimated() {
-        return decorationFrames != null || nameplateFrames != null;
+        return decorationFrames != null || nameplateFrames != null || nameStyle != null && nameStyle.isAnimated();
+    }
+
+    /**
+     * 움직이는 카드 안에서의 시각. 이름 효과가 이 값으로 지금 모습을 정합니다.
+     *
+     * @param timeMs 카드가 시작한 지 지난 시간
+     * @param loopMs 카드가 한 바퀴 도는 시간. 0이면 움직이지 않는 카드
+     */
+    public record Moment(int timeMs, int loopMs) {
+
+        public static final Moment STILL = new Moment(0, 0);
+
+        public boolean isStill() {
+            return loopMs <= 0;
+        }
+
+        /** 한 바퀴 중 지금 위치 (0 이상 1 미만). 움직이지 않는 카드는 0 */
+        public double progress() {
+            return isStill() ? 0 : Math.floorMod(timeMs, loopMs) / (double) loopMs;
+        }
+
+        /** 한 바퀴가 {@code periodMs}인 움직임이 이 카드의 한 바퀴 동안 몇 번 도는지 (끊기지 않게 정수로 맞춤, 1 이상) */
+        public int turns(int periodMs) {
+            return (int) Math.max(1, Math.round(loopMs / (double) periodMs));
+        }
     }
 
     /**
@@ -77,10 +110,19 @@ public record ProfileDecor(
 
     /** 시작한 지 {@code timeMs}가 지났을 때의 꾸미기: 움직이는 그림을 그 순간의 장면으로 바꿉니다 (움직이는 카드의 한 장면을 그릴 때) */
     public ProfileDecor at(int timeMs) {
+        return at(timeMs, 0);
+    }
+
+    /**
+     * {@link #at(int)}과 같고, 이름 효과도 그 순간의 모습으로 그리게 합니다.
+     *
+     * @param loopMs 카드가 한 바퀴 도는 시간. 이름 효과는 이 시간에 맞춰 한 바퀴 돕니다.
+     */
+    public ProfileDecor at(int timeMs, int loopMs) {
         return new ProfileDecor(
                 decorationFrames == null ? avatarDecoration : decorationFrames.at(timeMs),
                 nameplateFrames == null ? nameplate : nameplateFrames.at(timeMs),
-                nameStyle, decorationFrames, nameplateFrames);
+                nameStyle, decorationFrames, nameplateFrames, new Moment(timeMs, loopMs));
     }
 
     /** 그릴 것이 하나도 없는지 */
@@ -125,10 +167,22 @@ public record ProfileDecor(
 
         /**
          * 색을 여러 개 이어 칠하는 효과인지 (그라데이션 · 글로우 · 프리즘 · 구미).
-         * 나머지 효과(단색 · 네온 · 툰 · 팝)는 첫 번째 색만 씁니다. 후광 · 테두리 · 그림자는 그리지 않습니다.
+         * 나머지 효과(단색 · 네온 · 툰 · 팝)는 첫 번째 색만 씁니다. 진행 막대를 칠할 때 씁니다 (이름은 {@link NameEffect}가 그림).
          */
         public boolean isGradient() {
             return colors.size() > 1 && (effectId == 2 || effectId >= 6 && effectId <= 8);
+        }
+
+        /** 움직이는 효과인지 (네온 · 툰 · 팝 · 프리즘 · 구미). 색이 없으면 효과를 그리지 않으므로 움직이지 않습니다. */
+        public boolean isAnimated() {
+            if (colors.isEmpty()) {
+                return false;
+            }
+            return switch (effectId) {
+                case 3, 4, 5, 8 -> true;
+                case 7 -> colors.size() > 1;
+                default -> false;
+            };
         }
     }
 }

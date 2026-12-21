@@ -6,6 +6,7 @@ import me.mchdf.mcbot.xp.card.CardFonts.Family;
 import me.mchdf.mcbot.xp.card.CardPainter;
 import me.mchdf.mcbot.xp.card.CardText;
 import me.mchdf.mcbot.xp.card.CardText.Style;
+import me.mchdf.mcbot.xp.card.NameEffect;
 import me.mchdf.mcbot.xp.card.ProfileDecor;
 import me.mchdf.mcbot.xp.card.ProfileDecor.NameStyle;
 
@@ -27,7 +28,7 @@ import java.util.List;
  *   <li>배경: 프로필 배너가 있으면 흐리고 어둡게 만든 배너, 없으면 단색</li>
  *   <li>아바타 장식: 아바타의 1.2배 크기로 겹침 (Discord와 같음)</li>
  *   <li>이름표: 이름 · 사용자명 줄 뒤에만 깔고, 그림은 오른쪽 끝에 붙임 (Discord 멤버 목록과 같음)</li>
- *   <li>이름 스타일: 글꼴과 색. 진행 막대도 같은 색으로 채움. 스타일이 없으면 흰 이름에 강조 색 막대</li>
+ *   <li>이름 스타일: 글꼴 · 색 · 효과({@link NameEffect}). 진행 막대도 같은 색으로 채움. 스타일이 없으면 흰 이름에 강조 색 막대</li>
  * </ul>
  * 꾸미기가 하나도 없으면 단색 바탕에 아바타 · 이름 · 막대만 남습니다.
  */
@@ -99,8 +100,11 @@ public final class ProfileCard implements CardPainter {
         float nameBaseline = PLATE_Y + 46;
         Style nameFont = nameFont(nameStyle);
         String name = CardText.ellipsize(g, data.displayName(), nameFont, textWidth);
-        Paint namePaint = paint(nameStyle, TEXT, textLeft, textLeft + CardText.width(g, name, nameFont));
-        CardText.drawBaseline(g, name, textLeft, nameBaseline, nameFont, namePaint);
+        if (nameStyle == null || nameStyle.colors().isEmpty()) {
+            CardText.drawBaseline(g, name, textLeft, nameBaseline, nameFont, TEXT);
+        } else {
+            NameEffect.draw(g, name, textLeft, nameBaseline, nameFont, nameStyle, decor.moment());
+        }
         CardText.draw(g, CardText.ellipsize(g, data.handle(), HANDLE, textWidth), textLeft, nameBaseline + 10, CardText.NORMAL, HANDLE, MUTED);
 
         // 아래: LEVEL · RANK (왼쪽), XP (오른쪽), 막대

@@ -6,8 +6,13 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Paint;
+import java.awt.Shape;
 import java.awt.font.FontRenderContext;
 import java.awt.font.LineMetrics;
+import java.awt.font.TextLayout;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -147,6 +152,59 @@ public final class CardText {
         float lineHeight = lineHeightPx(g, style, NORMAL);
         float top = y + (h - lineHeight) / 2f;
         drawCenter(g, text, x + w / 2f, top, NORMAL, style, color);
+    }
+
+    // ------------------------------------------------------------------ 윤곽
+
+    /**
+     * 글자 하나의 윤곽.
+     *
+     * @param x       글자가 시작하는 가로 위치
+     * @param advance 다음 글자까지의 거리
+     * @param blank   공백처럼 그릴 것이 없는 글자인지
+     */
+    public record Glyph(Shape outline, float x, float advance, boolean blank) {
+    }
+
+    /** 기준선 {@code baselineY}에 그렸을 때의 글자 윤곽 (칠하지 않고 모양만). 외곽선 · 번짐 같은 효과를 그릴 때 씁니다. */
+    public static Shape outline(Graphics2D g, String text, float x, float baselineY, Style style) {
+        FontRenderContext frc = g.getFontRenderContext();
+        Path2D outline = new Path2D.Float(Path2D.WIND_NON_ZERO);
+        float cursor = x;
+        for (Run run : runs(text, style)) {
+            if (!run.text.isBlank()) {
+                outline.append(new TextLayout(run.text, run.font, frc).getOutline(AffineTransform.getTranslateInstance(cursor, baselineY)), false);
+            }
+            cursor += (float) run.font.getStringBounds(run.text, frc).getWidth();
+        }
+        return outline;
+    }
+
+    /** {@link #outline}과 같지만 글자(코드 포인트)마다 따로 돌려줍니다. 글자 사이를 좁히는 커닝은 하지 않습니다. */
+    public static List<Glyph> glyphs(Graphics2D g, String text, float x, float baselineY, Style style) {
+        FontRenderContext frc = g.getFontRenderContext();
+        List<Glyph> glyphs = new ArrayList<>();
+        float cursor = x;
+        for (Run run : runs(text, style)) {
+            for (int i = 0; i < run.text.length(); ) {
+                int codePoint = run.text.codePointAt(i);
+                i += Character.charCount(codePoint);
+                String one = Character.toString(codePoint);
+                float advance = (float) run.font.getStringBounds(one, frc).getWidth();
+                boolean blank = one.isBlank();
+                Shape shape = blank ? new Path2D.Float()
+                        : new TextLayout(one, run.font, frc).getOutline(AffineTransform.getTranslateInstance(cursor, baselineY));
+                glyphs.add(new Glyph(shape, cursor, advance, blank));
+                cursor += advance;
+            }
+        }
+        return glyphs;
+    }
+
+    /** 기준선 {@code baselineY}에 그렸을 때 글자가 차지하는 상자 (CSS의 글자 상자: 가로는 글자 길이, 세로는 글꼴의 위 · 아래 높이) */
+    public static Rectangle2D box(Graphics2D g, String text, float x, float baselineY, Style style) {
+        LineMetrics metrics = style.primary().getLineMetrics("Hg", g.getFontRenderContext());
+        return new Rectangle2D.Float(x, baselineY - metrics.getAscent(), width(g, text, style), metrics.getAscent() + metrics.getDescent());
     }
 
     // ------------------------------------------------------------------ 글꼴 고르기

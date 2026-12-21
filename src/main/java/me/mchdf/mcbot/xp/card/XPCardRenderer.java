@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 
@@ -19,6 +20,10 @@ public final class XPCardRenderer {
     /** 동시에 만드는 움직이는 카드 수. 기다리는 요청은 들어온 순서대로 자리를 받는다. */
     public static final int MAX_CONCURRENT_ANIMATIONS = 4;
     private static final Semaphore ANIMATION_SLOTS = new Semaphore(MAX_CONCURRENT_ANIMATIONS, true);
+
+    /** 이름 효과가 움직이는 카드의 장면 간격 (ms) */
+    private static final int NAME_FRAME_MS = 50;
+    private static final int MAX_NAME_FRAMES = 100;
 
     private XPCardRenderer() {
     }
@@ -71,8 +76,12 @@ public final class XPCardRenderer {
     }
 
     /**
-     * 움직이는 카드(WebP). 아바타 장식이나 이름표가 움직이는 카드에서만 만들 수 있습니다.
-     * 둘 다 움직이면 더 오래 도는 쪽의 장면 시간을 따르고, 다른 쪽은 그 시각에 맞는 장면을 고릅니다.
+     * 움직이는 카드(WebP). 아바타 장식 · 이름표 · 이름 효과 중 하나라도 움직이는 카드에서만 만들 수 있습니다.
+     * <ul>
+     *   <li>장식과 이름표가 둘 다 움직이면 더 오래 도는 쪽의 장면 시간을 따르고, 다른 쪽은 그 시각에 맞는 장면을 고릅니다.</li>
+     *   <li>이름 효과가 움직이면 장면을 {@value #NAME_FRAME_MS}ms 간격으로 고르게 나눕니다 (깜빡임처럼 짧은 움직임이 빠지지 않게).
+     *       이름 효과는 카드가 한 바퀴 도는 동안 한 바퀴 돌도록 속도를 맞춥니다.</li>
+     * </ul>
      *
      * @return 움직이는 것이 없거나 이 서버에서 WebP를 만들 수 없으면 null (그때는 {@link #png}를 씁니다)
      */
@@ -86,8 +95,17 @@ public final class XPCardRenderer {
         if (timeline == null || other != null && other.totalMs() > timeline.totalMs()) {
             timeline = other;
         }
-        int[] delays = timeline.delaysMs();
-        // 움직이는 카드 한 장은 장면 수십 개를 한꺼번에 들고 있어 130MB쯤 쓴다. 몰려도 메모리가 터지지 않게 동시에 만드는 수를 제한한다.
+        int[] delays;
+        if (decor.nameStyle() != null && decor.nameStyle().isAnimated()) {
+            delays = even(nameLoopMs(timeline == null ? 0 : timeline.totalMs()));
+        } else {
+            delays = timeline.delaysMs();
+        }
+        int loop = 0;
+        for (int delay : delays) {
+            loop += Math.max(1, delay);
+        }
+        // 움직이는 카드 한 장은 장면 수십 개를 한꺼번에 들고 있어 130 ~ 220MB쯤 쓴다. 몰려도 메모리가 터지지 않게 동시에 만드는 수를 제한한다.
         try {
             ANIMATION_SLOTS.acquire();
         } catch (InterruptedException e) {
@@ -98,13 +116,34 @@ public final class XPCardRenderer {
             List<BufferedImage> frames = new ArrayList<>();
             int time = 0;
             for (int delay : delays) {
-                frames.add(card(theme, data.withDecor(decor.at(time))));
+                frames.add(card(theme, data.withDecor(decor.at(time, loop))));
                 time += Math.max(1, delay);
             }
             return AnimatedWebp.encode(frames, delays);
         } finally {
             ANIMATION_SLOTS.release();
         }
+    }
+
+    /**
+     * 이름 효과가 움직이는 카드가 한 바퀴 도는 시간. 장식 · 이름표가 끊기지 않도록 그 길이({@code decorMs})의 정수배로 하되,
+     * 이름 효과의 원래 길이({@link NameEffect#LOOP_MS})에 가장 가깝게 맞춥니다. 장식이 없으면 원래 길이 그대로입니다.
+     */
+    static int nameLoopMs(int decorMs) {
+        if (decorMs <= 0) {
+            return NameEffect.LOOP_MS;
+        }
+        return decorMs * (int) Math.max(1, Math.round(NameEffect.LOOP_MS / (double) decorMs));
+    }
+
+    /** {@code totalMs}를 {@value #NAME_FRAME_MS}ms 장면으로 고르게 나눕니다. 너무 길면 장면이 {@value #MAX_NAME_FRAMES}개를 넘지 않게 간격을 늘립니다. */
+    static int[] even(int totalMs) {
+        int step = Math.max(NAME_FRAME_MS, (int) Math.ceil(totalMs / (double) MAX_NAME_FRAMES));
+        int count = Math.max(2, Math.round(totalMs / (float) step));
+        int[] delays = new int[count];
+        Arrays.fill(delays, step);
+        delays[count - 1] = Math.max(1, totalMs - step * (count - 1));
+        return delays;
     }
 
     public static byte[] png(BufferedImage image) throws IOException {
