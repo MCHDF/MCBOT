@@ -1,5 +1,6 @@
 package me.mchdf.mcbot.dashboard;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,6 +23,7 @@ import com.google.gson.JsonParser;
 class DashboardApiTest {
 
     private static final String TOKEN = "t".repeat(DashboardApi.MIN_TOKEN_LENGTH);
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xFF};
 
     /** 받은 호출을 기록하는 가짜 백엔드 */
     private static final class FakeBackend implements DashboardBackend {
@@ -73,6 +75,25 @@ class DashboardApiTest {
         public JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) {
             return record("info:" + guildId + ":" + userId);
         }
+
+        @Override
+        public JsonObject card(long userId) {
+            return record("card:" + userId);
+        }
+
+        @Override
+        public JsonObject updateCard(long userId, JsonObject body) {
+            return record("card-save:" + userId + ":" + body);
+        }
+
+        @Override
+        public byte[] cardPreview(long userId, String theme, String accent, String banner) throws ApiException {
+            if ("nope".equals(theme)) {
+                throw ApiException.invalid(List.of("없는 카드 테마예요."));
+            }
+            calls.add("card-preview:" + userId + ":" + theme + ":" + accent + ":" + banner);
+            return PNG;
+        }
     }
 
     private final FakeBackend backend = new FakeBackend();
@@ -123,6 +144,37 @@ class DashboardApiTest {
         assertEquals(200, send("PUT", "/api/guilds/1/count-channel", TOKEN, "2", "{}").statusCode());
         assertEquals(200, send("PUT", "/api/guilds/1/info-others", TOKEN, "2", "{}").statusCode());
         assertEquals(List.of("meta", "guilds:7", "guild:1:2", "log:1:2:{\"a\":1}", "count:1:2", "info:1:2"), backend.calls);
+    }
+
+    @Test
+    void routesCardRequests() throws Exception {
+        assertEquals(200, send("GET", "/api/users/7/card", TOKEN, null, null).statusCode());
+        assertEquals(200, send("PUT", "/api/users/7/card", TOKEN, null, "{\"theme\":\"bold\"}").statusCode());
+        assertEquals(405, send("POST", "/api/users/7/card", TOKEN, null, "{}").statusCode());
+        assertEquals(400, send("PUT", "/api/users/7/card", TOKEN, null, "not json").statusCode());
+        assertEquals(404, send("GET", "/api/users/me/card", TOKEN, null, null).statusCode());
+        assertEquals(List.of("card:7", "card-save:7:{\"theme\":\"bold\"}"), backend.calls);
+    }
+
+    @Test
+    void sendsCardPreviewsAsPng() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(
+                        "http://127.0.0.1:" + api.port() + "/api/users/7/card/preview?theme=bold&accent=2&banner=false&theme=dark"))
+                .header("Authorization", "Bearer " + TOKEN).build();
+        HttpResponse<byte[]> image = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, image.statusCode());
+        assertEquals("image/png", image.headers().firstValue("Content-Type").orElse(""));
+        assertArrayEquals(PNG, image.body());
+
+        // 값이 없으면 null로 넘겨 저장된 값을 쓰게 한다.
+        assertEquals(200, send("GET", "/api/users/7/card/preview", TOKEN, null, null).statusCode());
+        assertEquals(List.of("card-preview:7:bold:2:false", "card-preview:7:null:null:null"), backend.calls);
+
+        // 오류는 다른 주소처럼 JSON으로 알린다.
+        HttpResponse<String> invalid = send("GET", "/api/users/7/card/preview?theme=nope", TOKEN, null, null);
+        assertEquals(422, invalid.statusCode());
+        assertEquals("invalid_settings", error(invalid));
+        assertEquals(405, send("PUT", "/api/users/7/card/preview", TOKEN, null, "{}").statusCode());
     }
 
     @Test

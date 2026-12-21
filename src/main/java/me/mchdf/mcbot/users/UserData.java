@@ -15,9 +15,10 @@ public class UserData {
     private String name;
     private int xp;
     private int level;
-    private CardTheme cardTheme = CardTheme.DEFAULT;
-    private int cardAccent;
-    private boolean cardBanner = true;
+    // 카드 설정은 관리 홈페이지(대시보드 API 스레드)에서도 읽고 쓰므로 바꾼 값이 다른 스레드에 바로 보이게 한다.
+    private volatile CardTheme cardTheme = CardTheme.DEFAULT;
+    private volatile int cardAccent;
+    private volatile boolean cardBanner = true;
 
     public UserData(User user) {
         this.id = user.getId();

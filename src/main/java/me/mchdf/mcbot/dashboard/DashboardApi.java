@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,7 +42,11 @@ import com.sun.net.httpserver.HttpServer;
  * PUT /api/guilds/{guildId}/log           로그 설정 저장
  * PUT /api/guilds/{guildId}/count-channel 멤버 카운트 채널 저장
  * PUT /api/guilds/{guildId}/info-others   /info 타인 조회 저장
+ * GET /api/users/{userId}/card            XP 카드 설정 · 고를 수 있는 테마
+ * PUT /api/users/{userId}/card            XP 카드 설정 저장
+ * GET /api/users/{userId}/card/preview    고른 모양의 XP 카드 (PNG). ?theme=&amp;accent=&amp;banner=
  * </pre>
+ * 사용자 주소({@code /api/users/...})의 사용자 ID는 웹 서버가 로그인한 사용자의 것만 넣습니다.
  */
 public final class DashboardApi {
 
@@ -50,10 +57,24 @@ public final class DashboardApi {
     private static final int MAX_BODY_BYTES = 64 * 1024;
 
     private static final Pattern USER_GUILDS = Pattern.compile("/api/users/([0-9]{1,20})/guilds");
+    private static final Pattern USER_CARD = Pattern.compile("/api/users/([0-9]{1,20})/card");
+    private static final Pattern USER_CARD_PREVIEW = Pattern.compile("/api/users/([0-9]{1,20})/card/preview");
     private static final Pattern GUILD = Pattern.compile("/api/guilds/([0-9]{1,20})");
     private static final Pattern GUILD_SETTING = Pattern.compile("/api/guilds/([0-9]{1,20})/(log|count-channel|info-others)");
 
     private static final Gson GSON = new Gson();
+
+    /** 응답 본문. 카드 미리보기(PNG)를 빼면 모두 JSON */
+    private record Reply(String contentType, byte[] bytes) {
+
+        static Reply json(JsonElement body) {
+            return new Reply("application/json; charset=utf-8", GSON.toJson(body).getBytes(StandardCharsets.UTF_8));
+        }
+
+        static Reply png(byte[] bytes) {
+            return new Reply("image/png", bytes);
+        }
+    }
 
     private final DashboardBackend backend;
     private final byte[] token;
@@ -102,7 +123,7 @@ public final class DashboardApi {
 
     private void handle(HttpExchange exchange) throws IOException {
         try {
-            JsonElement result = route(exchange);
+            Reply result = route(exchange);
             send(exchange, 200, result);
         } catch (ApiException e) {
             JsonObject error = new JsonObject();
@@ -111,20 +132,20 @@ public final class DashboardApi {
             JsonArray problems = new JsonArray();
             e.problems.forEach(problems::add);
             error.add("problems", problems);
-            send(exchange, e.status, error);
+            send(exchange, e.status, Reply.json(error));
         } catch (Exception e) {
             LOGGER.error("대시보드 API 처리 실패 ({} {})", exchange.getRequestMethod(), exchange.getRequestURI().getPath(), e);
             JsonObject error = new JsonObject();
             error.addProperty("error", "internal");
             error.addProperty("message", "봇에서 요청을 처리하지 못했어요.");
             error.add("problems", new JsonArray());
-            send(exchange, 500, error);
+            send(exchange, 500, Reply.json(error));
         } finally {
             exchange.close();
         }
     }
 
-    private JsonElement route(HttpExchange exchange) throws ApiException, IOException {
+    private Reply route(HttpExchange exchange) throws ApiException, IOException {
         if (!authorized(exchange.getRequestHeaders().getFirst("Authorization"))) {
             throw new ApiException(401, "unauthorized", "API 토큰이 올바르지 않아요.");
         }
@@ -133,19 +154,37 @@ public final class DashboardApi {
 
         if (path.equals("/api/meta")) {
             requireMethod(method, "GET");
-            return backend.meta();
+            return Reply.json(backend.meta());
         }
 
         Matcher matcher = USER_GUILDS.matcher(path);
         if (matcher.matches()) {
             requireMethod(method, "GET");
-            return backend.ownedGuilds(parseId(matcher.group(1)));
+            return Reply.json(backend.ownedGuilds(parseId(matcher.group(1))));
+        }
+
+        matcher = USER_CARD.matcher(path);
+        if (matcher.matches()) {
+            long userId = parseId(matcher.group(1));
+            return switch (method) {
+                case "GET" -> Reply.json(backend.card(userId));
+                case "PUT" -> Reply.json(backend.updateCard(userId, readBody(exchange)));
+                default -> throw new ApiException(405, "method_not_allowed", "지원하지 않는 요청 방식이에요.");
+            };
+        }
+
+        matcher = USER_CARD_PREVIEW.matcher(path);
+        if (matcher.matches()) {
+            requireMethod(method, "GET");
+            Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
+            return Reply.png(backend.cardPreview(parseId(matcher.group(1)),
+                    query.get("theme"), query.get("accent"), query.get("banner")));
         }
 
         matcher = GUILD.matcher(path);
         if (matcher.matches()) {
             requireMethod(method, "GET");
-            return backend.guild(parseId(matcher.group(1)), userId(exchange));
+            return Reply.json(backend.guild(parseId(matcher.group(1)), userId(exchange)));
         }
 
         matcher = GUILD_SETTING.matcher(path);
@@ -154,11 +193,11 @@ public final class DashboardApi {
             long guildId = parseId(matcher.group(1));
             long userId = userId(exchange);
             JsonObject body = readBody(exchange);
-            return switch (matcher.group(2)) {
+            return Reply.json(switch (matcher.group(2)) {
                 case "log" -> backend.updateLog(guildId, userId, body);
                 case "count-channel" -> backend.updateCountChannel(guildId, userId, body);
                 default -> backend.updateInfoOthers(guildId, userId, body);
-            };
+            });
         }
 
         throw new ApiException(404, "not_found", "없는 주소예요.");
@@ -194,6 +233,27 @@ public final class DashboardApi {
         }
     }
 
+    /** 주소 뒤의 {@code a=1&b=2}를 읽습니다. 같은 이름이 여러 번 나오면 처음 것 */
+    private static Map<String, String> query(@Nullable String raw) {
+        Map<String, String> values = new HashMap<>();
+        if (raw == null) {
+            return values;
+        }
+        for (String pair : raw.split("&")) {
+            int split = pair.indexOf('=');
+            if (split <= 0) {
+                continue;
+            }
+            try {
+                values.putIfAbsent(URLDecoder.decode(pair.substring(0, split), StandardCharsets.UTF_8),
+                        URLDecoder.decode(pair.substring(split + 1), StandardCharsets.UTF_8));
+            } catch (IllegalArgumentException e) {
+                // 잘못된 % 표기는 없는 값으로 봄
+            }
+        }
+        return values;
+    }
+
     private static JsonObject readBody(HttpExchange exchange) throws ApiException, IOException {
         byte[] bytes;
         try (InputStream in = exchange.getRequestBody()) {
@@ -213,9 +273,9 @@ public final class DashboardApi {
         }
     }
 
-    private static void send(HttpExchange exchange, int status, JsonElement body) throws IOException {
-        byte[] bytes = GSON.toJson(body).getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+    private static void send(HttpExchange exchange, int status, Reply reply) throws IOException {
+        byte[] bytes = reply.bytes();
+        exchange.getResponseHeaders().set("Content-Type", reply.contentType());
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream out = exchange.getResponseBody()) {
