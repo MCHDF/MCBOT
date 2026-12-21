@@ -11,11 +11,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 
 /** 테마와 값을 받아 XP 카드 이미지를 만듭니다. */
 public final class XPCardRenderer {
 
-    private static final Object ANIMATION_LOCK = new Object();
+    /** 동시에 만드는 움직이는 카드 수. 기다리는 요청은 들어온 순서대로 자리를 받는다. */
+    public static final int MAX_CONCURRENT_ANIMATIONS = 4;
+    private static final Semaphore ANIMATION_SLOTS = new Semaphore(MAX_CONCURRENT_ANIMATIONS, true);
 
     private XPCardRenderer() {
     }
@@ -84,8 +87,14 @@ public final class XPCardRenderer {
             timeline = other;
         }
         int[] delays = timeline.delaysMs();
-        // 움직이는 카드 한 장은 장면 수십 개를 한꺼번에 들고 있어 100MB쯤 쓴다. 여러 장이 겹치지 않게 한 번에 하나만 만든다.
-        synchronized (ANIMATION_LOCK) {
+        // 움직이는 카드 한 장은 장면 수십 개를 한꺼번에 들고 있어 130MB쯤 쓴다. 몰려도 메모리가 터지지 않게 동시에 만드는 수를 제한한다.
+        try {
+            ANIMATION_SLOTS.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        try {
             List<BufferedImage> frames = new ArrayList<>();
             int time = 0;
             for (int delay : delays) {
@@ -93,6 +102,8 @@ public final class XPCardRenderer {
                 time += Math.max(1, delay);
             }
             return AnimatedWebp.encode(frames, delays);
+        } finally {
+            ANIMATION_SLOTS.release();
         }
     }
 

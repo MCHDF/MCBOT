@@ -66,11 +66,14 @@ public final class ProfileCard implements CardPainter {
     private static final int BANNER_BLUR = 8;
     private static final double BANNER_BRIGHTNESS = 0.4;
 
-    /** 마지막으로 처리한 배너. 움직이는 카드는 같은 배너로 수십 장면을 그리므로 흐림을 한 번만 하려고 둔다. */
+    /**
+     * 마지막으로 처리한 배너. 움직이는 카드는 같은 배너로 수십 장면을 그리므로 흐림을 한 번만 하려고 둔다.
+     * 카드 한 장은 한 스레드가 처음부터 끝까지 그리므로 스레드마다 따로 기억한다 (여러 장을 동시에 그려도 서로 덮어쓰지 않도록).
+     */
     private record Prepared(BufferedImage source, BufferedImage result) {
     }
 
-    private volatile Prepared prepared;
+    private final ThreadLocal<Prepared> prepared = new ThreadLocal<>();
 
     @Override
     public void paint(Graphics2D g, CardData data) {
@@ -134,13 +137,13 @@ public final class ProfileCard implements CardPainter {
     // ------------------------------------------------------------------ 조각
 
     private BufferedImage background(BufferedImage banner) {
-        Prepared last = prepared;
+        Prepared last = prepared.get();
         if (last != null && last.source() == banner) {
             return last.result();
         }
         BufferedImage blurred = CardDraw.blur(CardDraw.cover(banner, W, H), BANNER_BLUR);
         BufferedImage result = CardDraw.dim(blurred, BANNER_BRIGHTNESS, 1.0);
-        prepared = new Prepared(banner, result);
+        prepared.set(new Prepared(banner, result));
         return result;
     }
 
