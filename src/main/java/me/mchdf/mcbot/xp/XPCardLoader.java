@@ -45,21 +45,35 @@ public final class XPCardLoader {
      * @param member 서버 안에서 부른 경우의 멤버 (서버 별명 · 서버 프로필 사진을 우선). 없으면 null
      */
     public static CardData load(Snapshot snapshot, @Nullable User user, @Nullable Member member) {
-        String displayName = snapshot.name();
-        String username = null;
         BufferedImage avatar = null;
         BufferedImage banner = null;
-
         if (user != null) {
-            displayName = member != null ? member.getEffectiveName() : user.getEffectiveName();
-            username = user.getName();
-            // 움직이는 사진(webp · gif)은 ImageIO가 읽지 못할 수 있어 PNG로 받는다.
-            avatar = download(member != null
-                    ? member.getEffectiveAvatar(ImageFormat.PNG)
-                    : user.getEffectiveAvatar(ImageFormat.PNG), 256, "아바타", snapshot.userId());
+            avatar = avatar(user, member);
             if (snapshot.theme().usesBanner && snapshot.banner()) {
                 banner = banner(user);
             }
+        }
+        return build(snapshot, user, member, avatar, banner);
+    }
+
+    /**
+     * 이미 받아 둔 프로필 사진 · 배너로 카드 값을 만듭니다.
+     * 같은 유저의 카드를 테마만 바꿔 여러 번 그릴 때(관리 홈페이지의 미리보기) 사진을 매번 다시 받지 않기 위한 것입니다.
+     *
+     * @param banner 받아 둔 배너. 테마가 배너를 쓰지 않거나 배경이 단색이면 무시합니다.
+     */
+    public static CardData load(Snapshot snapshot, @Nullable User user, @Nullable BufferedImage avatar, @Nullable BufferedImage banner) {
+        boolean wantsBanner = snapshot.theme().usesBanner && snapshot.banner();
+        return build(snapshot, user, null, avatar, wantsBanner ? banner : null);
+    }
+
+    private static CardData build(Snapshot snapshot, @Nullable User user, @Nullable Member member,
+                                  @Nullable BufferedImage avatar, @Nullable BufferedImage banner) {
+        String displayName = snapshot.name();
+        String username = null;
+        if (user != null) {
+            displayName = member != null ? member.getEffectiveName() : user.getEffectiveName();
+            username = user.getName();
         }
         int[] recent = snapshot.theme() == CardTheme.WEEKLY ? XPHistory.recent(snapshot.userId()) : null;
 
@@ -78,15 +92,47 @@ public final class XPCardLoader {
         );
     }
 
+    /**
+     * 프로필 사진. 가져오지 못하면 null
+     *
+     * @param member 서버 안에서 부른 경우의 멤버 (서버 프로필 사진을 우선). 없으면 null
+     */
+    public static @Nullable BufferedImage avatar(User user, @Nullable Member member) {
+        // 움직이는 사진(webp · gif)은 ImageIO가 읽지 못할 수 있어 PNG로 받는다.
+        return download(member != null
+                ? member.getEffectiveAvatar(ImageFormat.PNG)
+                : user.getEffectiveAvatar(ImageFormat.PNG), 256, "아바타", user.getId());
+    }
+
     /** 프로필 배너. 배너가 없거나 가져오지 못하면 null */
-    private static @Nullable BufferedImage banner(User user) {
+    public static @Nullable BufferedImage banner(User user) {
         try {
-            User.Profile profile = user.retrieveProfile().submit().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            ImageProxy banner = profile.getBanner(ImageFormat.PNG);
-            return banner == null ? null : download(banner, 1024, "배너", user.getId());
+            return loadBanner(user);
         } catch (Exception e) {
-            LOGGER.warn("XP 카드용 프로필을 불러오지 못함: user={} {}", user.getId(), e.toString());
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            LOGGER.warn("XP 카드용 배너를 불러오지 못함: user={} {}", user.getId(), e.toString());
             return null;
+        }
+    }
+
+    /**
+     * 프로필 배너. 배너가 없으면 null이고, 가져오지 못하면 예외를 던집니다.
+     * "없음"과 "실패"를 구분해야 하는 곳(받은 결과를 기억해 두는 미리보기)에서 씁니다.
+     */
+    public static @Nullable BufferedImage loadBanner(User user) throws Exception {
+        User.Profile profile = user.retrieveProfile().submit().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        ImageProxy banner = profile.getBanner(ImageFormat.PNG);
+        if (banner == null) {
+            return null;
+        }
+        try (InputStream in = banner.download(1024).get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            BufferedImage image = ImageIO.read(in);
+            if (image == null) {
+                throw new java.io.IOException("배너 그림을 읽을 수 없음");
+            }
+            return image;
         }
     }
 

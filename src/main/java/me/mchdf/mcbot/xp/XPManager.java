@@ -32,8 +32,7 @@ public class XPManager extends ListenerAdapter {
     /** 유저 데이터를 가져오고, 없으면 새로 만들어 DB에도 등록한다. */
     public static UserData userData(User user) {
         UserDataManager manager = UserDataManager.getData();
-        if (!manager.contains(user)) {
-            manager.addUser(user);
+        if (manager.register(user)) {
             DsUser.initNewUser(user);
         }
         return manager.fromUser(user);

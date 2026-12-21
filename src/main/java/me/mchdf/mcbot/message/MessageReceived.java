@@ -42,8 +42,7 @@ public class MessageReceived extends ListenerAdapter {
             return;
         }
 
-        if (!UserDataManager.getData().contains(author_id)) {
-            UserDataManager.getData().addUser(event.getAuthor());
+        if (UserDataManager.getData().register(event.getAuthor())) {
             DsUser.initNewUser(event.getAuthor());
         }
 

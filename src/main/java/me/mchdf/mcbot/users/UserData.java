@@ -12,12 +12,14 @@ public class UserData {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final String id;
-    private String name;
-    private int xp;
-    private int level;
-    private CardTheme cardTheme = CardTheme.DEFAULT;
-    private int cardAccent;
-    private boolean cardBanner = true;
+    // 이름 · XP · 레벨은 이벤트 스레드에서만 바꾸지만 관리 홈페이지(대시보드 API 스레드)에서도 읽고,
+    // 카드 설정은 양쪽에서 읽고 쓰므로 바꾼 값이 다른 스레드에 바로 보이게 한다.
+    private volatile String name;
+    private volatile int xp;
+    private volatile int level;
+    private volatile CardTheme cardTheme = CardTheme.DEFAULT;
+    private volatile int cardAccent;
+    private volatile boolean cardBanner = true;
 
     public UserData(User user) {
         this.id = user.getId();

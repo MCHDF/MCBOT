@@ -62,9 +62,11 @@ public final class DashboardService implements DashboardBackend {
             List.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT, Permission.MANAGE_CHANNEL);
 
     private final JDA jda;
+    private final UserCardService cards;
 
     public DashboardService(JDA jda) {
         this.jda = jda;
+        this.cards = new UserCardService(jda);
     }
 
     // ------------------------------------------------------------------ 조회
@@ -386,6 +388,23 @@ public final class DashboardService implements DashboardBackend {
         data.setInfoOthersAllowed(allowed.getAsBoolean());
         LOGGER.info("/info 타인 조회 저장 (guild {}, {}, by {}, 대시보드)", guild.getId(), allowed.getAsBoolean(), Long.toUnsignedString(userId));
         return settings(guild, data);
+    }
+
+    // ------------------------------------------------------------------ XP 카드 (개인 설정)
+
+    @Override
+    public JsonObject card(long userId) throws ApiException {
+        return cards.card(userId);
+    }
+
+    @Override
+    public JsonObject updateCard(long userId, JsonObject body) throws ApiException {
+        return cards.update(userId, body);
+    }
+
+    @Override
+    public byte[] cardPreview(long userId, @Nullable String theme, @Nullable String accent, @Nullable String banner) throws ApiException {
+        return cards.preview(userId, theme, accent, banner);
     }
 
     // ------------------------------------------------------------------ helpers

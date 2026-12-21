@@ -1,5 +1,7 @@
 package me.mchdf.mcbot.dashboard;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -7,6 +9,7 @@ import com.google.gson.JsonObject;
  * 대시보드 API가 하는 일. HTTP 처리({@link DashboardApi})와 봇 내부 동작({@link DashboardService})을 나눕니다.
  * <p>
  * 길드를 다루는 모든 메서드는 {@code userId}가 그 길드의 소유자인지 직접 확인합니다.
+ * XP 카드를 다루는 메서드는 서버와 상관없이 {@code userId} 자신의 카드만 다룹니다.
  */
 public interface DashboardBackend {
 
@@ -27,4 +30,16 @@ public interface DashboardBackend {
 
     /** /info 타인 조회 허용 여부를 저장하고 바뀐 설정을 돌려줍니다. */
     JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) throws ApiException;
+
+    /** 이 사용자의 XP 카드 설정 · 레벨 · 고를 수 있는 테마 */
+    JsonObject card(long userId) throws ApiException;
+
+    /** XP 카드의 테마 · 강조 색 · 배경을 저장하고 바뀐 설정을 돌려줍니다. */
+    JsonObject updateCard(long userId, JsonObject body) throws ApiException;
+
+    /**
+     * 고른 모양으로 그린 XP 카드(PNG). 저장하지는 않습니다.
+     * 값은 주소에 적힌 글자 그대로이고, null이면 저장된 값을 씁니다.
+     */
+    byte[] cardPreview(long userId, @Nullable String theme, @Nullable String accent, @Nullable String banner) throws ApiException;
 }
