@@ -68,7 +68,8 @@ public class XP extends ListenerAdapter {
     private static final String BACKGROUND_BUTTON = PREFIX + "bg:";
 
     /** 카드 생성(아바타 다운로드 · DB 조회 · 렌더링)이 다른 이벤트 처리를 막지 않도록 따로 돌린다. */
-    private static final ExecutorService CARD_EXECUTOR = daemonPool(2, "xp-card");
+    // 움직이는 카드는 XPCardRenderer가 동시에 4장까지만 만들므로, 그보다 많이 두어 정지 카드가 그 뒤에 밀리지 않게 한다.
+    private static final ExecutorService CARD_EXECUTOR = daemonPool(6, "xp-card");
     /** DB에 테마를 저장하는 용도. 카드 그리기가 밀려도 저장은 바로 되도록 따로 둔다. */
     private static final ExecutorService SAVE_EXECUTOR = daemonPool(1, "xp-save");
 
@@ -284,10 +285,16 @@ public class XP extends ListenerAdapter {
     private static @Nullable RenderedCard renderCard(Snapshot saved, Snapshot shown, User user, @Nullable Member member,
                                                      @Nullable String notice, boolean editable) {
         try {
-            CardData data = XPCardLoader.load(shown, user, member);
-            byte[] png = XPCardRenderer.png(XPCardRenderer.card(shown.theme(), data));
+            CardData data = XPCardLoader.load(shown, user, member, true);
+            // 프로필 장식이 움직이면 움직이는 WebP로, 아니면(또는 만들지 못하면) PNG로 올린다.
+            byte[] image = XPCardRenderer.animatedWebp(shown.theme(), data);
+            String extension = ".webp";
+            if (image == null) {
+                image = XPCardRenderer.png(XPCardRenderer.card(shown.theme(), data));
+                extension = ".png";
+            }
             // 이름이 같으면 Discord가 예전 이미지를 보여 줄 수 있어 매번 다른 이름으로 올린다.
-            FileUpload file = FileUpload.fromData(png, "xp_card_" + shown.userId() + "_" + System.currentTimeMillis() + ".png");
+            FileUpload file = FileUpload.fromData(image, "xp_card_" + shown.userId() + "_" + System.currentTimeMillis() + extension);
             boolean isSaved = saved.theme() == shown.theme() && saved.accent() == shown.accent()
                     && (!shown.theme().usesBanner || saved.banner() == shown.banner());
             return new RenderedCard(cardMessage(shown, data, file, isSaved, notice, editable));

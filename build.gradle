@@ -23,7 +23,9 @@ jar {
     finalizedBy shadowJar
     manifest {
         attributes 'Main-Class': 'me.mchdf.mcbot.Main',
-                'Implementation-Version': project.version
+                'Implementation-Version': project.version,
+                // WebP 압축기가 네이티브 라이브러리를 읽을 때 JVM이 경고를 내지 않도록 허용해 둔다.
+                'Enable-Native-Access': 'ALL-UNNAMED'
     }
 }
 
@@ -49,6 +51,8 @@ dependencies {
     implementation 'ch.qos.logback:logback-classic:1.6.10'
     implementation 'ch.qos.logback:logback-core:1.6.10'
     implementation "org.slf4j:slf4j-api:2.0.20"
+    // 움직이는 XP 카드(WebP) 압축. libwebp 네이티브 라이브러리가 들어 있다.
+    implementation "com.github.usefulness:webp-imageio:0.10.0"
 
     // lombok
     compileOnly 'org.projectlombok:lombok:1.18.48'

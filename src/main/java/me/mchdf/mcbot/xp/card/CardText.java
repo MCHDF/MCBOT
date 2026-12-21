@@ -5,6 +5,7 @@ import me.mchdf.mcbot.xp.card.CardFonts.Family;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Paint;
 import java.awt.font.FontRenderContext;
 import java.awt.font.LineMetrics;
 import java.util.ArrayList;
@@ -105,8 +106,13 @@ public final class CardText {
 
     /** 기준선 {@code baselineY}에 왼쪽 정렬로 그립니다. 그린 길이를 돌려줍니다. */
     public static float drawBaseline(Graphics2D g, String text, float x, float baselineY, Style style, Color color) {
+        return drawBaseline(g, text, x, baselineY, style, (Paint) color);
+    }
+
+    /** {@link #drawBaseline(Graphics2D, String, float, float, Style, Color)}와 같지만 그라데이션 같은 칠로 그립니다. */
+    public static float drawBaseline(Graphics2D g, String text, float x, float baselineY, Style style, Paint paint) {
         FontRenderContext frc = g.getFontRenderContext();
-        g.setColor(color);
+        g.setPaint(paint);
         float cursor = x;
         for (Run run : runs(text, style)) {
             g.setFont(run.font);

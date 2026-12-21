@@ -22,7 +22,21 @@ public final class CardFonts {
         /** JetBrains Mono: 고정폭 */
         MONO("jetbrains-mono", 500, 700, 800),
         /** Noto Sans KR: 한글. 다른 글꼴에 없는 글자를 대신 그립니다. */
-        KR("noto-sans-kr", 500, 700, 900);
+        KR("noto-sans-kr", 500, 700, 900),
+
+        // 아래는 Discord 표시 이름 스타일의 글꼴 (ProfileDecor.NameStyle). 굵기는 하나씩만 넣었습니다.
+        BANGERS("bangers", 400),
+        BIORHYME("biorhyme", 700),
+        CHERRY_BOMB("cherry-bomb-one", 400),
+        CHICLE("chicle", 400),
+        MUSEO_MODERNO("museomoderno", 700),
+        PIXELIFY("pixelify-sans", 700),
+        SINISTRE("sinistre", 700),
+        ZILLA_SLAB("zilla-slab", 700),
+        PLAYPEN("playpen-sans", 700),
+        ORBITRON("orbitron", 700),
+        NEW_ROCKER("new-rocker", 400),
+        KALAM("kalam", 700);
 
         private final String file;
         private final int[] weights;

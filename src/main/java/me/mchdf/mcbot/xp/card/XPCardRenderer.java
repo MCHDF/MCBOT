@@ -1,5 +1,7 @@
 package me.mchdf.mcbot.xp.card;
 
+import org.jetbrains.annotations.Nullable;
+
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
 import java.awt.Color;
@@ -7,9 +9,16 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Semaphore;
 
 /** 테마와 값을 받아 XP 카드 이미지를 만듭니다. */
 public final class XPCardRenderer {
+
+    /** 동시에 만드는 움직이는 카드 수. 기다리는 요청은 들어온 순서대로 자리를 받는다. */
+    public static final int MAX_CONCURRENT_ANIMATIONS = 4;
+    private static final Semaphore ANIMATION_SLOTS = new Semaphore(MAX_CONCURRENT_ANIMATIONS, true);
 
     private XPCardRenderer() {
     }
@@ -59,6 +68,43 @@ public final class XPCardRenderer {
             mask.dispose();
         }
         return rounded;
+    }
+
+    /**
+     * 움직이는 카드(WebP). 아바타 장식이나 이름표가 움직이는 카드에서만 만들 수 있습니다.
+     * 둘 다 움직이면 더 오래 도는 쪽의 장면 시간을 따르고, 다른 쪽은 그 시각에 맞는 장면을 고릅니다.
+     *
+     * @return 움직이는 것이 없거나 이 서버에서 WebP를 만들 수 없으면 null (그때는 {@link #png}를 씁니다)
+     */
+    public static @Nullable byte[] animatedWebp(CardTheme theme, CardData data) {
+        ProfileDecor decor = data.decor();
+        if (decor == null || !decor.isAnimated() || !theme.usesProfile) {
+            return null;
+        }
+        ProfileDecor.Animation timeline = decor.decorationFrames();
+        ProfileDecor.Animation other = decor.nameplateFrames();
+        if (timeline == null || other != null && other.totalMs() > timeline.totalMs()) {
+            timeline = other;
+        }
+        int[] delays = timeline.delaysMs();
+        // 움직이는 카드 한 장은 장면 수십 개를 한꺼번에 들고 있어 130MB쯤 쓴다. 몰려도 메모리가 터지지 않게 동시에 만드는 수를 제한한다.
+        try {
+            ANIMATION_SLOTS.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        try {
+            List<BufferedImage> frames = new ArrayList<>();
+            int time = 0;
+            for (int delay : delays) {
+                frames.add(card(theme, data.withDecor(decor.at(time))));
+                time += Math.max(1, delay);
+            }
+            return AnimatedWebp.encode(frames, delays);
+        } finally {
+            ANIMATION_SLOTS.release();
+        }
     }
 
     public static byte[] png(BufferedImage image) throws IOException {

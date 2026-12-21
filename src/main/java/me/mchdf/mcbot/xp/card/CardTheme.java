@@ -6,6 +6,7 @@ import me.mchdf.mcbot.xp.card.theme.DarkCard;
 import me.mchdf.mcbot.xp.card.theme.GaugeCard;
 import me.mchdf.mcbot.xp.card.theme.HeroCard;
 import me.mchdf.mcbot.xp.card.theme.MonoCard;
+import me.mchdf.mcbot.xp.card.theme.ProfileCard;
 import me.mchdf.mcbot.xp.card.theme.RingCard;
 import me.mchdf.mcbot.xp.card.theme.SceneCard;
 import me.mchdf.mcbot.xp.card.theme.TrackCard;
@@ -42,7 +43,9 @@ public enum CardTheme {
     TRACK("track", "마일스톤 트랙", "밝은 바탕에 눈금 있는 트랙", 24, new TrackCard(),
             "#2F5BEA", "#C2361A", "#0B7A5C", "#7A3FD1"),
     BOARDING("boarding", "보딩 패스", "다음 레벨로 가는 탑승권", 24, new BoardingCard(),
-            "#1F4FD1", "#C2361A", "#0B7A5C", "#5B3DF5");
+            "#1F4FD1", "#C2361A", "#0B7A5C", "#5B3DF5"),
+    PROFILE("profile", "프로필 꾸미기", "Discord 아바타 장식 · 이름표 · 이름 스타일을 그대로", 24, new ProfileCard(),
+            "#8C9BFF", "#5EE6B0", "#FFB86B", "#FF8FB1");
 
     public static final CardTheme DEFAULT = DARK;
 
@@ -55,6 +58,8 @@ public enum CardTheme {
     public final int radius;
     /** 프로필 배너를 배경으로 쓸 수 있는 테마인지 */
     public final boolean usesBanner;
+    /** Discord 프로필 꾸미기({@link ProfileDecor})를 그리는 테마인지 */
+    public final boolean usesProfile;
     final CardPainter painter;
     private final List<Color> accents;
 
@@ -64,7 +69,8 @@ public enum CardTheme {
         this.description = description;
         this.radius = radius;
         this.painter = painter;
-        this.usesBanner = "bold".equals(key);
+        this.usesBanner = "bold".equals(key) || "profile".equals(key);
+        this.usesProfile = "profile".equals(key);
         this.accents = List.of(accents).stream().map(Color::decode).toList();
     }
 

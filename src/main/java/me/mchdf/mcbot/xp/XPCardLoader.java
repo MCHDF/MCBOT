@@ -2,6 +2,7 @@ package me.mchdf.mcbot.xp;
 
 import me.mchdf.mcbot.xp.card.CardData;
 import me.mchdf.mcbot.xp.card.CardTheme;
+import me.mchdf.mcbot.xp.card.ProfileDecor;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.utils.ImageFormat;
@@ -16,7 +17,7 @@ import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 카드에 들어갈 값 중 네트워크 · DB에서 가져와야 하는 것(프로필 사진, 배너, 최근 7일 XP)을 채웁니다.
+ * 카드에 들어갈 값 중 네트워크 · DB에서 가져와야 하는 것(프로필 사진, 배너, 프로필 꾸미기, 최근 7일 XP)을 채웁니다.
  * 몇 초가 걸릴 수 있으므로 이벤트 스레드 밖에서 부릅니다.
  */
 public final class XPCardLoader {
@@ -45,6 +46,13 @@ public final class XPCardLoader {
      * @param member 서버 안에서 부른 경우의 멤버 (서버 별명 · 서버 프로필 사진을 우선). 없으면 null
      */
     public static CardData load(Snapshot snapshot, @Nullable User user, @Nullable Member member) {
+        return load(snapshot, user, member, false);
+    }
+
+    /**
+     * @param animated 움직이는 카드를 만들 것인지. true면 움직이는 프로필 꾸미기의 장면들도 받습니다 (더 오래 걸리고 메모리를 더 씀)
+     */
+    public static CardData load(Snapshot snapshot, @Nullable User user, @Nullable Member member, boolean animated) {
         BufferedImage avatar = null;
         BufferedImage banner = null;
         if (user != null) {
@@ -53,7 +61,7 @@ public final class XPCardLoader {
                 banner = banner(user);
             }
         }
-        return build(snapshot, user, member, avatar, banner);
+        return build(snapshot, user, member, avatar, banner, animated);
     }
 
     /**
@@ -64,11 +72,11 @@ public final class XPCardLoader {
      */
     public static CardData load(Snapshot snapshot, @Nullable User user, @Nullable BufferedImage avatar, @Nullable BufferedImage banner) {
         boolean wantsBanner = snapshot.theme().usesBanner && snapshot.banner();
-        return build(snapshot, user, null, avatar, wantsBanner ? banner : null);
+        return build(snapshot, user, null, avatar, wantsBanner ? banner : null, false);
     }
 
     private static CardData build(Snapshot snapshot, @Nullable User user, @Nullable Member member,
-                                  @Nullable BufferedImage avatar, @Nullable BufferedImage banner) {
+                                  @Nullable BufferedImage avatar, @Nullable BufferedImage banner, boolean animated) {
         String displayName = snapshot.name();
         String username = null;
         if (user != null) {
@@ -76,6 +84,7 @@ public final class XPCardLoader {
             username = user.getName();
         }
         int[] recent = snapshot.theme() == CardTheme.WEEKLY ? XPHistory.recent(snapshot.userId()) : null;
+        ProfileDecor decor = user != null && snapshot.theme().usesProfile ? ProfileDecorLoader.load(user, animated) : null;
 
         return new CardData(
                 displayName == null || displayName.isBlank() ? "알 수 없는 유저" : displayName,
@@ -88,7 +97,8 @@ public final class XPCardLoader {
                 avatar,
                 banner,
                 recent,
-                XPHistory.today().getDayOfWeek().getValue() - 1
+                XPHistory.today().getDayOfWeek().getValue() - 1,
+                decor
         );
     }
 
