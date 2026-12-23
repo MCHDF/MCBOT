@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class TicketConfigJsonTest {
 
     private static final TicketConfig SAVED = new TicketConfig(true, "제목", "내용", List.of(
-            new TicketButton(5, "문의", "📩", "열림", "안내", Set.of(30L, 10L, 99L), "SUPPORT"),
-            new TicketButton(6, "신고", null, "열림", "안내", Set.of(), null)),
+            new TicketButton(5, true, "문의", "📩", "열림", "안내", Set.of(30L, 10L, 99L), "SUPPORT"),
+            new TicketButton(6, false, "신고", null, "열림", "안내", Set.of(), null)),
             100L, 200L, Set.of(20L, 10L), Set.of(30L), new TicketConfig.Panel(300, 400));
 
     @Test
@@ -54,6 +54,18 @@ class TicketConfigJsonTest {
         TicketConfig read = TicketConfigJson.fromJson(json, SAVED);
         assertEquals("SUPPORT", read.buttons().get(0).legacyType());
         assertNull(read.buttons().get(1).legacyType());
+    }
+
+    @Test
+    void buttonsKeepTheirStateWhenTheRequestDoesNotSayIt() throws Exception {
+        JsonObject json = TicketConfigJson.toJson(SAVED, List.of());
+        json.getAsJsonArray("buttons").forEach(button -> button.getAsJsonObject().remove("enabled"));
+        json.getAsJsonArray("buttons").add(json.getAsJsonArray("buttons").get(1).deepCopy());
+        json.getAsJsonArray("buttons").get(2).getAsJsonObject().add("id", JsonNull.INSTANCE);
+        assertEquals(List.of(true, false, true), TicketConfigJson.fromJson(json, SAVED).buttons().stream().map(TicketButton::enabled).toList());
+
+        json.getAsJsonArray("buttons").get(0).getAsJsonObject().addProperty("enabled", "no");
+        assertEquals(400, assertThrows(ApiException.class, () -> TicketConfigJson.fromJson(json, SAVED)).status);
     }
 
     @Test

@@ -70,13 +70,13 @@ public final class TicketConfigs {
 
         List<TicketButton> buttons = new ArrayList<>();
         try (PreparedStatement select = connection.prepareStatement(
-                "SELECT id, label, emoji, ticket_title, ticket_message, legacy_type FROM guild_ticket_buttons "
+                "SELECT id, enabled, label, emoji, ticket_title, ticket_message, legacy_type FROM guild_ticket_buttons "
                         + "WHERE guild_id = ? ORDER BY position, id")) {
             select.setLong(1, guildId);
             try (ResultSet rs = select.executeQuery()) {
                 while (rs.next()) {
                     long id = rs.getLong("id");
-                    buttons.add(new TicketButton(id, rs.getString("label"), rs.getString("emoji"),
+                    buttons.add(new TicketButton(id, rs.getBoolean("enabled"), rs.getString("label"), rs.getString("emoji"),
                             rs.getString("ticket_title"), rs.getString("ticket_message"),
                             mentions.getOrDefault(id, Set.of()), rs.getString("legacy_type")));
                 }
@@ -160,10 +160,10 @@ public final class TicketConfigs {
         List<TicketButton> saved = new ArrayList<>();
         try (
                 PreparedStatement update = connection.prepareStatement(
-                        "UPDATE guild_ticket_buttons SET position = ?, label = ?, emoji = ?, ticket_title = ?, ticket_message = ? "
+                        "UPDATE guild_ticket_buttons SET position = ?, label = ?, emoji = ?, ticket_title = ?, ticket_message = ?, enabled = ? "
                                 + "WHERE guild_id = ? AND id = ?");
                 PreparedStatement insert = connection.prepareStatement(
-                        "INSERT INTO guild_ticket_buttons (position, label, emoji, ticket_title, ticket_message, guild_id) VALUES (?,?,?,?,?,?)",
+                        "INSERT INTO guild_ticket_buttons (position, label, emoji, ticket_title, ticket_message, enabled, guild_id) VALUES (?,?,?,?,?,?,?)",
                         Statement.RETURN_GENERATED_KEYS);
                 PreparedStatement delete = connection.prepareStatement("DELETE FROM guild_ticket_buttons WHERE guild_id = ? AND id = ?")
         ) {
@@ -177,9 +177,10 @@ public final class TicketConfigs {
                 statement.setString(3, button.emoji());
                 statement.setString(4, button.ticketTitle());
                 statement.setString(5, button.ticketMessage());
-                statement.setLong(6, guildId);
+                statement.setBoolean(6, button.enabled());
+                statement.setLong(7, guildId);
                 if (existing) {
-                    statement.setLong(7, button.id());
+                    statement.setLong(8, button.id());
                     statement.executeUpdate();
                     saved.add(button);
                     continue;

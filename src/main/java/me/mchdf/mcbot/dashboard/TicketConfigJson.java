@@ -40,6 +40,7 @@ final class TicketConfigJson {
         for (TicketButton button : config.buttons()) {
             JsonObject item = new JsonObject();
             item.addProperty("id", button.id() == TicketButton.NEW ? null : Long.toUnsignedString(button.id()));
+            item.addProperty("enabled", button.enabled());
             item.addProperty("label", button.label());
             item.addProperty("emoji", button.emoji());
             item.addProperty("ticketTitle", button.ticketTitle());
@@ -85,7 +86,9 @@ final class TicketConfigJson {
     private static TicketButton readButton(JsonObject json, TicketConfig current) throws ApiException {
         Long id = LogConfigJson.readId(json.get("id"), "버튼");
         TicketButton existing = id == null ? null : current.button(id);
-        return new TicketButton(existing == null ? TicketButton.NEW : existing.id(),
+        // 이 값을 모르는 예전 웹이 저장할 때는 꺼 둔 버튼이 다시 켜지지 않게 한다.
+        boolean enabled = json.has("enabled") ? LogConfigJson.readBoolean(json, "enabled", OWNER) : existing == null || existing.enabled();
+        return new TicketButton(existing == null ? TicketButton.NEW : existing.id(), enabled,
                 readText(json, "label"), readEmoji(json.get("emoji")),
                 readText(json, "ticketTitle"), readText(json, "ticketMessage"), readIds(json, "mentionRoleIds"),
                 existing == null ? null : existing.legacyType());

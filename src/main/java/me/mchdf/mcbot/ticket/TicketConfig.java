@@ -44,7 +44,7 @@ public record TicketConfig(boolean enabled, String panelTitle, String panelDescr
     public static TicketConfig defaults() {
         return new TicketConfig(false, "문의하기",
                 "도움이 필요하면 아래 버튼을 눌러 주세요.\n나와 담당자만 볼 수 있는 채널이 열려요.",
-                List.of(new TicketButton(TicketButton.NEW, "문의하기", "📩", "티켓이 열렸어요",
+                List.of(new TicketButton(TicketButton.NEW, true, "문의하기", "📩", "티켓이 열렸어요",
                         "문의할 내용을 남겨 주세요. 담당자가 확인하고 답변할게요.", Set.of(), null)),
                 null, null, Set.of(), Set.of(), null);
     }

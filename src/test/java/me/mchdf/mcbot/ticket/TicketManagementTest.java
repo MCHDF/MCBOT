@@ -119,7 +119,7 @@ class TicketManagementTest {
     }
 
     private static TicketButton button() {
-        return new TicketButton(7, "문의", null, "티켓 제목", "티켓 안내", Set.of(MENTION), null);
+        return new TicketButton(7, true, "문의", null, "티켓 제목", "티켓 안내", Set.of(MENTION), null);
     }
 
     private static Role role(long id) {

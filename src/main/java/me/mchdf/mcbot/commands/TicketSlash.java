@@ -139,6 +139,10 @@ public class TicketSlash extends ListenerAdapter {
             answer(event, "이 서버에는 만들 수 있는 티켓이 없습니다.");
             return;
         }
+        if (config.buttons().stream().noneMatch(TicketButton::enabled)) {
+            answer(event, "지금은 받는 티켓이 없습니다.");
+            return;
+        }
         event.getHook().editOriginal("어떤 티켓을 만들까요?").setComponents(buttons).queue(null, error -> {
             LOGGER.error("티켓 버튼을 보여 주지 못함 (guild {})", guild.getId(), error);
             answer(event, "티켓 버튼을 보여 주지 못했습니다. 서버 관리자에게 알려 주세요.");
@@ -175,8 +179,9 @@ public class TicketSlash extends ListenerAdapter {
             return;
         }
         TicketButton button = TicketAccess.find(config, event.getComponentId());
-        if (button == null) {
-            answer(event, TicketAccess.missingButton(event.getComponentId()));
+        String buttonDenial = TicketAccess.buttonDenial(button, event.getComponentId());
+        if (buttonDenial != null) {
+            answer(event, buttonDenial);
             return;
         }
         event.getHook().editOriginalEmbeds(new EmbedBuilder()
@@ -236,9 +241,12 @@ public class TicketSlash extends ListenerAdapter {
             TicketConfig config = TicketConfigs.load(guild.getIdLong());
             String denial = TicketAccess.denial(config, member);
             TicketButton button = denial == null ? TicketAccess.find(config, event.getComponentId()) : null;
-            if (button == null) {
+            if (denial == null) {
+                denial = TicketAccess.buttonDenial(button, event.getComponentId());
+            }
+            if (denial != null) {
                 result.setTitle("티켓을 만들 수 없어요")
-                        .setDescription(denial != null ? denial : TicketAccess.missingButton(event.getComponentId()))
+                        .setDescription(denial)
                         .setColor(Color.RED);
             } else {
                 TextChannel existing = TicketManagement.create(guild, member, config, button);

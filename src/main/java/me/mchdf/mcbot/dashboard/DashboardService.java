@@ -125,6 +125,7 @@ public final class DashboardService implements DashboardBackend {
         // 이 봇이 지원하는 기능. 먼저 배포된 웹이 예전 봇에 없는 화면을 보여 주지 않도록 함
         JsonArray features = new JsonArray();
         features.add("ticket");
+        features.add("ticket-button-toggle");
         json.add("features", features);
         json.add("guild", overview(guild));
         json.add("channels", channels(viewer));

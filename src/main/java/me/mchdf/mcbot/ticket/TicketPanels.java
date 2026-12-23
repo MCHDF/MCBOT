@@ -41,12 +41,13 @@ public final class TicketPanels {
                 .build();
     }
 
-    /** 안내문의 버튼 줄. 버튼이 없으면 비어 있다. 티켓을 꺼 두면 눌리지 않게 한다. */
+    /** 안내문의 버튼 줄. 버튼이 없으면 비어 있다. 티켓이나 그 버튼을 꺼 두면 눌리지 않게 한다. */
     public static @NotNull List<ActionRow> buttons(@NotNull TicketConfig config) {
         List<Button> buttons = config.buttons().stream()
                 .filter(button -> button.id() != TicketButton.NEW)
                 .map(button -> {
-                    Button result = Button.primary(OPEN_PREFIX + button.id(), button.label()).withDisabled(!config.enabled());
+                    Button result = Button.primary(OPEN_PREFIX + button.id(), button.label())
+                            .withDisabled(!config.enabled() || !button.enabled());
                     return button.emoji() == null ? result : result.withEmoji(Emoji.fromFormatted(button.emoji()));
                 })
                 .toList();
