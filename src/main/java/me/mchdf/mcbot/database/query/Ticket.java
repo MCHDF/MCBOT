@@ -5,19 +5,18 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import me.mchdf.mcbot.Main;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.database.SQLQuery;
 import me.mchdf.mcbot.utils.TicketType;
-import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
-import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,55 +24,6 @@ import org.slf4j.LoggerFactory;
 public class Ticket {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Ticket.class);
-
-    public static void closeByButton(ButtonInteractionEvent event) {
-        String id = Ticket.getTickeThreadIdByChannelId(event.getChannel().getId());
-        ThreadChannel thread = event.getGuild().getThreadChannelById(id);
-        if (thread != null) closeByButton0(event, thread);
-        else {
-            TextChannel thCh = event.getGuild().getTextChannelById("934571351749054494");
-            thCh.retrieveArchivedPrivateThreadChannels().queue(channels -> {
-                for (ThreadChannel tempCh : channels) {
-                    if (tempCh.getId().equals(id)) {
-                        closeByButton0(event, tempCh);
-                        return;
-                    }
-                }
-                event.deferReply(true).setEphemeral(true).setContent("처리하지 못했습니다.").queue();
-            });
-        }
-    }
-
-    private static void closeByButton0(ButtonInteractionEvent event, ThreadChannel thread) {
-        Member member = event.getMember();
-        TextChannel channel = event.getChannel().asTextChannel();
-
-        if (thread.isArchived() || thread.isLocked()) {
-            thread.getManager().setArchived(false).setLocked(false).queue();
-        }
-
-        if (event.getMember().getPermissions().contains(Permission.MODERATE_MEMBERS)) {
-            String thread_close;
-            if (member.getNickname() != null) {
-                thread_close = "**운영진 " + member.getNickname() + "(" + member.getUser().getName() + ")님이 티켓을 닫았습니다.**";
-            } else {
-                thread_close = "**운영진 " + member.getUser().getName() + "님이 티켓을 닫았습니다.**";
-            }
-            if (Ticket.isTicket(event.getChannel())) {
-                if (Ticket.hasTicketThread(event.getChannel().getId())) {
-                    thread.sendMessage(thread_close).queue();
-                }
-                Ticket.deleteTicket(event.getChannel());
-            } else {
-                return;
-            }
-            event.getChannel().delete().queue();
-            thread.getManager().setArchived(true).queue();
-            LOGGER.info("'{}' 님이 '{}' 티켓을 닫음", event.getMember().getUser().getName(), channel.getName());
-        } else {
-            event.reply("사용할 수 없습니다.").setEphemeral(true).queue();
-        }
-    }
 
     /** @return 기록을 저장했으면 true. false면 호출한 쪽이 방금 만든 채널과 스레드를 정리해야 한다. */
     public static boolean createTicket(TextChannel channel, User user, TicketType type, String thread_id) {
@@ -112,6 +62,7 @@ public class Ticket {
         }
     }
 
+    /** 신고 기능(ReportMessageUpdate)에서만 쓴다. 신고 기능을 다시 만들 때 함께 정리한다. */
     public static void updateTicketMessage(String updatedMessage, String messageId, ThreadChannel threadChannel) {
 
         try (
@@ -200,54 +151,70 @@ public class Ticket {
         return false;
     }
 
-    public static boolean hasTicketThread(String channel_id) {
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement find = connection.prepareStatement("SELECT thread_id from ticket_channel WHERE channel_id = ?;")
-        ) {
-            find.setString(1, channel_id);
-
-            ResultSet rs = find.executeQuery();
-
-            return rs.next() && !rs.getString("thread_id").isEmpty();
-        } catch (SQLException e) {
-            SQLQuery.printQueryERROR(e);
-        }
-        return false;
-    }
-
-    public static String getTickeThreadIdByChannelId(String channel_id) {
-        String channel = null;
+    /** @return 티켓 채널이 아니거나 연결된 스레드가 없으면 null */
+    public static @Nullable String getThreadIdByChannelId(String channel_id) {
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE channel_id = ?;")
         ) {
             thread.setString(1, channel_id);
             ResultSet rs = thread.executeQuery();
-            rs.next();
-            channel = rs.getString("thread_id");
+            if (rs.next() && !rs.getString("thread_id").isEmpty()) {
+                return rs.getString("thread_id");
+            }
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
-        return channel;
+        return null;
     }
 
-    public static String getTicketThreadIdByThreadId(String thread_id) {
-        String id = null;
+    /** 열려 있는 모든 티켓의 채널 ID */
+    public static List<String> getOpenChannelIds() {
+        List<String> ids = new ArrayList<>();
         try (
                 final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE thread_id = ?;")
+                PreparedStatement query = connection.prepareStatement("SELECT channel_id FROM ticket_channel;")
         ) {
-            thread.setString(1, thread_id);
-            ResultSet rs = thread.executeQuery();
-            if (rs.next()) {
-                id = rs.getString("thread_id");
+            ResultSet rs = query.executeQuery();
+            while (rs.next()) {
+                ids.add(rs.getString("channel_id"));
             }
-
         } catch (SQLException e) {
             SQLQuery.printQueryERROR(e);
         }
-        return id;
+        return ids;
+    }
+
+    /** 티켓 메시지를 옮겨 적은 스레드 메시지 ID. 긴 글은 여러 개로 나뉘며, 보낸 순서대로 돌려준다. */
+    public static List<String> getThreadMessageIds(String ticketMessageId) {
+        List<String> ids = new ArrayList<>();
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement query = connection.prepareStatement("SELECT thread_message FROM ticket_thread WHERE ticket_message = ?;")
+        ) {
+            query.setString(1, ticketMessageId);
+            ResultSet rs = query.executeQuery();
+            while (rs.next()) {
+                ids.add(rs.getString("thread_message"));
+            }
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
+        // Discord ID는 시간순으로 커진다.
+        ids.sort(Comparator.comparingLong(Long::parseLong));
+        return ids;
+    }
+
+    public static void deleteThreadMessage(String threadMessageId) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement delete = connection.prepareStatement("DELETE FROM ticket_thread WHERE thread_message = ?;")
+        ) {
+            delete.setString(1, threadMessageId);
+            delete.executeUpdate();
+        } catch (SQLException e) {
+            SQLQuery.printQueryERROR(e);
+        }
     }
 
     /**
@@ -299,22 +266,5 @@ public class Ticket {
             e.printStackTrace();
         }
         return null;
-    }
-
-    public static boolean hasTicketThreadByThreadId(String thread_id) {
-        boolean is = false;
-        try (
-                final Connection connection = SQLDataSource.getConnection();
-                PreparedStatement thread = connection.prepareStatement("SELECT thread_id FROM ticket_channel WHERE thread_id = ?;")
-        ) {
-            thread.setString(1, thread_id);
-            ResultSet rs = thread.executeQuery();
-            if (rs.next()) {
-                is = true;
-            }
-        } catch (SQLException e) {
-            SQLQuery.printQueryERROR(e);
-        }
-        return is;
     }
 }

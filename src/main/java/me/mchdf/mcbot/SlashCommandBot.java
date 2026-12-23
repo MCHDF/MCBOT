@@ -1,6 +1,7 @@
 package me.mchdf.mcbot;
 
 import me.mchdf.mcbot.context.ContextMenuBot;
+import me.mchdf.mcbot.ticket.SkinSupport;
 import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
@@ -115,14 +116,17 @@ public class SlashCommandBot {
     }
 
     private static List<CommandData> zbcSlashCommands() {
+        OptionData ticketType = new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
+                .addChoice("일반", "slash:type:ticket:normal")
+                .addChoice("이용 정지 소명", "slash:type:ticket:hansei")
+                .addChoice("채팅 정지", "slash:type:ticket:chat")
+                .setRequired(true);
+        if (SkinSupport.isAvailableIn(Config.ZBC_GUILD_ID)) {
+            ticketType.addChoice("스킨 지원", "slash:type:ticket:serve");
+        }
         return List.of(
                 Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
-                        .addOptions(new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
-                                .addChoice("일반", "slash:type:ticket:normal")
-                                .addChoice("이용 정지 소명", "slash:type:ticket:hansei")
-                                .addChoice("채팅 정지", "slash:type:ticket:chat")
-                                .addChoice("스킨 지원", "slash:type:ticket:serve")
-                                .setRequired(true)),
+                        .addOptions(ticketType),
                 Commands.slash("ticket-start", "티켓")
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
         );
