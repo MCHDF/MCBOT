@@ -13,6 +13,7 @@ import net.dv8tion.jda.api.components.buttons.Button;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import me.mchdf.mcbot.ticket.SkinSupport;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.utils.TicketType;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -89,6 +90,10 @@ public class TicketSlash extends ListenerAdapter {
                 ).setEphemeral(true).queue();
             }
             case "slash:type:ticket:serve" -> {
+                if (!SkinSupport.isAvailableIn(event.getGuild().getId())) {
+                    event.reply(SkinSupport.UNAVAILABLE).setEphemeral(true).queue();
+                    return;
+                }
                 checker.addField("[ 생성할 티켓 ]", "스킨 지원 문의", true);
                 event.replyEmbeds(checker.build()).addComponents(
                         ActionRow.of(
@@ -115,6 +120,11 @@ public class TicketSlash extends ListenerAdapter {
                 createTicket(event, TicketType.GAME_CHAT);
                 break;
             case "btn:serve_ticket_yes":
+                // 확인 창을 띄워 둔 사이에 설정이 바뀌었을 수 있다.
+                if (event.getGuild() == null || !SkinSupport.isAvailableIn(event.getGuild().getId())) {
+                    event.reply(SkinSupport.UNAVAILABLE).setEphemeral(true).queue();
+                    break;
+                }
                 createTicket(event, TicketType.SERVE);
                 break;
             case "btn:ticket_create_no":

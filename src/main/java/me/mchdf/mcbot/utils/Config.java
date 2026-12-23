@@ -10,6 +10,9 @@ public class Config {
     public static final String ZBC_GUILD_ID = dotenv.get("ZBC_GUILD_ID");
     public static final String TEST_GUILD_ID = dotenv.get("TEST_GUILD_ID");
 
+    /** 스킨 지원 티켓을 받을 서버 ID, 쉼표로 구분 (선택, 없으면 ZBC 서버만) */
+    public static final String TICKET_SERVE_GUILD_IDS = dotenv.get("TICKET_SERVE_GUILD_IDS");
+
     public static final String DB_HOST = dotenv.get("DATABASE_HOST");
     public static final String DB_USER = dotenv.get("DATABASE_USER");
     public static final String DB_PASS = dotenv.get("DATABASE_PASS");

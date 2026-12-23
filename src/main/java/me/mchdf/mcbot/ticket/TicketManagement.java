@@ -3,8 +3,10 @@ package me.mchdf.mcbot.ticket;
 import java.awt.Color;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import me.mchdf.mcbot.database.query.Ticket;
@@ -13,6 +15,7 @@ import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -23,6 +26,7 @@ import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.requests.restaction.ChannelAction;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,6 +38,12 @@ public class TicketManagement extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketManagement.class);
     /** Discord 요청 하나가 이 시간 안에 처리되지 않으면 실패로 본다. 티켓은 차례로 만들기 때문에, 한 요청이 오래 밀리면 뒤의 생성도 모두 기다리게 된다. 전송을 기다리는 동안(레이트 리밋 등)에만 적용되고, 이미 보낸 요청은 HTTP 타임아웃이 끊는다. */
     private static final long REQUEST_TIMEOUT_SECONDS = 30;
+    private static final String CATEGORY_ID = "848908054569418782";
+    /** 티켓 채널을 볼 수 있는 운영진 역할 */
+    private static final List<String> STAFF_ROLE_IDS = List.of(
+            "534588186546929679", "869524858663493632", "679015675221770282", "679014559373066240");
+    /** 인증된 유저 역할. 다른 유저의 티켓은 볼 수 없게 막는다. */
+    private static final String VERIFIED_ROLE_ID = "702154112808124440";
     private static final Button closeBtn = Button.secondary("btn:manage:ticket-close", "티켓 닫기").withEmoji(Emoji.fromUnicode("🔒"));
 
     @Override
@@ -61,16 +71,18 @@ public class TicketManagement extends ListenerAdapter {
                         .addField("[ 📩 ]", "일반 문의", true)
                         .addField("[ 📝 ]", "이용 정지 소명", true)
                         .addField("[ 😶 ]", "채팅 정지 문의", true)
-                        .addField("[ 🖌️ ]", "스킨 지원 문의", true)
                         .setFooter("Contact - @mchdf");
+                List<Button> buttons = new ArrayList<>(List.of(
+                        Button.primary("btn:manage:ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
+                        Button.primary("btn:manage:ticket-hansei", "이용 정지 소명").withEmoji(Emoji.fromUnicode("📝")),
+                        Button.primary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶"))
+                ));
+                if (SkinSupport.isAvailableIn(event.getGuild().getId())) {
+                    builder.addField("[ 🖌️ ]", "스킨 지원 문의", true);
+                    buttons.add(Button.primary("btn:manage:ticket-serve", "스킨 지원 문의").withEmoji(Emoji.fromUnicode("🖌️")));
+                }
                 channel.sendMessageEmbeds(builder.build())
-                        .addComponents(
-                                ActionRow.of(
-                                Button.primary("btn:manage:ticket-support", "일반 문의").withEmoji(Emoji.fromUnicode("📩")),
-                                Button.primary("btn:manage:ticket-hansei", "이용 정지 소명").withEmoji(Emoji.fromUnicode("📝")),
-                                Button.primary("btn:manage:ticket-chat", "채팅 정지 문의").withEmoji(Emoji.fromUnicode("😶")),
-                                Button.primary("btn:manage:ticket-serve", "스킨 지원 문의").withEmoji(Emoji.fromUnicode("🖌️")).asDisabled()
-                        ))
+                        .addComponents(ActionRow.of(buttons))
                         .queue();
                 event.reply("티켓 안내문 생성이 완료되었습니다.").setEphemeral(true).queue();
             } else {
@@ -112,21 +124,30 @@ public class TicketManagement extends ListenerAdapter {
                     ))
                     .setEphemeral(true)
                     .queue();
-            case "btn:manage:ticket-serve" -> event.replyEmbeds(checker).addComponents(
-                    ActionRow.of(
-                            Button.success("btn:serve_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                            ticketNo
-                    ))
-                    .setEphemeral(true)
-                    .queue();
-            case "btn:manage:ticket-close" -> Ticket.closeByButton(event);
+            case "btn:manage:ticket-serve" -> {
+                if (event.getGuild() == null || !SkinSupport.isAvailableIn(event.getGuild().getId())) {
+                    event.reply(SkinSupport.UNAVAILABLE).setEphemeral(true).queue();
+                    return;
+                }
+                event.replyEmbeds(checker).addComponents(
+                        ActionRow.of(
+                                Button.success("btn:serve_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
+                                ticketNo
+                        ))
+                        .setEphemeral(true)
+                        .queue();
+            }
+            case "btn:manage:ticket-close" -> TicketCloser.close(event);
             default -> {
             }
         }
     }
 
     public static ThreadChannel createTicketThread(ButtonInteractionEvent event, String threadName) {
-        TextChannel thCh = event.getGuild().getTextChannelById("934571351749054494");
+        TextChannel thCh = event.getGuild().getTextChannelById(TicketThreads.PARENT_CHANNEL_ID);
+        if (thCh == null) {
+            throw new IllegalStateException("티켓 기록 채널이 없음 (" + TicketThreads.PARENT_CHANNEL_ID + ")");
+        }
         return switch (event.getGuild().getBoostTier()) {
             case TIER_1 ->
                     thCh.createThreadChannel(threadName).setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_3_DAYS).timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
@@ -145,20 +166,35 @@ public class TicketManagement extends ListenerAdapter {
             case SERVE -> "지원-" + event.getUser().getName();
         };
 
-        Category category = event.getGuild().getCategoryById("848908054569418782");
+        Category category = event.getGuild().getCategoryById(CATEGORY_ID);
+        if (category == null) {
+            throw new IllegalStateException("티켓 카테고리가 없음 (" + CATEGORY_ID + ")");
+        }
 
-        return event.getGuild().createTextChannel(name)
+        ChannelAction<TextChannel> action = event.getGuild().createTextChannel(name)
                 .setParent(category)
                 .clearPermissionOverrides()
                 .syncPermissionOverrides()
-                .addRolePermissionOverride(event.getGuild().getRoleById("534588186546929679").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
-                .addRolePermissionOverride(event.getGuild().getRoleById("869524858663493632").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
-                .addRolePermissionOverride(event.getGuild().getRoleById("679015675221770282").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
-                .addRolePermissionOverride(event.getGuild().getRoleById("679014559373066240").getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null)
                 .addRolePermissionOverride(event.getGuild().getPublicRole().getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
-                .addRolePermissionOverride(event.getGuild().getRoleById("702154112808124440").getIdLong(), null, EnumSet.of(Permission.VIEW_CHANNEL))
-                .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null)
-                .timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
+                .addMemberPermissionOverride(event.getMember().getIdLong(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_ATTACH_FILES), null);
+        // 역할 하나가 삭제되었다고 티켓을 아예 못 만드는 일이 없도록, 없는 역할은 건너뛴다.
+        for (String roleId : STAFF_ROLE_IDS) {
+            if (roleExists(event.getGuild(), roleId)) {
+                action = action.addRolePermissionOverride(Long.parseLong(roleId), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_SEND), null);
+            }
+        }
+        if (roleExists(event.getGuild(), VERIFIED_ROLE_ID)) {
+            action = action.addRolePermissionOverride(Long.parseLong(VERIFIED_ROLE_ID), null, EnumSet.of(Permission.VIEW_CHANNEL));
+        }
+        return action.timeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
+    }
+
+    private static boolean roleExists(Guild guild, String roleId) {
+        if (guild.getRoleById(roleId) != null) {
+            return true;
+        }
+        LOGGER.warn("티켓 권한에 쓰는 역할이 없어 건너뜀: {}", roleId);
+        return false;
     }
 
     /**
@@ -290,7 +326,9 @@ public class TicketManagement extends ListenerAdapter {
             }
         }
         channel.sendMessage(event.getMember().getAsMention()).queue();
-        channel.sendMessageEmbeds(builder.build()).addComponents(ActionRow.of(closeBtn)).queue();
+        String channelId = channel.getId();
+        channel.sendMessageEmbeds(builder.build()).addComponents(ActionRow.of(closeBtn)).queue(null,
+                error -> LOGGER.error("티켓 안내문(닫기 버튼)을 보내지 못함: {}", channelId, error));
         return null;
     }
 }
