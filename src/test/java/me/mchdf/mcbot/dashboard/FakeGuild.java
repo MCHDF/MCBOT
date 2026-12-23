@@ -55,11 +55,25 @@ final class FakeGuild {
         default -> throw new UnsupportedOperationException(method);
     });
 
+    /** 접속한 멤버에게 있는 권한. 서버 전체는 0. 채널은 보기만 할 수 있는 것이 기본 */
+    private final Map<Long, Set<Permission>> granted = new HashMap<>();
+
     /** 소유자가 아닌 접속자. JDA처럼 음성 채널은 "연결"이 없으면 볼 수도 없다고 답합니다. */
     final Member member = stub(Member.class, (method, args) -> switch (method) {
         case "hasPermission" -> {
+            Set<Permission> server = granted.getOrDefault(0L, Set.of());
+            if (server.contains(Permission.ADMINISTRATOR)) {
+                yield true;
+            }
+            if (args.length == 1) {
+                yield server.containsAll(Arrays.asList((Permission[]) args[0]));
+            }
             GuildChannel channel = (GuildChannel) args[0];
-            yield !hidden.contains(channel.getIdLong()) && !channel.getType().isAudio();
+            Set<Permission> here = granted.getOrDefault(channel.getIdLong(), Set.of());
+            yield !hidden.contains(channel.getIdLong())
+                    && (!channel.getType().isAudio() || here.contains(Permission.VOICE_CONNECT))
+                    && Arrays.stream((Permission[]) args[1])
+                    .allMatch(permission -> permission == Permission.VIEW_CHANNEL || here.contains(permission));
         }
         case "getPermissionsExplicit" -> hidden.contains(((GuildChannel) args[0]).getIdLong())
                 ? EnumSet.noneOf(Permission.class) : EnumSet.of(Permission.VIEW_CHANNEL);
@@ -119,6 +133,12 @@ final class FakeGuild {
 
     FakeGuild botLacks(long channelId, Permission... permissions) {
         botMissing.put(channelId, Set.of(permissions));
+        return this;
+    }
+
+    /** 접속한 멤버에게 권한을 줍니다. 서버 전체는 0 */
+    FakeGuild grant(long channelId, Permission... permissions) {
+        granted.put(channelId, Set.of(permissions));
         return this;
     }
 

@@ -72,6 +72,21 @@ final class DashboardAccess {
      */
     record Viewer(Guild guild, @Nullable Member member) {
 
+        /** 서버 소유자이거나 "관리자" 권한이 있는지 */
+        boolean isAdministrator() {
+            return can(Permission.ADMINISTRATOR);
+        }
+
+        /** 이 사용자가 Discord의 서버 전체에서 이 권한을 갖고 있는지 */
+        boolean can(Permission permission) {
+            return member == null || member.hasPermission(permission);
+        }
+
+        /** 이 사용자가 Discord의 이 채널에서 이 권한을 갖고 있는지. 음성 채널은 "연결"도 있어야 합니다. */
+        boolean can(GuildChannel channel, Permission permission) {
+            return member == null || member.hasPermission(channel, permission);
+        }
+
         /** 이 사용자가 Discord에서 볼 수 있는 채널인지. 카테고리는 안의 채널이 하나라도 보이면 보입니다. */
         boolean canSee(GuildChannel channel) {
             if (member == null || member.hasPermission(channel, Permission.VIEW_CHANNEL)) {

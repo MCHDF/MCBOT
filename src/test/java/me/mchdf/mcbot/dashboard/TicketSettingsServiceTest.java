@@ -98,7 +98,8 @@ class TicketSettingsServiceTest {
     @Test
     void acceptsValidSettings() throws Exception {
         TicketConfig wanted = config(true, List.of(button(0, "문의", "📩", Set.of(10L))), 100L, 101L, Set.of(10L), Set.of(11L));
-        assertEquals(wanted, validate(fake.viewer(), NONE, wanted));
+        assertEquals(wanted, validate(fake.owner(), NONE, wanted));
+        assertEquals(wanted, validate(fake.grant(0, Permission.ADMINISTRATOR).viewer(), NONE, wanted));
     }
 
     @Test
@@ -167,7 +168,8 @@ class TicketSettingsServiceTest {
         // 볼 수 없는 채널과 없는 채널은 구분되지 않아야 하고, 이름도 드러나지 않아야 한다.
         assertEquals(hidden, problems(fake.viewer(), NONE, config(998L, 999L)));
         assertEquals(hidden, problems(fake.viewer(), NONE, config(130L, 130L)));
-        assertEquals(2, hidden.size());
+        // 고를 수 없는 채널 둘, 기록 채널은 관리자만
+        assertEquals(3, hidden.size());
         assertFalse(hidden.toString().contains("비밀"));
 
         validate(fake.owner(), NONE, config(110L, 111L));
@@ -200,21 +202,26 @@ class TicketSettingsServiceTest {
         fake.botLacks(0, Permission.MANAGE_ROLES).botLacks(101, Permission.CREATE_PUBLIC_THREADS, Permission.MESSAGE_HISTORY);
         assertEquals(List.of("티켓 카테고리: 봇에게 이 서버의 역할 관리하기 권한이 없어요.",
                         "기록 채널: 봇에게 #지원/기록 채널의 공개 스레드 만들기, 메시지 기록 보기 권한이 없어요."),
-                problems(fake.viewer(), NONE, config(null, 101L)));
+                problems(fake.owner(), NONE, config(null, 101L)));
         // 카테고리를 고르면 그 카테고리의 권한만 본다.
-        validate(fake.viewer(), NONE, config(100L, null));
-        validate(fake.viewer(), NONE, config(false, List.of(), null, 101L, Set.of(), Set.of()));
+        validate(fake.owner(), NONE, config(100L, null));
+        validate(fake.owner(), NONE, config(false, List.of(), null, 101L, Set.of(), Set.of()));
     }
 
     @Test
     void panelNeedsSavedSettingsAndAVisibleTextChannel() throws Exception {
         TicketConfig ready = config(true, List.of(button(5, "a", null, Set.of())), null, null, Set.of(), Set.of());
+        assertEquals(List.of("회원님에게 #지원/기록 채널의 메시지 보내기 권한이 없어요."), panelProblems(ready, 101));
+        fake.grant(101, Permission.MESSAGE_SEND);
         assertEquals(101, TicketSettingsService.checkPanel(fake.viewer(), ready, 101).getIdLong());
         assertEquals(111, TicketSettingsService.checkPanel(fake.owner(), ready, 111).getIdLong());
         assertEquals(panelProblems(ready, 111), panelProblems(ready, 999));
         panelProblems(ready, 120);
         panelProblems(NONE, 101);
         panelProblems(config(true, List.of(), null, null, Set.of(), Set.of()), 101);
+        // 새로 올리면 이전 안내문이 지워지므로 그 채널도 확인
+        assertEquals(1, panelProblems(ready.withPanel(new TicketConfig.Panel(111, 1)), 101).size());
+        assertEquals(101, TicketSettingsService.checkPanel(fake.viewer(), ready.withPanel(new TicketConfig.Panel(999, 1)), 101).getIdLong());
         fake.botLacks(101, Permission.MESSAGE_EMBED_LINKS);
         assertEquals(List.of("봇에게 #지원/기록 채널의 링크 첨부 권한이 없어요."), panelProblems(ready, 101));
     }
@@ -225,12 +232,72 @@ class TicketSettingsServiceTest {
         return error.problems;
     }
 
+    // ------------------------------------------------------------------ 접속자 자신의 권한
+
+    private static final TicketConfig STORED = config(true,
+            List.of(button(5, "문의", "📩", Set.of(10L, 77L)), button(6, "신고", null, Set.of())), 110L, 111L, Set.of(10L), Set.of(11L, 78L));
+
+    @Test
+    void unchangedSettingsCanBeSavedWithoutPermissions() throws Exception {
+        // 삭제된 역할(77, 78)이 빠지는 것은 바꾼 것으로 보지 않는다.
+        validate(fake.viewer(), STORED.withPanel(new TicketConfig.Panel(111, 1)), STORED);
+        // 끄기, 만들 수 있는 역할, 열린 티켓의 문구
+        validate(fake.viewer(), STORED.withPanel(new TicketConfig.Panel(111, 1)), config(false,
+                List.of(new TicketButton(5, "문의", "📩", "새 제목", "새 안내", Set.of(10L), null), button(6, "신고", null, Set.of())),
+                110L, 111L, Set.of(), Set.of(11L)));
+    }
+
+    @Test
+    void onlyAdministratorsDecideWhoSeesTickets() throws Exception {
+        TicketConfig wanted = config(true, List.of(button(6, "신고", null, Set.of(10L)), button(5, "문의", "📩", Set.of()),
+                button(0, "새 버튼", null, Set.of(11L))), 110L, null, Set.of(10L), Set.of(10L));
+        assertEquals(5, problems(fake.viewer(), STORED, wanted).size());
+        validate(fake.owner(), STORED, wanted);
+        validate(fake.viewer(), STORED, config(true, List.of(button(6, "신고", null, Set.of()), button(0, "새 버튼", null, Set.of())),
+                110L, 111L, Set.of(10L), Set.of(11L)));
+        fake.grant(0, Permission.ADMINISTRATOR);
+        validate(fake.viewer(), STORED, wanted);
+    }
+
+    @Test
+    void categoryNeedsTheViewersOwnPermission() throws Exception {
+        assertEquals(1, problems(fake.viewer(), NONE, config(100L, null)).size());
+        assertEquals(1, problems(fake.viewer(), config(110L, null), config(null, null)).size());
+        fake.grant(0, Permission.MANAGE_CHANNEL).grant(100, Permission.MANAGE_CHANNEL);
+        validate(fake.viewer(), NONE, config(100L, null));
+        validate(fake.viewer(), config(110L, null), config(null, null));
+    }
+
+    @Test
+    void postedPanelNeedsTheViewersOwnPermission() throws Exception {
+        TicketConfig wanted = new TicketConfig(true, "새 제목", STORED.panelDescription(), STORED.buttons(), 110L, 111L,
+                STORED.creatorRoleIds(), STORED.staffRoleIds(), null);
+        validate(fake.viewer(), STORED, wanted);
+        List<String> hidden = problems(fake.viewer(), STORED.withPanel(new TicketConfig.Panel(111, 1)), wanted);
+        assertEquals(List.of("올려 둔 안내문: 회원님에게 볼 수 없는 채널의 메시지 보내기 권한이 있어야 바꿀 수 있어요."), hidden);
+        TicketConfig posted = STORED.withPanel(new TicketConfig.Panel(101, 1));
+        TicketConfig swapped = config(true, List.of(STORED.buttons().get(1), STORED.buttons().get(0)), 110L, 111L, Set.of(10L), Set.of(11L));
+        assertEquals(1, problems(fake.viewer(), posted, wanted).size());
+        assertEquals(1, problems(fake.viewer(), posted, swapped).size());
+        fake.grant(101, Permission.MESSAGE_SEND);
+        validate(fake.viewer(), posted, wanted);
+        validate(fake.viewer(), posted, swapped);
+    }
+
+    @Test
+    void creatingRolesNeedsBothTheBotAndTheViewer() {
+        assertFalse(TicketSettingsService.toJson(fake.viewer(), NONE, null).get("canCreateRoles").getAsBoolean());
+        assertTrue(TicketSettingsService.toJson(fake.owner(), NONE, null).get("canCreateRoles").getAsBoolean());
+        fake.grant(0, Permission.MANAGE_ROLES);
+        assertTrue(TicketSettingsService.toJson(fake.viewer(), NONE, null).get("canCreateRoles").getAsBoolean());
+    }
+
     // ------------------------------------------------------------------ 응답 · 역할 만들기
 
     @Test
     void responseHasSelectableRolesAndPanelLink() {
         fake.botLacks(0, Permission.MESSAGE_MENTION_EVERYONE, Permission.MANAGE_ROLES);
-        JsonObject json = TicketSettingsService.toJson(fake.guild,
+        JsonObject json = TicketSettingsService.toJson(fake.owner(),
                 config(null, null).withPanel(new TicketConfig.Panel(300, 400)), null);
         assertEquals(List.of("문의", "담당"), FakeGuild.names(json.getAsJsonArray("roles")));
         JsonObject role = json.getAsJsonArray("roles").get(0).getAsJsonObject();
@@ -241,7 +308,7 @@ class TicketSettingsServiceTest {
         assertEquals("https://discord.com/channels/1/300/400", json.getAsJsonObject("panel").get("url").getAsString());
         assertEquals(JsonNull.INSTANCE, json.get("notice"));
 
-        JsonObject never = TicketSettingsService.toJson(new FakeGuild().role(10, "문의").guild, NONE, null);
+        JsonObject never = TicketSettingsService.toJson(new FakeGuild().role(10, "문의").owner(), NONE, null);
         assertEquals(JsonNull.INSTANCE, never.get("panel"));
         assertTrue(never.getAsJsonArray("roles").get(0).getAsJsonObject().get("mentionable").getAsBoolean());
     }
@@ -249,7 +316,7 @@ class TicketSettingsServiceTest {
     @Test
     void warnsWhenEveryCreatorRoleWasDeleted() {
         TicketConfig config = config(true, List.of(), null, null, Set.of(77L), Set.of());
-        assertFalse(TicketSettingsService.toJson(fake.guild, config, null).get("notice").isJsonNull());
+        assertFalse(TicketSettingsService.toJson(fake.owner(), config, null).get("notice").isJsonNull());
     }
 
     @Test

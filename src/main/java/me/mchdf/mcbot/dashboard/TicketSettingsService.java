@@ -2,6 +2,7 @@ package me.mchdf.mcbot.dashboard;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -14,6 +15,7 @@ import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -61,6 +63,8 @@ final class TicketSettingsService {
     private static final List<Permission> PANEL_PERMISSIONS =
             List.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_EMBED_LINKS);
 
+    private static final String ADMINISTRATOR_ONLY = "서버 소유자나 관리자 권한이 있는 사람만 바꿀 수 있어요.";
+
     private static final Pattern CUSTOM_EMOJI = Pattern.compile("<a?:[A-Za-z0-9_]{1,32}:([0-9]{1,19})>");
     private static final String PICTOGRAPH = "\\p{IsExtended_Pictographic}\\x{FE0F}?[\\x{1F3FB}-\\x{1F3FF}]?\\x{FE0F}?";
     /** 유니코드 이모지 한 개. 그림(피부색 · 지역 깃발 · ZWJ로 이은 것 포함), 국기, 키캡(1️⃣) 순서 */
@@ -81,7 +85,7 @@ final class TicketSettingsService {
 
     JsonObject ticket(long guildId, long userId) throws ApiException {
         Viewer viewer = access.viewer(guildId, userId);
-        return toJson(viewer.guild(), load(guildId), null);
+        return toJson(viewer, load(guildId), null);
     }
 
     private static TicketConfig load(long guildId) throws ApiException {
@@ -93,7 +97,8 @@ final class TicketSettingsService {
     }
 
     /** @param notice 저장하거나 올리면서 생긴, 알려야 할 일 */
-    static JsonObject toJson(Guild guild, TicketConfig config, @Nullable String notice) {
+    static JsonObject toJson(Viewer viewer, TicketConfig config, @Nullable String notice) {
+        Guild guild = viewer.guild();
         List<Role> selectable = guild.getRoles().stream().filter(DashboardAccess::isSelectable).toList();
         List<Long> roleIds = selectable.stream().map(ISnowflake::getIdLong).toList();
         if (notice == null && !config.creatorRoleIds().isEmpty() && roleIds.stream().noneMatch(config.creatorRoleIds()::contains)) {
@@ -109,7 +114,8 @@ final class TicketSettingsService {
         JsonArray roles = new JsonArray();
         selectable.forEach(role -> roles.add(roleJson(role, mentionsAll)));
         json.add("roles", roles);
-        json.addProperty("canCreateRoles", guild.getSelfMember().hasPermission(Permission.MANAGE_ROLES));
+        json.addProperty("canCreateRoles",
+                viewer.can(Permission.MANAGE_ROLES) && guild.getSelfMember().hasPermission(Permission.MANAGE_ROLES));
         json.addProperty("notice", notice);
         JsonObject limits = new JsonObject();
         limits.addProperty("buttons", TicketConfig.MAX_BUTTONS);
@@ -179,7 +185,7 @@ final class TicketSettingsService {
             LOGGER.warn("올려 둔 티켓 안내문을 고치지 못함 (guild {})", guild.getId(), e);
             notices.add("설정은 저장했지만 올려 둔 안내문을 고치지 못했어요. 봇의 채널 권한을 확인하고 안내문을 다시 올려 주세요.");
         }
-        return toJson(guild, result, notices.isEmpty() ? null : String.join(" ", notices));
+        return toJson(viewer, result, notices.isEmpty() ? null : String.join(" ", notices));
     }
 
     /**
@@ -229,12 +235,76 @@ final class TicketSettingsService {
         Set<Long> staff = checkRoles(guild, wanted.staffRoleIds(), storedRoles, TicketConfig.MAX_ROLES, "담당 역할", problems);
         checkCategory(viewer, current, wanted, problems);
         checkLogChannel(viewer, current, wanted, problems);
+        checkOwnPermissions(viewer, current, wanted, buttons, staff, problems);
 
         if (!problems.isEmpty()) {
             throw ApiException.invalid(problems.stream().distinct().toList());
         }
         return new TicketConfig(wanted.enabled(), wanted.panelTitle(), wanted.panelDescription(), buttons,
                 wanted.categoryId(), wanted.logChannelId(), creators, staff, wanted.panel());
+    }
+
+    /**
+     * 봇이 대신 해 주는 일이므로, 이 사용자가 Discord에서 직접 할 수 없는 변경을 막습니다.
+     * 바꾸지 않은 항목은 누가 정했든 그대로 저장할 수 있습니다.
+     *
+     * @param buttons 삭제된 역할을 뺀 버튼
+     * @param staff   삭제된 역할을 뺀 담당 역할
+     */
+    private static void checkOwnPermissions(Viewer viewer, TicketConfig current, TicketConfig wanted, List<TicketButton> buttons,
+                                            Set<Long> staff, List<String> problems) {
+        Guild guild = viewer.guild();
+        // 담당 역할 · 멘션할 역할은 남의 티켓을 볼 수 있게 되고, 기록 채널에는 모든 티켓의 대화가 남는다.
+        if (!viewer.isAdministrator()) {
+            if (!staff.equals(existing(guild, current.staffRoleIds()))) {
+                problems.add("담당 역할은 " + ADMINISTRATOR_ONLY);
+            }
+            for (int i = 0; i < buttons.size(); i++) {
+                TicketButton button = buttons.get(i);
+                TicketButton before = button.id() == TicketButton.NEW ? null : current.button(button.id());
+                if (!button.mentionRoleIds().equals(before == null ? Set.of() : existing(guild, before.mentionRoleIds()))) {
+                    problems.add(buttonName(i, button) + "멘션할 역할은 " + ADMINISTRATOR_ONLY);
+                }
+            }
+            if (!Objects.equals(wanted.logChannelId(), current.logChannelId())) {
+                problems.add("기록 채널은 " + ADMINISTRATOR_ONLY);
+            }
+        }
+        if (!Objects.equals(wanted.categoryId(), current.categoryId())) {
+            Category category = wanted.categoryId() == null ? null : guild.getCategoryById(wanted.categoryId());
+            if (wanted.categoryId() == null && !viewer.can(Permission.MANAGE_CHANNEL)) {
+                problems.add("티켓 카테고리: 회원님에게 이 서버의 채널 관리하기 권한이 있어야 비워 둘 수 있어요.");
+            } else if (category != null && viewer.canSee(category) && !viewer.can(category, Permission.MANAGE_CHANNEL)) {
+                problems.add("티켓 카테고리: 회원님에게 " + category.getName() + " 카테고리의 채널 관리하기 권한이 있어야 고를 수 있어요.");
+            }
+        }
+        if (changesPanel(current, wanted)) {
+            checkPanelAccess(viewer, current, problems);
+        }
+    }
+
+    private static Set<Long> existing(Guild guild, Set<Long> roleIds) {
+        return roleIds.stream().filter(id -> guild.getRoleById(id) != null).collect(Collectors.toSet());
+    }
+
+    /** 올려 둔 안내문에 보이는 글이나 버튼이 달라지는지. 켜고 끄는 것은 보지 않습니다. */
+    private static boolean changesPanel(TicketConfig current, TicketConfig wanted) {
+        return !wanted.panelTitle().equals(current.panelTitle())
+                || !wanted.panelDescription().equals(current.panelDescription())
+                || !panelButtons(wanted).equals(panelButtons(current));
+    }
+
+    private static List<List<Object>> panelButtons(TicketConfig config) {
+        return config.buttons().stream()
+                .map(button -> Arrays.<Object>asList(button.id(), button.label(), button.emoji())).toList();
+    }
+
+    /** 이미 올려 둔 안내문을 고치거나 지우려면 그 채널에 글을 쓸 수 있어야 합니다. */
+    private static void checkPanelAccess(Viewer viewer, TicketConfig config, List<String> problems) {
+        TextChannel channel = config.panel() == null ? null : viewer.guild().getTextChannelById(config.panel().channelId());
+        if (channel != null && !viewer.can(channel, Permission.MESSAGE_SEND)) {
+            problems.add("올려 둔 안내문: 회원님에게 " + viewer.nameOf(channel) + "의 메시지 보내기 권한이 있어야 바꿀 수 있어요.");
+        }
     }
 
     /** 문제 문구 앞에 붙는 이름. 몇 번째 버튼인지와 라벨 */
@@ -365,7 +435,7 @@ final class TicketSettingsService {
             TicketConfig posted = within(deadline, () -> TicketPanels.post(channel, config));
             LOGGER.info("티켓 안내문 게시 (guild {}, channel {}, by {}, 대시보드)",
                     guild.getId(), channel.getId(), Long.toUnsignedString(userId));
-            return toJson(guild, posted, null);
+            return toJson(viewer, posted, null);
         } catch (ExecutionException e) {
             LOGGER.warn("티켓 안내문 게시 실패 (guild {}, channel {})", guild.getId(), channel.getId(), e);
             throw new ApiException(502, "panel_failed", "안내문을 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
@@ -395,6 +465,14 @@ final class TicketSettingsService {
             throw invalid("안내문을 올릴 수 없어요.",
                     "봇에게 " + viewer.nameOf(channel) + "의 " + DashboardService.names(missing) + " 권한이 없어요.");
         }
+        List<String> problems = new ArrayList<>();
+        if (!viewer.can(channel, Permission.MESSAGE_SEND)) {
+            problems.add("회원님에게 " + viewer.nameOf(channel) + "의 메시지 보내기 권한이 없어요.");
+        }
+        checkPanelAccess(viewer, config, problems);
+        if (!problems.isEmpty()) {
+            throw new ApiException(422, "invalid_settings", "안내문을 올릴 수 없어요.", problems);
+        }
         return channel;
     }
 
@@ -403,8 +481,12 @@ final class TicketSettingsService {
     /** 아무 권한도 없는 새 역할을 만듭니다. 티켓을 만들 수 있는 역할처럼 표시로만 쓰는 역할입니다. */
     JsonObject createRole(long guildId, long userId, JsonObject body) throws ApiException {
         long deadline = deadline();
-        Guild guild = access.viewer(guildId, userId).guild();
+        Viewer viewer = access.viewer(guildId, userId);
+        Guild guild = viewer.guild();
         String name = readRoleName(body);
+        if (!viewer.can(Permission.MANAGE_ROLES)) {
+            throw invalid("역할을 만들 수 없어요.", "회원님에게 이 서버의 역할 관리하기 권한이 없어요.");
+        }
         if (!guild.getSelfMember().hasPermission(Permission.MANAGE_ROLES)) {
             throw invalid("역할을 만들 수 없어요.",
                     "봇에게 이 서버의 " + DashboardService.names(List.of(Permission.MANAGE_ROLES)) + " 권한이 없어요.");
