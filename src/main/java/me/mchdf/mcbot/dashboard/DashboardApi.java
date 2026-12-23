@@ -8,7 +8,9 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,7 +40,8 @@ import com.sun.net.httpserver.HttpServer;
  *
  * <pre>
  * GET /api/meta                           봇 이름 · 초대 주소
- * GET /api/users/{userId}/guilds          소유했거나 접근을 허락받은 길드 목록
+ * GET /api/users/{userId}/guilds          소유했거나, 관리자이거나, 접근을 허락받은 길드 목록.
+ *                                         ?administrator=관리자인지 확인할 길드 ID(쉼표로 구분)
  * GET /api/guilds/{guildId}               개요 · 볼 수 있는 채널 · 설정
  * PUT /api/guilds/{guildId}/log           로그 설정 저장
  * PUT /api/guilds/{guildId}/count-channel 멤버 카운트 채널 저장
@@ -174,7 +177,8 @@ public final class DashboardApi {
         Matcher matcher = USER_GUILDS.matcher(path);
         if (matcher.matches()) {
             requireMethod(method, "GET");
-            return Reply.json(backend.managedGuilds(parseId(matcher.group(1))));
+            return Reply.json(backend.managedGuilds(parseId(matcher.group(1)),
+                    parseIds(query(exchange.getRequestURI().getRawQuery()).get("administrator"))));
         }
 
         matcher = USER_CARD.matcher(path);
@@ -284,6 +288,17 @@ public final class DashboardApi {
         } catch (NumberFormatException e) {
             throw ApiException.badRequest("ID 형식이 잘못됐어요.");
         }
+    }
+
+    /** 쉼표로 구분한 ID 목록. 없으면 비어 있습니다. */
+    private static Set<Long> parseIds(@Nullable String value) throws ApiException {
+        Set<Long> ids = new HashSet<>();
+        if (value != null && !value.isEmpty()) {
+            for (String id : value.split(",")) {
+                ids.add(parseId(id));
+            }
+        }
+        return ids;
     }
 
     /** 주소 뒤의 {@code a=1&b=2}를 읽습니다. 같은 이름이 여러 번 나오면 처음 것 */
