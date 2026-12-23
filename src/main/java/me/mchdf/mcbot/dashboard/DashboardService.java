@@ -96,9 +96,10 @@ public final class DashboardService implements DashboardBackend {
     }
 
     @Override
-    public JsonArray managedGuilds(long userId) {
+    public JsonArray managedGuilds(long userId, Set<Long> administratorOf) {
         JsonArray guilds = new JsonArray();
-        for (Guild guild : access.managedGuilds(userId)) {
+        for (Viewer viewer : access.managedGuilds(userId, administratorOf)) {
+            Guild guild = viewer.guild();
             if (GuildDataManager.getData().fromGuild(guild) == null) {
                 continue;
             }
@@ -108,6 +109,7 @@ public final class DashboardService implements DashboardBackend {
             item.addProperty("iconUrl", guild.getIconUrl());
             item.addProperty("memberCount", guild.getMemberCount());
             item.addProperty("owner", DashboardAccess.isOwner(guild, userId));
+            item.addProperty("administrator", viewer.isAdministrator());
             guilds.add(item);
         }
         return guilds;

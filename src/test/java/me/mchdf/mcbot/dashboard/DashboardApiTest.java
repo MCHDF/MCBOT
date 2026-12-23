@@ -11,6 +11,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,8 +44,8 @@ class DashboardApiTest {
         }
 
         @Override
-        public JsonArray managedGuilds(long userId) {
-            calls.add("guilds:" + userId);
+        public JsonArray managedGuilds(long userId, Set<Long> administratorOf) {
+            calls.add("guilds:" + userId + ":" + new TreeSet<>(administratorOf));
             return new JsonArray();
         }
 
@@ -174,6 +176,15 @@ class DashboardApiTest {
     }
 
     @Test
+    void readsTheGuildsToCheckForAdministrators() throws Exception {
+        for (String query : List.of("", "?administrator=", "?administrator=3", "?administrator=3,1")) {
+            assertEquals(200, send("GET", "/api/users/7/guilds" + query, TOKEN, null, null).statusCode(), query);
+        }
+        assertEquals(400, send("GET", "/api/users/7/guilds?administrator=3,x", TOKEN, null, null).statusCode());
+        assertEquals(List.of("guilds:7:[]", "guilds:7:[]", "guilds:7:[3]", "guilds:7:[1, 3]"), backend.calls);
+    }
+
+    @Test
     void routesRequests() throws Exception {
         assertEquals(200, send("GET", "/api/meta", TOKEN, null, null).statusCode());
         assertEquals(200, send("GET", "/api/users/7/guilds", TOKEN, null, null).statusCode());
@@ -181,7 +192,7 @@ class DashboardApiTest {
         assertEquals(200, send("PUT", "/api/guilds/1/log", TOKEN, "2", "{\"a\":1}").statusCode());
         assertEquals(200, send("PUT", "/api/guilds/1/count-channel", TOKEN, "2", "{}").statusCode());
         assertEquals(200, send("PUT", "/api/guilds/1/info-others", TOKEN, "2", "{}").statusCode());
-        assertEquals(List.of("meta", "guilds:7", "guild:1:2", "log:1:2:{\"a\":1}", "count:1:2", "info:1:2"), backend.calls);
+        assertEquals(List.of("meta", "guilds:7:[]", "guild:1:2", "log:1:2:{\"a\":1}", "count:1:2", "info:1:2"), backend.calls);
     }
 
     @Test

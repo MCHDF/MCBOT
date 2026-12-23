@@ -45,7 +45,8 @@ import net.dv8tion.jda.api.utils.concurrent.Task;
  * 누가 어느 서버의 대시보드를 쓸 수 있는지 판단하고, 소유자가 허락한 역할 · 유저를 관리합니다.
  * <ul>
  *   <li>소유자: 모든 설정 + 접근 권한 관리</li>
- *   <li>허락받은 역할을 가졌거나 직접 허락받은 유저: 모든 설정. 지금 그 서버에 있어야 합니다.</li>
+ *   <li>Discord의 "관리자" 권한이 있는 멤버: 모든 설정. 소유자가 따로 허락하지 않아도 됩니다.</li>
+ *   <li>허락받은 역할을 가졌거나 직접 허락받은 유저: 자기 Discord 권한 안의 설정. 지금 그 서버에 있어야 합니다.</li>
  * </ul>
  */
 final class DashboardAccess {
@@ -141,16 +142,12 @@ final class DashboardAccess {
         if (isOwner(guild, userId)) {
             return new Viewer(guild, null);
         }
-        AccessGrants grants = grants(guild);
-        // 허락한 사람이 없으면 Discord에 물어볼 필요도 없음
-        if (grants.isEmpty()) {
+        Member member = await(member(guild, userId)).orElseThrow(DashboardAccess::noAccess);
+        // 관리자는 허락한 목록과 상관없으므로, 목록을 읽지 못해도 들어올 수 있다.
+        if (!isAdministrator(member) && !allows(grants(guild), member)) {
             throw noAccess();
         }
-        Optional<Member> member = await(member(guild, userId));
-        if (member.isEmpty() || !allows(grants, member.get())) {
-            throw noAccess();
-        }
-        return new Viewer(guild, member.get());
+        return new Viewer(guild, member);
     }
 
     /** 이 사용자가 소유한 길드 */
@@ -162,12 +159,21 @@ final class DashboardAccess {
         return guild;
     }
 
-    /** 이 사용자가 설정을 바꿀 수 있는 모든 길드. 확인하지 못한 길드는 뺍니다. */
-    List<Guild> managedGuilds(long userId) {
-        Map<Long, AccessGrants> grants = DashboardGrants.loadAll();
+    /**
+     * 이 사용자가 설정을 바꿀 수 있는 모든 길드. 확인하지 못한 길드는 뺍니다.
+     *
+     * @param administratorOf 웹 서버가 Discord에서 본, 이 사용자가 관리자인 길드. 봇은 멤버를 메모리에 두지 않아
+     *                        모든 길드를 물어보는 대신 이 길드만 확인합니다. 그대로 믿지 않고 권한을 직접 봅니다.
+     */
+    List<Viewer> managedGuilds(long userId, Set<Long> administratorOf) {
+        return managedGuilds(userId, administratorOf, DashboardGrants.loadAll());
+    }
+
+    List<Viewer> managedGuilds(long userId, Set<Long> administratorOf, Map<Long, AccessGrants> grants) {
         Map<Guild, CompletableFuture<Optional<Member>>> lookups = new HashMap<>();
         for (Guild guild : jda.getGuilds()) {
-            if (!isOwner(guild, userId) && grants.containsKey(guild.getIdLong())) {
+            long guildId = guild.getIdLong();
+            if (!isOwner(guild, userId) && (grants.containsKey(guildId) || administratorOf.contains(guildId))) {
                 lookups.put(guild, member(guild, userId));
             }
         }
@@ -179,19 +185,31 @@ final class DashboardAccess {
         } catch (ExecutionException | TimeoutException e) {
             LOGGER.warn("대시보드 접근 확인을 위한 멤버 조회 일부 실패 (user {})", Long.toUnsignedString(userId), e);
         }
-        return jda.getGuilds().stream()
-                .filter(guild -> isOwner(guild, userId)
-                        || (lookups.containsKey(guild) && allowed(grants.get(guild.getIdLong()), lookups.get(guild))))
-                .toList();
+        List<Viewer> viewers = new ArrayList<>();
+        for (Guild guild : jda.getGuilds()) {
+            if (isOwner(guild, userId)) {
+                viewers.add(new Viewer(guild, null));
+            } else if (lookups.containsKey(guild)) {
+                found(lookups.get(guild))
+                        .filter(member -> isAdministrator(member)
+                                || allows(grants.getOrDefault(guild.getIdLong(), AccessGrants.NONE), member))
+                        .ifPresent(member -> viewers.add(new Viewer(guild, member)));
+            }
+        }
+        return viewers;
     }
 
     static boolean isOwner(Guild guild, long userId) {
         return guild.getOwnerIdLong() == userId;
     }
 
-    private static boolean allowed(AccessGrants grants, CompletableFuture<Optional<Member>> lookup) {
-        return lookup.isDone() && !lookup.isCompletedExceptionally()
-                && lookup.join().filter(member -> allows(grants, member)).isPresent();
+    private static boolean isAdministrator(Member member) {
+        return member.hasPermission(Permission.ADMINISTRATOR);
+    }
+
+    /** 조회가 끝난 멤버. 아직이거나 실패했으면 비어 있습니다. */
+    private static Optional<Member> found(CompletableFuture<Optional<Member>> lookup) {
+        return lookup.isDone() && !lookup.isCompletedExceptionally() ? lookup.join() : Optional.empty();
     }
 
     private static boolean allows(AccessGrants grants, Member member) {
