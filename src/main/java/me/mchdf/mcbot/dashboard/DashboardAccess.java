@@ -28,11 +28,15 @@ import com.google.gson.JsonObject;
 
 import me.mchdf.mcbot.database.query.DashboardGrants;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.ISnowflake;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.User;
+import net.dv8tion.jda.api.entities.channel.concrete.Category;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.utils.concurrent.Task;
@@ -58,6 +62,44 @@ final class DashboardAccess {
     private static final Duration MEMBER_CACHE = Duration.ofSeconds(10);
     private static final int MAX_CACHED_MEMBERS = 1000;
 
+    /** 새로 고른 채널이 없거나 볼 수 없을 때의 문구. 어느 쪽인지 알 수 없도록 하나로 씁니다. */
+    static final String HIDDEN_CHANNEL = "볼 수 없는 채널은 고를 수 없어요. 새로 고친 뒤 다시 골라 주세요.";
+
+    /**
+     * 설정을 바꿀 수 있는 것이 확인된 접속자.
+     *
+     * @param member 서버의 소유자면 null
+     */
+    record Viewer(Guild guild, @Nullable Member member) {
+
+        /** 이 사용자가 Discord에서 볼 수 있는 채널인지. 카테고리는 안의 채널이 하나라도 보이면 보입니다. */
+        boolean canSee(GuildChannel channel) {
+            if (member == null || member.hasPermission(channel, Permission.VIEW_CHANNEL)) {
+                return true;
+            }
+            // JDA는 음성 채널에 "연결" 권한이 없으면 볼 수도 없는 것으로 계산하지만, Discord에서는 목록에 보인다.
+            // (멤버 수 채널은 보통 연결을 막아 둠) 소유자 · 관리자는 위에서 끝났으므로 부여된 권한만 보면 된다.
+            if (channel.getType().isAudio() && member.getPermissionsExplicit(channel).contains(Permission.VIEW_CHANNEL)) {
+                return true;
+            }
+            return channel instanceof Category category && category.getChannels().stream().anyMatch(this::canSee);
+        }
+
+        /** 새로 고를 수 있는 채널인지. 화면에 내려 주지 않는 스레드는 고를 수 없습니다. */
+        boolean canPick(long channelId) {
+            GuildChannel channel = guild.getGuildChannelById(channelId);
+            return channel != null && !channel.getType().isThread() && canSee(channel);
+        }
+
+        /** 오류 문구에 쓸 채널 이름. 볼 수 없는 채널이면 이름을 감춥니다. */
+        String nameOf(GuildChannel channel) {
+            if (!canSee(channel)) {
+                return "볼 수 없는 채널";
+            }
+            return (channel instanceof TextChannel ? "#" : "") + channel.getName() + " 채널";
+        }
+    }
+
     private record MemberKey(long guildId, long userId) {
     }
 
@@ -75,9 +117,14 @@ final class DashboardAccess {
 
     /** 봇이 들어가 있고 이 사용자가 설정을 바꿀 수 있는 길드 */
     Guild managed(long guildId, long userId) throws ApiException {
+        return viewer(guildId, userId).guild();
+    }
+
+    /** {@link #managed}와 같은 확인을 하고, 볼 수 있는 채널을 가릴 수 있도록 멤버까지 돌려줍니다. */
+    Viewer viewer(long guildId, long userId) throws ApiException {
         Guild guild = guild(guildId);
         if (isOwner(guild, userId)) {
-            return guild;
+            return new Viewer(guild, null);
         }
         AccessGrants grants = grants(guild);
         // 허락한 사람이 없으면 Discord에 물어볼 필요도 없음
@@ -88,7 +135,7 @@ final class DashboardAccess {
         if (member.isEmpty() || !allows(grants, member.get())) {
             throw noAccess();
         }
-        return guild;
+        return new Viewer(guild, member.get());
     }
 
     /** 이 사용자가 소유한 길드 */
@@ -238,7 +285,7 @@ final class DashboardAccess {
     }
 
     /** 모두가 갖는 @everyone과, 봇 · 부스트처럼 Discord가 자동으로 붙이는 역할은 고를 수 없습니다. */
-    private static boolean isSelectable(Role role) {
+    static boolean isSelectable(Role role) {
         return !role.isPublicRole() && !role.isManaged();
     }
 
@@ -251,12 +298,7 @@ final class DashboardAccess {
             if (!isSelectable(role)) {
                 continue;
             }
-            JsonObject item = new JsonObject();
-            item.addProperty("id", role.getId());
-            item.addProperty("name", role.getName());
-            Integer color = role.getColors().getPrimaryRaw() == Role.DEFAULT_COLOR_RAW ? null : role.getColors().getPrimaryRaw();
-            item.addProperty("color", color == null ? null : String.format("#%06X", color & 0xFFFFFF));
-            roles.add(item);
+            roles.add(roleJson(role));
             // 삭제된 역할은 화면에 보내지 않아, 다음에 저장할 때 정리된다.
             if (grants.roleIds().contains(role.getIdLong())) {
                 roleIds.add(role.getId());
@@ -291,6 +333,15 @@ final class DashboardAccess {
         json.add("users", users);
         json.addProperty("maxRoles", MAX_ROLES);
         json.addProperty("maxUsers", MAX_USERS);
+        return json;
+    }
+
+    static JsonObject roleJson(Role role) {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", role.getId());
+        json.addProperty("name", role.getName());
+        int color = role.getColors().getPrimaryRaw();
+        json.addProperty("color", color == Role.DEFAULT_COLOR_RAW ? null : String.format("#%06X", color & 0xFFFFFF));
         return json;
     }
 

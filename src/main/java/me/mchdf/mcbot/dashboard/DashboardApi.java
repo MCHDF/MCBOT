@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -38,10 +39,14 @@ import com.sun.net.httpserver.HttpServer;
  * <pre>
  * GET /api/meta                           봇 이름 · 초대 주소
  * GET /api/users/{userId}/guilds          소유했거나 접근을 허락받은 길드 목록
- * GET /api/guilds/{guildId}               개요 · 채널 · 설정
+ * GET /api/guilds/{guildId}               개요 · 볼 수 있는 채널 · 설정
  * PUT /api/guilds/{guildId}/log           로그 설정 저장
  * PUT /api/guilds/{guildId}/count-channel 멤버 카운트 채널 저장
  * PUT /api/guilds/{guildId}/info-others   /info 타인 조회 저장
+ * GET /api/guilds/{guildId}/ticket        티켓 설정 · 올려 둔 안내문 · 고를 수 있는 역할
+ * PUT /api/guilds/{guildId}/ticket        티켓 설정 저장
+ * POST /api/guilds/{guildId}/ticket/panel 티켓 안내문을 채널에 올림
+ * POST /api/guilds/{guildId}/roles        권한이 없는 새 역할 만들기
  * GET /api/guilds/{guildId}/access        대시보드 접근을 허락한 역할 · 유저 (소유자만)
  * PUT /api/guilds/{guildId}/access        접근 권한 저장 (소유자만)
  * GET /api/guilds/{guildId}/members       멤버 검색 ?q= (소유자만)
@@ -65,9 +70,13 @@ public final class DashboardApi {
     private static final Pattern GUILD = Pattern.compile("/api/guilds/([0-9]{1,20})");
     private static final Pattern GUILD_ACCESS = Pattern.compile("/api/guilds/([0-9]{1,20})/access");
     private static final Pattern GUILD_MEMBERS = Pattern.compile("/api/guilds/([0-9]{1,20})/members");
+    private static final Pattern GUILD_TICKET = Pattern.compile("/api/guilds/([0-9]{1,20})/ticket");
+    private static final Pattern GUILD_TICKET_PANEL = Pattern.compile("/api/guilds/([0-9]{1,20})/ticket/panel");
+    private static final Pattern GUILD_ROLES = Pattern.compile("/api/guilds/([0-9]{1,20})/roles");
     private static final Pattern GUILD_SETTING = Pattern.compile("/api/guilds/([0-9]{1,20})/(log|count-channel|info-others)");
 
-    private static final Gson GSON = new Gson();
+    /** 웹은 값이 없는 것을 null로 구분하므로, 기본 설정처럼 null인 항목을 빼지 않고 그대로 보냄 */
+    private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
     /** 응답 본문. 카드 미리보기(PNG)를 빼면 모두 JSON */
     private record Reply(String contentType, byte[] bytes) {
@@ -207,6 +216,28 @@ public final class DashboardApi {
             requireMethod(method, "GET");
             return Reply.json(backend.searchMembers(parseId(matcher.group(1)), userId(exchange),
                     query(exchange.getRequestURI().getRawQuery()).get("q")));
+        }
+
+        matcher = GUILD_TICKET.matcher(path);
+        if (matcher.matches()) {
+            long guildId = parseId(matcher.group(1));
+            return switch (method) {
+                case "GET" -> Reply.json(backend.ticket(guildId, userId(exchange)));
+                case "PUT" -> Reply.json(backend.updateTicket(guildId, userId(exchange), readBody(exchange)));
+                default -> throw new ApiException(405, "method_not_allowed", "지원하지 않는 요청 방식이에요.");
+            };
+        }
+
+        matcher = GUILD_TICKET_PANEL.matcher(path);
+        if (matcher.matches()) {
+            requireMethod(method, "POST");
+            return Reply.json(backend.postTicketPanel(parseId(matcher.group(1)), userId(exchange), readBody(exchange)));
+        }
+
+        matcher = GUILD_ROLES.matcher(path);
+        if (matcher.matches()) {
+            requireMethod(method, "POST");
+            return Reply.json(backend.createRole(parseId(matcher.group(1)), userId(exchange), readBody(exchange)));
         }
 
         matcher = GUILD_SETTING.matcher(path);
