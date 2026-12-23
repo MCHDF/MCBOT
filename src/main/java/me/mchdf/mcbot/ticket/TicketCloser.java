@@ -22,10 +22,7 @@ final class TicketCloser {
 
     static void close(ButtonInteractionEvent event) {
         Member member = event.getMember();
-        if (member == null || event.getChannelType() != ChannelType.TEXT) {
-            return;
-        }
-        if (!member.hasPermission(Permission.MODERATE_MEMBERS)) {
+        if (member == null || event.getChannelType() != ChannelType.TEXT || !member.hasPermission(Permission.MODERATE_MEMBERS)) {
             event.reply("사용할 수 없습니다.").setEphemeral(true).queue();
             return;
         }
@@ -64,7 +61,11 @@ final class TicketCloser {
             LOGGER.warn("티켓 기록 스레드가 없어 종료 문구를 남기지 못함: {}", threadId);
             return;
         }
-        TicketThreads.send(thread, closeMessage(member.getNickname(), member.getUser().getName()));
+        try {
+            TicketThreads.send(thread, closeMessage(member.getNickname(), member.getUser().getName()));
+        } catch (RuntimeException e) {
+            LOGGER.error("티켓 종료 문구를 남기지 못함: {}", threadId, e);
+        }
         thread.getManager().setArchived(true)
                 .timeout(TicketThreads.REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
     }
