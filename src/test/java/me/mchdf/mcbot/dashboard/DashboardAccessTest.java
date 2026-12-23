@@ -51,6 +51,17 @@ class DashboardAccessTest {
         assertEquals(422, assertThrows(ApiException.class, () -> read("{\"roleIds\":[\"1\",\"2\",\"3\"]}", 2)).status);
     }
 
+    @Test
+    void onlyNumbersInRangeAreSearchedAsIds() {
+        for (String id : List.of("46878193118255513", "468781931182555136", "1207669199913226271", "8999999999999999999")) {
+            assertTrue(DashboardAccess.isUserId(id), id);
+            Long.parseLong(id);
+        }
+        for (String name : List.of("9999999999999999999", "1234", "별빛", "46878193118255513a", "12345678901234567890")) {
+            assertFalse(DashboardAccess.isUserId(name), name);
+        }
+    }
+
     private static Set<Long> read(String json, int max) throws ApiException {
         JsonObject body = JsonParser.parseString(json).getAsJsonObject();
         return DashboardAccess.readIds(body, "roleIds", max, "역할");

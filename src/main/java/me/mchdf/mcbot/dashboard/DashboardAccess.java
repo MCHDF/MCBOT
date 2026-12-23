@@ -196,7 +196,7 @@ final class DashboardAccess {
             throw ApiException.badRequest("검색어는 1~" + MAX_QUERY_LENGTH + "자로 입력해 주세요.");
         }
         Map<Long, Member> found = new LinkedHashMap<>();
-        if (text.matches("[0-9]{17,19}")) {
+        if (isUserId(text)) {
             await(member(guild, Long.parseLong(text))).ifPresent(member -> found.put(member.getIdLong(), member));
         }
         if (found.isEmpty()) {
@@ -210,6 +210,11 @@ final class DashboardAccess {
                 .limit(SEARCH_LIMIT)
                 .forEach(member -> result.add(userJson(member.getUser(), member.getEffectiveName(), member.getEffectiveAvatarUrl(), true)));
         return result;
+    }
+
+    /** Discord ID로 볼 수 있는 숫자인지. long 범위를 넘는 19자리 숫자는 이름으로 찾습니다. */
+    static boolean isUserId(String text) {
+        return text.matches("[0-9]{17,18}|[1-8][0-9]{18}");
     }
 
     /** ID 목록을 읽습니다. 같은 ID는 하나로 칩니다. */
