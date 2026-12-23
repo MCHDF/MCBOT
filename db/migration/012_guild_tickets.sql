@@ -124,8 +124,10 @@ ALTER TABLE ticket_channel
     ADD KEY idx_ticket_channel_member (guild_id, member_id);
 
 -- 지금까지는 티켓을 이 서버에서만 만들 수 있었음
+-- (ticket_channel의 콜레이션이 새 테이블과 다르면 비교에서 오류(1267)가 나므로 맞춰서 비교)
 UPDATE ticket_channel t
-    LEFT JOIN guild_ticket_buttons b ON b.guild_id = 534586842079821824 AND b.legacy_type = t.type
+    LEFT JOIN guild_ticket_buttons b ON b.guild_id = 534586842079821824
+        AND b.legacy_type = CONVERT(t.type USING utf8mb4) COLLATE utf8mb4_unicode_ci
 SET t.guild_id       = 534586842079821824,
     t.button_id      = b.id,
     t.log_channel_id = 934571351749054494

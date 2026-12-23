@@ -249,7 +249,21 @@ public final class TicketConfigs {
         }
     }
 
-    private static @Nullable Long nullableLong(ResultSet rs, String column) throws SQLException {
+    /** 봇이 길드에서 나갈 때 설정을 지웁니다. */
+    public static void removeGuild(long guildId) {
+        try (Connection connection = SQLDataSource.getConnection()) {
+            for (String table : List.of("guild_ticket_roles", "guild_ticket_buttons", "guild_ticket_settings")) {
+                try (PreparedStatement delete = connection.prepareStatement("DELETE FROM " + table + " WHERE guild_id = ?")) {
+                    delete.setLong(1, guildId);
+                    delete.executeUpdate();
+                }
+            }
+        } catch (SQLException e) {
+            LOGGER.error("티켓 설정 삭제 실패 (guild {})", guildId, e);
+        }
+    }
+
+    static @Nullable Long nullableLong(ResultSet rs, String column) throws SQLException {
         long value = rs.getLong(column);
         return rs.wasNull() ? null : value;
     }

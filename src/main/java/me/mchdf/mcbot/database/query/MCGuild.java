@@ -206,5 +206,6 @@ public class MCGuild {
         }
         LogConfigs.removeGuild(guild.getIdLong());
         DashboardGrants.removeGuild(guild.getIdLong());
+        TicketConfigs.removeGuild(guild.getIdLong());
     }
 }
