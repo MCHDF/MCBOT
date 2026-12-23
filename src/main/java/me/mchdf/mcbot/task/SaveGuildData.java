@@ -12,9 +12,11 @@ import org.slf4j.LoggerFactory;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 public class SaveGuildData {
 
@@ -29,12 +31,19 @@ public class SaveGuildData {
             public void run() {
                 try {
                     GuildDataManager guildManager = GuildDataManager.getData();
-                    guildManager.getGuildList().forEach(id -> {
+                    forEachGuild(guildManager.getGuildList(), id -> {
                         GuildData data = guildManager.fromGuild(id);
-                        Guild guild = guildManager.getGuild(id);
+                        // 목록을 읽은 뒤에 봇이 나간 길드
+                        if (data == null) {
+                            return;
+                        }
                         saveConfigPerGuild(data);
-                        saveGuildData(guild);
                         saveCountConfig(data);
+                        // 봇이 꺼진 사이에 나갔거나 Discord 장애로 잠시 사라진 길드는 이름 · 소유자 · 멤버 수를 알 수 없다.
+                        Guild guild = guildManager.getGuild(id);
+                        if (guild != null) {
+                            saveGuildData(guild);
+                        }
                     });
                     LOGGER.debug("Guild Config Data Backup has done.");
                 } catch (Exception e) {
@@ -51,6 +60,17 @@ public class SaveGuildData {
                 int saved = saveOnShutdown();
                 System.out.println("종료 전 길드 데이터 저장: " + saved + "개");
             }, "save-guild-data-on-shutdown"));
+        }
+    }
+
+    /** 한 길드에서 실패해도 나머지 길드는 계속 저장한다. */
+    static void forEachGuild(List<String> guildIds, Consumer<String> save) {
+        for (String id : guildIds) {
+            try {
+                save.accept(id);
+            } catch (RuntimeException e) {
+                LOGGER.error("길드 데이터 저장 실패 (guild {})", id, e);
+            }
         }
     }
 

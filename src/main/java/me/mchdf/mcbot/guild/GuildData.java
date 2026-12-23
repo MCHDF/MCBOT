@@ -9,6 +9,7 @@ import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.log.LogConfig;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -178,14 +179,24 @@ public class GuildData {
         return title + " " + memberCount;
     }
 
-    /** 카운트 채널 이름을 현재 멤버 수로 갱신 (채널이 없으면 무시) */
+    /** 카운트 채널 이름을 현재 멤버 수로 갱신 (채널이 없으면 무시). 시작할 때도 모든 길드에서 부르므로 실패해도 예외를 던지지 않는다. */
     public void updateCountChannelName(int memberCount) {
         VoiceChannel channel = getCountChannel();
         if (channel == null) {
             return;
         }
-        channel.getManager().setName(getCountChannelName(memberCount)).queue(null,
-                error -> LOGGER.warn("카운트 채널 이름 변경 실패 (guild {}, channel {})", guildId, channel.getId(), error));
+        rename(channel, getCountChannelName(memberCount));
+    }
+
+    void rename(VoiceChannel channel, String name) {
+        try {
+            channel.getManager().setName(name).queue(null,
+                    error -> LOGGER.warn("카운트 채널 이름 변경 실패 (guild {}, channel {})", guildId, channel.getId(), error));
+        } catch (InsufficientPermissionException e) {
+            // JDA는 봇에게 권한이 없으면 요청을 보내기 전에 바로 던진다.
+            LOGGER.warn("봇 권한이 모자라 카운트 채널 이름을 바꾸지 못함 (guild {}, channel {}, permission {})",
+                    guildId, channel.getId(), e.getPermission());
+        }
     }
 
     public void setAllowCollectMessage() {
