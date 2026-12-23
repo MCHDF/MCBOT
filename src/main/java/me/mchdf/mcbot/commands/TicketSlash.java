@@ -2,6 +2,7 @@ package me.mchdf.mcbot.commands;
 
 import java.awt.Color;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -13,21 +14,32 @@ import net.dv8tion.jda.api.components.buttons.Button;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import me.mchdf.mcbot.ticket.SkinSupport;
+import me.mchdf.mcbot.database.query.TicketConfigs;
+import me.mchdf.mcbot.ticket.TicketAccess;
+import me.mchdf.mcbot.ticket.TicketButton;
+import me.mchdf.mcbot.ticket.TicketConfig;
 import me.mchdf.mcbot.ticket.TicketManagement;
-import me.mchdf.mcbot.utils.TicketType;
+import me.mchdf.mcbot.ticket.TicketPanels;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 
+/** 티켓 명령어와 안내문의 버튼. 설정을 확인하고 한 번 더 물어본 뒤 {@link TicketManagement}로 티켓을 만든다. */
 public class TicketSlash extends ListenerAdapter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketSlash.class);
+    private static final String CANCEL_ID = "btn:ticket_create_no";
 
-    /** 생성이 진행 중인 (유저, 티켓 종류) */
+    /** 생성이 진행 중인 (길드, 유저, 버튼) */
     private static final Set<String> IN_PROGRESS = ConcurrentHashMap.newKeySet();
 
     /**
@@ -39,68 +51,31 @@ public class TicketSlash extends ListenerAdapter {
         thread.setDaemon(true);
         return thread;
     });
-    
+
+    /** 설정을 읽고 안내하는 일은 티켓 생성을 기다리지 않도록 따로 돌린다. */
+    private static final ExecutorService LOOKUP_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
-        if (!event.getName().equals("ticket")) {
+        Guild guild = event.getGuild();
+        Member member = event.getMember();
+        if (guild == null || member == null) {
             return;
         }
-
-        if(!event.getMember().getRoles().contains(event.getGuild().getRoleById("702154112808124440"))) {
-            event.reply("인증되지 않았거나, 인증이 해제되어 있습니다. (사용 불가)").setEphemeral(true).queue();
-            LOGGER.info("인증이 되어있지 않거나, 해제된 유저가 티켓 사용을 시도함 (사용 불가)");
-            return;
-        }
-
-        String type = event.getOption("type").getAsString();
-
-        EmbedBuilder checker = new EmbedBuilder()
-            .setTitle("티켓 사용 확인")
-            .setDescription("정말 티켓을 생성하시겠습니까?")
-            .setColor(Color.YELLOW)
-            .setTimestamp(Instant.now());
-        Button ticketNo = Button.danger("btn:ticket_create_no", "아니오").withEmoji(Emoji.fromUnicode("❎"));
-
-        switch (type) {
-            case "slash:type:ticket:normal" -> {
-                checker.addField("[ 생성할 티켓 ]", "일반 문의", true);
-                event.replyEmbeds(checker.build()).addComponents(
-                        ActionRow.of(
-                                Button.success("btn:normal_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                                ticketNo
-                        )
-                ).setEphemeral(true).queue();
-            }
-            case "slash:type:ticket:hansei" -> {
-                checker.addField("[ 생성할 티켓 ]", "이용 정지 소명", true);
-                event.replyEmbeds(checker.build()).addComponents(
-                    ActionRow.of(
-                        Button.success("btn:hansei_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                        ticketNo
-                    )
-                ).setEphemeral(true).queue();
-            }
-            case "slash:type:ticket:chat" -> {
-                checker.addField("[ 생성할 티켓 ]", "채팅 정지 문의", true);
-                event.replyEmbeds(checker.build()).addComponents(
-                        ActionRow.of(
-                                Button.success("btn:chat_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                                ticketNo
-                        )
-                ).setEphemeral(true).queue();
-            }
-            case "slash:type:ticket:serve" -> {
-                if (!SkinSupport.isAvailableIn(event.getGuild().getId())) {
-                    event.reply(SkinSupport.UNAVAILABLE).setEphemeral(true).queue();
+        switch (event.getName()) {
+            case "ticket" -> lookup(event, () -> showButtons(event, guild, member));
+            case "ticket-start" -> {
+                // 명령어의 기본 권한은 서버의 연동 설정에서 풀 수 있으므로 여기서도 확인한다 (관리자는 모든 권한을 가진 것으로 계산된다)
+                if (!member.hasPermission(Permission.MANAGE_SERVER)) {
+                    event.reply("티켓 안내문을 올리려면 서버 관리 권한이 필요합니다.").setEphemeral(true).queue();
                     return;
                 }
-                checker.addField("[ 생성할 티켓 ]", "스킨 지원 문의", true);
-                event.replyEmbeds(checker.build()).addComponents(
-                        ActionRow.of(
-                                Button.success("btn:serve_ticket_yes", "네").withEmoji(Emoji.fromUnicode("✅")),
-                                ticketNo
-                        )
-                ).setEphemeral(true).queue();
+                if (event.getChannelType() != ChannelType.TEXT) {
+                    event.reply("티켓 안내문은 일반 텍스트 채널에만 올릴 수 있습니다.").setEphemeral(true).queue();
+                    return;
+                }
+                TextChannel channel = event.getChannel().asTextChannel();
+                lookup(event, () -> postPanel(event, channel));
             }
             default -> {
             }
@@ -109,26 +84,9 @@ public class TicketSlash extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
-        switch (event.getComponentId()) {
-            case "btn:normal_ticket_yes":
-                createTicket(event, TicketType.SUPPORT);
-                break;
-            case "btn:hansei_ticket_yes":
-                createTicket(event, TicketType.HANSEI);
-                break;
-            case "btn:chat_ticket_yes":
-                createTicket(event, TicketType.GAME_CHAT);
-                break;
-            case "btn:serve_ticket_yes":
-                // 확인 창을 띄워 둔 사이에 설정이 바뀌었을 수 있다.
-                if (event.getGuild() == null || !SkinSupport.isAvailableIn(event.getGuild().getId())) {
-                    event.reply(SkinSupport.UNAVAILABLE).setEphemeral(true).queue();
-                    break;
-                }
-                createTicket(event, TicketType.SERVE);
-                break;
-            case "btn:ticket_create_no":
-                event.editMessageEmbeds(
+        String componentId = event.getComponentId();
+        if (componentId.equals(CANCEL_ID)) {
+            event.editMessageEmbeds(
                     new EmbedBuilder()
                         .setTitle("취소됨")
                         .setColor(Color.RED)
@@ -136,26 +94,118 @@ public class TicketSlash extends ListenerAdapter {
                         .setDescription("작업이 취소되었습니다.")
                     .build()
                     ).setComponents().queue();
-                break;
-            default:
-                break;
+            return;
         }
+        Guild guild = event.getGuild();
+        Member member = event.getMember();
+        if (guild == null || member == null) {
+            return;
+        }
+        if (TicketAccess.isOpenButton(componentId)) {
+            lookup(event, () -> askToCreate(event, guild, member));
+        } else if (componentId.startsWith(TicketAccess.CONFIRM_PREFIX)) {
+            createTicket(event, guild, member);
+        }
+    }
+
+    /** 나에게만 보이는 답을 예약한 뒤 이벤트 스레드 밖에서 처리한다. DB가 늦어도 3초 안에 응답해야 하는 제한에 걸리지 않는다. */
+    private static void lookup(IReplyCallback event, Runnable task) {
+        event.deferReply(true).queue();
+        LOOKUP_EXECUTOR.execute(() -> {
+            try {
+                task.run();
+            } catch (Exception e) {
+                LOGGER.error("티켓 요청 처리 실패", e);
+                answer(event, "요청을 처리하는 중에 문제가 발생했습니다. 잠시 후에 다시 시도해 주세요.");
+            }
+        });
+    }
+
+    /** 역할 이름을 보여 주는 안내도 있으므로 멘션은 울리지 않게 한다. */
+    private static void answer(IReplyCallback event, String text) {
+        event.getHook().editOriginal(text).setAllowedMentions(List.of()).queue(null,
+                error -> LOGGER.warn("티켓 안내를 보내지 못함", error));
+    }
+
+    private static void showButtons(SlashCommandInteractionEvent event, Guild guild, Member member) {
+        TicketConfig config = TicketConfigs.load(guild.getIdLong());
+        String denial = TicketAccess.denial(config, guild.getIdLong(), TicketAccess.roleIds(member));
+        if (denial != null) {
+            answer(event, denial);
+            return;
+        }
+        List<ActionRow> buttons = TicketPanels.buttons(config);
+        if (buttons.isEmpty()) {
+            answer(event, "이 서버에는 만들 수 있는 티켓이 없습니다.");
+            return;
+        }
+        event.getHook().editOriginal("어떤 티켓을 만들까요?").setComponents(buttons).queue(null, error -> {
+            LOGGER.error("티켓 버튼을 보여 주지 못함 (guild {})", guild.getId(), error);
+            answer(event, "티켓 버튼을 보여 주지 못했습니다. 서버 관리자에게 알려 주세요.");
+        });
+    }
+
+    private static void postPanel(SlashCommandInteractionEvent event, TextChannel channel) {
+        TicketConfig config = TicketConfigs.load(channel.getGuild().getIdLong());
+        if (config == null) {
+            answer(event, "티켓 설정을 읽지 못했습니다. 잠시 후에 다시 시도해 주세요.");
+            return;
+        }
+        // 한 번도 저장하지 않은 서버는 꺼져 있는 기본 설정을 받는다.
+        if (!config.enabled() || TicketPanels.buttons(config).isEmpty()) {
+            answer(event, "아직 티켓을 쓸 준비가 되지 않았습니다. 관리 홈페이지에서 티켓을 켜고 버튼을 만든 뒤 다시 시도해 주세요.");
+            return;
+        }
+        try {
+            TicketPanels.post(channel, config);
+            answer(event, "티켓 안내문 생성이 완료되었습니다.");
+        } catch (InsufficientPermissionException e) {
+            answer(event, missingPermission(e) + " 권한을 준 뒤 다시 시도해 주세요.");
+        } catch (RuntimeException e) {
+            LOGGER.error("티켓 안내문을 올리지 못함 (guild {}, channel {})", channel.getGuild().getId(), channel.getId(), e);
+            answer(event, "티켓 안내문을 올리지 못했습니다. 잠시 후에 다시 시도해 주세요.");
+        }
+    }
+
+    private static void askToCreate(ButtonInteractionEvent event, Guild guild, Member member) {
+        TicketConfig config = TicketConfigs.load(guild.getIdLong());
+        String denial = TicketAccess.denial(config, guild.getIdLong(), TicketAccess.roleIds(member));
+        if (denial != null) {
+            answer(event, denial);
+            return;
+        }
+        TicketButton button = TicketAccess.find(config, event.getComponentId());
+        if (button == null) {
+            answer(event, TicketAccess.missingButton(event.getComponentId()));
+            return;
+        }
+        event.getHook().editOriginalEmbeds(new EmbedBuilder()
+                        .setTitle("티켓 사용 확인")
+                        .setDescription("정말 티켓을 생성하시겠습니까?\n(**티켓 오픈 후 운영진을 호출하게되며, 운영진 이외에는 티켓을 닫을 수 없습니다. 신중히 이용해주세요.**)")
+                        .addField("[ 생성할 티켓 ]", button.label(), true)
+                        .setColor(Color.YELLOW)
+                        .setTimestamp(Instant.now())
+                        .build())
+                .setComponents(ActionRow.of(
+                        Button.success(TicketAccess.CONFIRM_PREFIX + button.id(), "네").withEmoji(Emoji.fromUnicode("✅")),
+                        Button.danger(CANCEL_ID, "아니오").withEmoji(Emoji.fromUnicode("❎"))))
+                .queue(null, error -> LOGGER.warn("티켓 확인 창을 보여 주지 못함", error));
     }
 
     /**
      * 스레드와 채널을 만드는 데 3초가 넘게 걸릴 수 있으므로, 먼저 버튼 응답을 예약한 뒤 결과로 확인 메시지를 바꾼다.
      */
-    private static void createTicket(ButtonInteractionEvent event, TicketType type) {
+    private static void createTicket(ButtonInteractionEvent event, Guild guild, Member member) {
         event.deferEdit().queue();
         // 확인 버튼을 연달아 누르면 두 번째 요청이 "생성 완료" 안내를 "이미 열린 티켓"으로 덮어쓰므로, 처리 중인 요청은 무시한다.
-        String key = event.getUser().getId() + ":" + type;
+        String key = guild.getId() + ":" + member.getId() + ":" + event.getComponentId();
         if (!IN_PROGRESS.add(key)) {
             return;
         }
         try {
             TICKET_EXECUTOR.execute(() -> {
                 try {
-                    createTicketNow(event, type);
+                    createTicketNow(event, guild, member);
                 } finally {
                     IN_PROGRESS.remove(key);
                 }
@@ -175,21 +225,40 @@ public class TicketSlash extends ListenerAdapter {
         return false;
     }
 
-    private static void createTicketNow(ButtonInteractionEvent event, TicketType type) {
+    private static String missingPermission(InsufficientPermissionException e) {
+        return "봇에 `" + e.getPermission().getName() + "` 권한이 없습니다.";
+    }
+
+    private static void createTicketNow(ButtonInteractionEvent event, Guild guild, Member member) {
         EmbedBuilder result = new EmbedBuilder().setTimestamp(Instant.now());
         try {
-            TextChannel existing = TicketManagement.create(event, type);
-            if (existing != null) {
-                result.setTitle("이미 열린 티켓이 있어요")
-                        .setDescription("이미 채널이 열려있어요! " + existing.getAsMention())
-                        .setColor(Color.YELLOW);
+            // 확인 창을 띄워 둔 사이에 설정이 바뀌었을 수 있으므로 처음부터 다시 확인한다.
+            TicketConfig config = TicketConfigs.load(guild.getIdLong());
+            String denial = TicketAccess.denial(config, guild.getIdLong(), TicketAccess.roleIds(member));
+            TicketButton button = denial == null ? TicketAccess.find(config, event.getComponentId()) : null;
+            if (button == null) {
+                result.setTitle("티켓을 만들 수 없어요")
+                        .setDescription(denial != null ? denial : TicketAccess.missingButton(event.getComponentId()))
+                        .setColor(Color.RED);
             } else {
-                result.setTitle("티켓 생성 완료")
-                        .setDescription("요청하신 티켓 생성이 완료되었습니다.")
-                        .setColor(Color.GREEN);
+                TextChannel existing = TicketManagement.create(guild, member, config, button);
+                if (existing != null) {
+                    result.setTitle("이미 열린 티켓이 있어요")
+                            .setDescription("이미 채널이 열려있어요! " + existing.getAsMention())
+                            .setColor(Color.YELLOW);
+                } else {
+                    result.setTitle("티켓 생성 완료")
+                            .setDescription("요청하신 티켓 생성이 완료되었습니다.")
+                            .setColor(Color.GREEN);
+                }
             }
+        } catch (InsufficientPermissionException e) {
+            LOGGER.warn("봇 권한이 모자라 티켓을 만들지 못함: guild={}, permission={}", guild.getId(), e.getPermission());
+            result.setTitle("티켓 생성 실패")
+                    .setDescription(missingPermission(e) + " 서버 관리자에게 알려 주세요.")
+                    .setColor(Color.RED);
         } catch (Exception e) {
-            LOGGER.error("티켓 생성 실패: user={}, type={}", event.getUser().getId(), type, e);
+            LOGGER.error("티켓 생성 실패: guild={}, user={}, button={}", guild.getId(), member.getId(), event.getComponentId(), e);
             String reason = isTimeout(e)
                     ? "Discord의 응답이 늦어져 티켓을 만들지 못했습니다."
                     : "티켓을 만드는 중에 문제가 발생했습니다.";

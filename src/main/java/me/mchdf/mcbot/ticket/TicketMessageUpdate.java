@@ -20,7 +20,8 @@ public class TicketMessageUpdate extends ListenerAdapter {
             return;
         }
         String channelId = event.getChannel().getId();
-        if (Ticket.getThreadIdByChannelId(channelId) == null) {
+        OpenTicket ticket = Ticket.find(channelId);
+        if (ticket == null || !ticket.isLogged()) {
             return;
         }
         List<String> parts = TicketTranscript.render(event.getMessage(), event.getMember());
@@ -29,13 +30,13 @@ public class TicketMessageUpdate extends ListenerAdapter {
     }
 
     private static void update(Message message, String channelId, List<String> parts) {
-        String threadId = Ticket.getThreadIdByChannelId(channelId);
+        OpenTicket ticket = Ticket.find(channelId);
         List<String> copies = Ticket.getThreadMessageIds(message.getId());
         // 티켓이 닫혔거나 옮긴 적 없는 메시지면 고칠 것이 없다.
-        if (threadId == null || copies.isEmpty()) {
+        if (ticket == null || copies.isEmpty()) {
             return;
         }
-        ThreadChannel thread = TicketThreads.open(message.getGuild(), threadId);
+        ThreadChannel thread = TicketThreads.open(message.getGuild(), ticket);
         if (thread == null) {
             return;
         }
@@ -47,7 +48,7 @@ public class TicketMessageUpdate extends ListenerAdapter {
                         .timeout(TicketThreads.REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS).complete();
             } else {
                 Message added = TicketThreads.send(thread, parts.get(i));
-                Ticket.cacheTicketMessage(channelId, threadId, message.getId(), added.getId());
+                Ticket.cacheTicketMessage(channelId, ticket.threadId(), message.getId(), added.getId());
             }
         }
         for (int i = parts.size(); i < copies.size(); i++) {

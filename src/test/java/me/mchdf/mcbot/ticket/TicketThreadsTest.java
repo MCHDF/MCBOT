@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.SelfMember;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.managers.channel.concrete.ThreadChannelManager;
@@ -20,13 +21,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TicketThreadsTest {
 
+    private static final long LOG_CHANNEL = 5;
+    private static final OpenTicket TICKET = new OpenTicket("10", LOG_CHANNEL, null);
+
+    /** 봇이 기록 채널에서 스레드 관리 권한을 갖고 있는지 */
+    private boolean canManageThreads = true;
     /** 스레드에 실제로 보낸 변경 요청 */
     private final List<String> changes = new ArrayList<>();
 
     @Test
     void activeThreadIsReturnedUntouched() {
         ThreadChannel thread = thread("10", false, false);
-        assertSame(thread, TicketThreads.open(guild(thread, List.of(), List.of()), "10"));
+        assertSame(thread, TicketThreads.open(guild(thread, List.of(), List.of()), TICKET));
         assertEquals(List.of(), changes);
     }
 
@@ -34,42 +40,68 @@ class TicketThreadsTest {
     void archivedThreadMissingFromCacheIsFoundAmongPublicThreads() {
         ThreadChannel thread = thread("10", true, false);
         Guild guild = guild(null, List.of(thread("9", true, false), thread), List.of());
-        assertSame(thread, TicketThreads.open(guild, "10"));
+        assertSame(thread, TicketThreads.open(guild, TICKET));
         assertEquals(List.of("setArchived=false", "complete"), changes);
     }
 
     @Test
     void archivedPrivateThreadIsFoundToo() {
         ThreadChannel thread = thread("10", true, false);
-        assertSame(thread, TicketThreads.open(guild(null, List.of(), List.of(thread)), "10"));
+        assertSame(thread, TicketThreads.open(guild(null, List.of(), List.of(thread)), TICKET));
+    }
+
+    @Test
+    void privateThreadsAreSkippedWithoutPermission() {
+        canManageThreads = false;
+        assertNull(TicketThreads.open(guild(null, List.of(), null), TICKET));
+    }
+
+    @Test
+    void ticketWithoutLogHasNoThread() {
+        Guild untouched = stub(Guild.class, (method, args) -> {
+            throw new UnsupportedOperationException(method);
+        });
+        assertNull(TicketThreads.open(untouched, new OpenTicket("", null, 1L)));
+    }
+
+    @Test
+    void archivedThreadIsSearchedInTheChannelStoredWithTheTicket() {
+        Guild guild = guild(null, List.of(thread("10", true, false)), List.of());
+        assertNull(TicketThreads.open(guild, new OpenTicket("10", LOG_CHANNEL + 1, null)));
+        assertNull(TicketThreads.open(guild, new OpenTicket("10", null, null)));
     }
 
     @Test
     void lockedThreadIsUnlocked() {
         ThreadChannel thread = thread("10", true, true);
-        TicketThreads.open(guild(thread, List.of(), List.of()), "10");
+        TicketThreads.open(guild(thread, List.of(), List.of()), TICKET);
         assertEquals(List.of("setArchived=false", "setLocked=false", "complete"), changes);
     }
 
     @Test
     void deletedThreadIsNull() {
-        assertNull(TicketThreads.open(guild(null, List.of(thread("9", true, false)), List.of()), "10"));
+        assertNull(TicketThreads.open(guild(null, List.of(thread("9", true, false)), List.of()), TICKET));
     }
 
     @Test
     void lookupFailureIsNotMistakenForDeletedThread() {
-        assertThrows(IllegalStateException.class, () -> TicketThreads.open(guild(null, null, List.of()), "10"));
+        assertThrows(IllegalStateException.class, () -> TicketThreads.open(guild(null, null, List.of()), TICKET));
     }
 
-    private static Guild guild(ThreadChannel cached, List<ThreadChannel> publicArchived, List<ThreadChannel> privateArchived) {
+    private Guild guild(ThreadChannel cached, List<ThreadChannel> publicArchived, List<ThreadChannel> privateArchived) {
         TextChannel parent = stub(TextChannel.class, (method, args) -> switch (method) {
             case "retrieveArchivedPublicThreadChannels" -> pages(publicArchived);
             case "retrieveArchivedPrivateThreadChannels" -> pages(privateArchived);
             default -> throw new UnsupportedOperationException(method);
         });
+        SelfMember self = stub(SelfMember.class, (method, args) -> switch (method) {
+            case "hasPermission" -> canManageThreads;
+            default -> throw new UnsupportedOperationException(method);
+        });
         return stub(Guild.class, (method, args) -> switch (method) {
             case "getThreadChannelById" -> cached;
-            case "getTextChannelById" -> parent;
+            case "getTextChannelById" -> args[0].equals(LOG_CHANNEL) ? parent : null;
+            case "getSelfMember" -> self;
             default -> throw new UnsupportedOperationException(method);
         });
     }

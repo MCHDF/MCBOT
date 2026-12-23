@@ -6,6 +6,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -27,8 +28,6 @@ public final class TicketThreads {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketThreads.class);
 
-    /** 기록용 스레드가 만들어지는 채널 */
-    static final String PARENT_CHANNEL_ID = "934571351749054494";
     /** 요청 하나가 전송되기를 기다리는 최대 시간. 한 요청이 밀리면 뒤의 작업도 모두 기다리므로 제한을 둔다. */
     static final long REQUEST_TIMEOUT_SECONDS = 30;
     /** 보관된 스레드 목록을 끝까지 뒤지는 데 쓰는 최대 시간 */
@@ -55,16 +54,19 @@ public final class TicketThreads {
     }
 
     /**
-     * 기록용 스레드를 찾아 쓸 수 있는 상태로 돌려준다. 보관되었거나 잠겨 있으면 푼다.
+     * 티켓의 기록용 스레드를 찾아 쓸 수 있는 상태로 돌려준다. 보관되었거나 잠겨 있으면 푼다.
      * JDA는 보관된 스레드를 캐시에서 빼므로, 캐시에 없으면 보관 목록에서 찾는다.
      * 응답을 기다리므로 {@link #submit} 안에서만 호출한다.
      *
-     * @return 스레드가 삭제되었으면 null
+     * @return 스레드가 삭제되었거나 기록하지 않는 티켓이면 null
      */
-    public static @Nullable ThreadChannel open(@NotNull Guild guild, @NotNull String threadId) {
-        ThreadChannel thread = guild.getThreadChannelById(threadId);
+    public static @Nullable ThreadChannel open(@NotNull Guild guild, @NotNull OpenTicket ticket) {
+        if (!ticket.isLogged()) {
+            return null;
+        }
+        ThreadChannel thread = guild.getThreadChannelById(ticket.threadId());
         if (thread == null) {
-            thread = findArchived(guild, threadId);
+            thread = findArchived(guild, ticket);
         }
         if (thread == null) {
             return null;
@@ -87,15 +89,19 @@ public final class TicketThreads {
                 .complete();
     }
 
-    private static @Nullable ThreadChannel findArchived(Guild guild, String threadId) {
-        TextChannel parent = guild.getTextChannelById(PARENT_CHANNEL_ID);
+    private static @Nullable ThreadChannel findArchived(Guild guild, OpenTicket ticket) {
+        String threadId = ticket.threadId();
+        TextChannel parent = ticket.logChannelId() == null ? null : guild.getTextChannelById(ticket.logChannelId());
         if (parent == null) {
-            LOGGER.warn("티켓 기록 채널({})이 없어 보관된 스레드를 찾을 수 없음", PARENT_CHANNEL_ID);
+            LOGGER.warn("티켓 기록 채널({})이 없어 보관된 스레드를 찾을 수 없음", ticket.logChannelId());
             return null;
         }
-        // 스레드는 공개로 만든다. 비공개 목록은 예전에 비공개로 만들어진 스레드가 있을 때를 위한 것이다.
+        // 스레드는 공개로 만든다. 비공개 목록은 예전에 비공개로 만들어진 스레드가 있을 때를 위한 것으로, 스레드 관리 권한이 있어야 볼 수 있다.
         ThreadChannel found = find(parent.retrieveArchivedPublicThreadChannels(), threadId);
-        return found != null ? found : find(parent.retrieveArchivedPrivateThreadChannels(), threadId);
+        if (found != null || !guild.getSelfMember().hasPermission(parent, Permission.MANAGE_THREADS)) {
+            return found;
+        }
+        return find(parent.retrieveArchivedPrivateThreadChannels(), threadId);
     }
 
     private static @Nullable ThreadChannel find(ThreadChannelPaginationAction archived, String threadId) {

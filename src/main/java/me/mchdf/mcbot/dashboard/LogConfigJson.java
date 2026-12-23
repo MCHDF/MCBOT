@@ -138,7 +138,7 @@ public final class LogConfigJson {
         throw ApiException.badRequest(name + "의 ID 형식이 잘못됐어요.");
     }
 
-    private static boolean readBoolean(JsonObject json, String name, String owner) throws ApiException {
+    static boolean readBoolean(JsonObject json, String name, String owner) throws ApiException {
         JsonElement element = json.get(name);
         if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
             throw ApiException.badRequest(owner + "." + name + "는 true 또는 false여야 해요.");
@@ -146,7 +146,7 @@ public final class LogConfigJson {
         return element.getAsBoolean();
     }
 
-    private static JsonArray readArray(JsonObject json, String name, String owner) throws ApiException {
+    static JsonArray readArray(JsonObject json, String name, String owner) throws ApiException {
         JsonElement element = json.get(name);
         if (element == null || !element.isJsonArray()) {
             throw ApiException.badRequest(owner + "." + name + "는 배열이어야 해요.");
@@ -154,7 +154,7 @@ public final class LogConfigJson {
         return element.getAsJsonArray();
     }
 
-    private static boolean isString(JsonElement element) {
+    static boolean isString(JsonElement element) {
         return element.isJsonPrimitive() && element.getAsJsonPrimitive().isString();
     }
 }

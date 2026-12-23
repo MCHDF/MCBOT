@@ -31,6 +31,18 @@ public interface DashboardBackend {
     /** /info 타인 조회 허용 여부를 저장하고 바뀐 설정을 돌려줍니다. */
     JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) throws ApiException;
 
+    /** 티켓 설정 · 올려 둔 안내문 · 고를 수 있는 역할 */
+    JsonObject ticket(long guildId, long userId) throws ApiException;
+
+    /** 티켓 설정을 저장하고 올려 둔 안내문을 고친 뒤, 바뀐 값을 돌려줍니다. */
+    JsonObject updateTicket(long guildId, long userId, JsonObject body) throws ApiException;
+
+    /** 저장된 설정으로 티켓 안내문을 채널에 올립니다. 전에 올린 안내문은 지웁니다. */
+    JsonObject postTicketPanel(long guildId, long userId, JsonObject body) throws ApiException;
+
+    /** 아무 권한도 없는 새 역할을 만들어 돌려줍니다. */
+    JsonObject createRole(long guildId, long userId, JsonObject body) throws ApiException;
+
     /** 대시보드 접근을 허락한 역할 · 유저와 고를 수 있는 역할 (소유자만) */
     JsonObject access(long guildId, long userId) throws ApiException;
 

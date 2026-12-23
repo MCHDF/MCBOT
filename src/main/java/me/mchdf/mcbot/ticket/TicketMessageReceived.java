@@ -27,7 +27,8 @@ public class TicketMessageReceived extends ListenerAdapter {
             return;
         }
         String channelId = event.getChannel().getId();
-        if (Ticket.getThreadIdByChannelId(channelId) == null) {
+        OpenTicket ticket = Ticket.find(channelId);
+        if (ticket == null || !ticket.isLogged()) {
             return;
         }
         List<String> parts = TicketTranscript.render(event.getMessage(), event.getMember());
@@ -37,21 +38,21 @@ public class TicketMessageReceived extends ListenerAdapter {
 
     private static void copy(Message message, String channelId, List<String> parts) {
         // 차례를 기다리는 동안 티켓이 닫혔다면, 옮기면서 보관된 스레드를 다시 열지 않도록 그만둔다.
-        String threadId = Ticket.getThreadIdByChannelId(channelId);
-        if (threadId == null) {
+        OpenTicket ticket = Ticket.find(channelId);
+        if (ticket == null) {
             LOGGER.info("티켓이 닫혀 메시지를 옮기지 않음: channel={}, message={}", channelId, message.getId());
             return;
         }
-        ThreadChannel thread = TicketThreads.open(message.getGuild(), threadId);
+        ThreadChannel thread = TicketThreads.open(message.getGuild(), ticket);
         if (thread == null) {
-            LOGGER.warn("티켓 기록 스레드가 없어 메시지를 옮기지 못함: thread={}, message={}", threadId, message.getId());
+            LOGGER.warn("티켓 기록 스레드가 없어 메시지를 옮기지 못함: thread={}, message={}", ticket.threadId(), message.getId());
             return;
         }
         // 글을 옮기지 못해도 첨부파일은 옮긴다.
         try {
             for (String part : parts) {
                 Message copied = TicketThreads.send(thread, part);
-                Ticket.cacheTicketMessage(channelId, threadId, message.getId(), copied.getId());
+                Ticket.cacheTicketMessage(channelId, ticket.threadId(), message.getId(), copied.getId());
             }
         } catch (RuntimeException e) {
             LOGGER.error("티켓 메시지를 옮기지 못함: message={}", message.getId(), e);

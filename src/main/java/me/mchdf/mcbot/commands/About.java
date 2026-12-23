@@ -66,7 +66,9 @@ public class About extends ListenerAdapter {
             Permission.MESSAGE_MANAGE,
             Permission.VIEW_AUDIT_LOGS,
             Permission.MANAGE_CHANNEL,
+            Permission.MANAGE_ROLES, // 티켓 채널의 권한 설정(MANAGE_PERMISSIONS와 같은 비트)과 대시보드의 역할 만들기
             Permission.MANAGE_THREADS,
+            Permission.CREATE_PUBLIC_THREADS,
             Permission.CREATE_PRIVATE_THREADS
     };
 

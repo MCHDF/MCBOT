@@ -4,9 +4,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +20,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import me.mchdf.mcbot.commands.About;
+import me.mchdf.mcbot.dashboard.DashboardAccess.Viewer;
 import me.mchdf.mcbot.database.SQLDataSource;
 import me.mchdf.mcbot.database.query.LogConfigs;
 import me.mchdf.mcbot.database.query.MCGuild;
@@ -49,13 +52,19 @@ public final class DashboardService implements DashboardBackend {
     /** DB 컬럼 길이를 넘으면 INSERT와 주기 저장이 실패하므로 /countch-manager와 같은 상한을 씀 */
     static final int MAX_COUNT_TITLE_LENGTH = GuildData.MAX_COUNT_CHANNEL_TITLE_LENGTH;
 
-    private static final Map<Permission, String> PERMISSION_NAMES = Map.of(
-            Permission.VIEW_CHANNEL, "채널 보기",
-            Permission.MESSAGE_SEND, "메시지 보내기",
-            Permission.MESSAGE_EMBED_LINKS, "링크 첨부",
-            Permission.MESSAGE_ATTACH_FILES, "파일 첨부",
-            Permission.MANAGE_CHANNEL, "채널 관리하기",
-            Permission.VOICE_CONNECT, "연결"
+    private static final Map<Permission, String> PERMISSION_NAMES = Map.ofEntries(
+            Map.entry(Permission.VIEW_CHANNEL, "채널 보기"),
+            Map.entry(Permission.MESSAGE_SEND, "메시지 보내기"),
+            Map.entry(Permission.MESSAGE_EMBED_LINKS, "링크 첨부"),
+            Map.entry(Permission.MESSAGE_ATTACH_FILES, "파일 첨부"),
+            Map.entry(Permission.MESSAGE_HISTORY, "메시지 기록 보기"),
+            Map.entry(Permission.MESSAGE_SEND_IN_THREADS, "스레드에서 메시지 보내기"),
+            Map.entry(Permission.CREATE_PUBLIC_THREADS, "공개 스레드 만들기"),
+            Map.entry(Permission.MANAGE_THREADS, "스레드 관리하기"),
+            Map.entry(Permission.MANAGE_CHANNEL, "채널 관리하기"),
+            Map.entry(Permission.MANAGE_PERMISSIONS, "권한 관리하기"),
+            Map.entry(Permission.MANAGE_ROLES, "역할 관리하기"),
+            Map.entry(Permission.VOICE_CONNECT, "연결")
     );
     /** 멤버 카운트 채널의 이름을 바꾸려면 필요한 권한 */
     private static final List<Permission> COUNT_CHANNEL_PERMISSIONS =
@@ -64,11 +73,13 @@ public final class DashboardService implements DashboardBackend {
     private final JDA jda;
     private final UserCardService cards;
     private final DashboardAccess access;
+    private final TicketSettingsService tickets;
 
     public DashboardService(JDA jda) {
         this.jda = jda;
         this.cards = new UserCardService(jda);
         this.access = new DashboardAccess(jda);
+        this.tickets = new TicketSettingsService(jda, access);
     }
 
     // ------------------------------------------------------------------ 조회
@@ -103,17 +114,22 @@ public final class DashboardService implements DashboardBackend {
 
     @Override
     public JsonObject guild(long guildId, long userId) throws ApiException {
-        Guild guild = access.managed(guildId, userId);
+        Viewer viewer = access.viewer(guildId, userId);
+        Guild guild = viewer.guild();
         GuildData data = data(guild);
 
         JsonObject json = new JsonObject();
+        // 이 봇이 지원하는 기능. 먼저 배포된 웹이 예전 봇에 없는 화면을 보여 주지 않도록 함
+        JsonArray features = new JsonArray();
+        features.add("ticket");
+        json.add("features", features);
         json.add("guild", overview(guild));
-        json.add("channels", channels(guild));
+        json.add("channels", channels(viewer));
         json.add("settings", settings(guild, data));
         json.add("logCategories", logCategories());
-        JsonObject viewer = new JsonObject();
-        viewer.addProperty("owner", DashboardAccess.isOwner(guild, userId));
-        json.add("viewer", viewer);
+        JsonObject viewerJson = new JsonObject();
+        viewerJson.addProperty("owner", DashboardAccess.isOwner(guild, userId));
+        json.add("viewer", viewerJson);
         return json;
     }
 
@@ -156,9 +172,14 @@ public final class DashboardService implements DashboardBackend {
         }
     }
 
-    private JsonArray channels(Guild guild) {
+    /** 접속한 사용자가 Discord에서 볼 수 있는 채널만 */
+    static JsonArray channels(Viewer viewer) {
+        Guild guild = viewer.guild();
         JsonArray channels = new JsonArray();
         for (GuildChannel channel : guild.getChannels()) {
+            if (!viewer.canSee(channel)) {
+                continue;
+            }
             JsonObject item = new JsonObject();
             item.addProperty("id", channel.getId());
             item.addProperty("name", channel.getName());
@@ -241,11 +262,13 @@ public final class DashboardService implements DashboardBackend {
 
     @Override
     public JsonObject updateLog(long guildId, long userId, JsonObject body) throws ApiException {
-        Guild guild = access.managed(guildId, userId);
+        Viewer viewer = access.viewer(guildId, userId);
+        Guild guild = viewer.guild();
         GuildData data = data(guild);
 
-        LogConfig config = LogConfigJson.fromJson(body, data.getLogConfig());
-        List<String> problems = validateLog(guild, config);
+        LogConfig before = data.getLogConfig();
+        LogConfig config = LogConfigJson.fromJson(body, before);
+        List<String> problems = validateLog(viewer, before, config);
         if (!problems.isEmpty()) {
             throw ApiException.invalid(problems);
         }
@@ -257,19 +280,34 @@ public final class DashboardService implements DashboardBackend {
         return settings(guild, data);
     }
 
-    /** 저장 전 확인. /log setup 패널의 확인과 같은 기준 */
-    private static List<String> validateLog(Guild guild, LogConfig config) {
+    /** 저장 전 확인. /log setup 패널의 확인과 같은 기준에, 새로 고른 채널을 볼 수 있는지까지 확인 */
+    static List<String> validateLog(Viewer viewer, LogConfig before, LogConfig config) {
+        Guild guild = viewer.guild();
+        Set<Long> hidden = channelIds(config);
+        hidden.removeAll(channelIds(before));
+        hidden.removeIf(viewer::canPick);
+
         List<String> problems = new ArrayList<>();
-        if (config.defaultChannelId() != null && guild.getTextChannelById(config.defaultChannelId()) == null) {
+        if (config.defaultChannelId() != null && hidden.contains(config.defaultChannelId())) {
+            problems.add("기본 로그 채널: " + DashboardAccess.HIDDEN_CHANNEL);
+        } else if (config.defaultChannelId() != null && guild.getTextChannelById(config.defaultChannelId()) == null) {
             problems.add("기본 로그 채널을 찾을 수 없어요. 다시 골라 주세요.");
         }
         for (LogCategory category : LogCategory.values()) {
             CategorySettings settings = config.get(category);
+            if (settings.channelId() != null && hidden.contains(settings.channelId())) {
+                problems.add(category.label + ": " + DashboardAccess.HIDDEN_CHANNEL);
+                continue;
+            }
             if (settings.channelId() != null && guild.getTextChannelById(settings.channelId()) == null) {
                 problems.add(category.label + ": 로그 채널을 찾을 수 없어요. 다시 골라 주세요.");
                 continue;
             }
             for (long excludedId : settings.excludedChannels()) {
+                if (hidden.contains(excludedId)) {
+                    problems.add(category.label + ": 제외 채널 중 " + DashboardAccess.HIDDEN_CHANNEL);
+                    break;
+                }
                 GuildChannel excluded = guild.getGuildChannelById(excludedId);
                 if (excluded == null || !category.exclusionChannelTypes().contains(excluded.getType())) {
                     problems.add(category.label + ": 제외 채널 중 고를 수 없는 채널이 있어요.");
@@ -288,22 +326,39 @@ public final class DashboardService implements DashboardBackend {
                 continue;
             }
             TextChannel channel = guild.getTextChannelById(channelId);
-            if (channel == null) {
+            if (channel == null || hidden.contains(channelId)) {
                 continue; // 위에서 이미 알림
             }
             List<Permission> missing = missingPermissions(guild, channel, category.requiredPermissions());
             if (!missing.isEmpty()) {
-                problems.add(category.label + ": 봇에게 #" + channel.getName() + " 채널의 " + names(missing) + " 권한이 없어요.");
+                problems.add(category.label + ": 봇에게 " + viewer.nameOf(channel) + "의 " + names(missing) + " 권한이 없어요.");
             }
         }
         return problems;
+    }
+
+    /** 설정에 들어 있는 모든 채널 */
+    private static Set<Long> channelIds(LogConfig config) {
+        Set<Long> ids = new HashSet<>();
+        if (config.defaultChannelId() != null) {
+            ids.add(config.defaultChannelId());
+        }
+        for (LogCategory category : LogCategory.values()) {
+            CategorySettings settings = config.get(category);
+            if (settings.channelId() != null) {
+                ids.add(settings.channelId());
+            }
+            ids.addAll(settings.excludedChannels());
+        }
+        return ids;
     }
 
     // ------------------------------------------------------------------ 멤버 카운트 채널
 
     @Override
     public JsonObject updateCountChannel(long guildId, long userId, JsonObject body) throws ApiException {
-        Guild guild = access.managed(guildId, userId);
+        Viewer viewer = access.viewer(guildId, userId);
+        Guild guild = viewer.guild();
         GuildData data = data(guild);
 
         if (!body.has("channelId")) {
@@ -325,6 +380,9 @@ public final class DashboardService implements DashboardBackend {
         }
 
         String title = readTitle(body.get("title"));
+        if (!Long.toUnsignedString(channelId).equals(data.getCountChannelID()) && !viewer.canPick(channelId)) {
+            throw ApiException.invalid(List.of(DashboardAccess.HIDDEN_CHANNEL));
+        }
         VoiceChannel channel = guild.getVoiceChannelById(channelId);
         if (channel == null) {
             throw ApiException.invalid(List.of("음성 채널을 찾을 수 없어요. 다시 골라 주세요."));
@@ -332,7 +390,7 @@ public final class DashboardService implements DashboardBackend {
         List<Permission> missing = missingPermissions(guild, channel, COUNT_CHANNEL_PERMISSIONS);
         if (!missing.isEmpty()) {
             throw ApiException.invalid(List.of(
-                    "봇에게 " + channel.getName() + " 채널의 " + names(missing) + " 권한이 없어서 채널 이름을 바꿀 수 없어요."));
+                    "봇에게 " + viewer.nameOf(channel) + "의 " + names(missing) + " 권한이 없어서 채널 이름을 바꿀 수 없어요."));
         }
 
         if (!data.hasCountChannel()) {
@@ -396,6 +454,28 @@ public final class DashboardService implements DashboardBackend {
         return settings(guild, data);
     }
 
+    // ------------------------------------------------------------------ 티켓
+
+    @Override
+    public JsonObject ticket(long guildId, long userId) throws ApiException {
+        return tickets.ticket(guildId, userId);
+    }
+
+    @Override
+    public JsonObject updateTicket(long guildId, long userId, JsonObject body) throws ApiException {
+        return tickets.update(guildId, userId, body);
+    }
+
+    @Override
+    public JsonObject postTicketPanel(long guildId, long userId, JsonObject body) throws ApiException {
+        return tickets.postPanel(guildId, userId, body);
+    }
+
+    @Override
+    public JsonObject createRole(long guildId, long userId, JsonObject body) throws ApiException {
+        return tickets.createRole(guildId, userId, body);
+    }
+
     // ------------------------------------------------------------------ 접근 권한
 
     @Override
@@ -440,7 +520,7 @@ public final class DashboardService implements DashboardBackend {
         return data;
     }
 
-    private static List<Permission> missingPermissions(Guild guild, GuildChannel channel, Iterable<Permission> needed) {
+    static List<Permission> missingPermissions(Guild guild, GuildChannel channel, Iterable<Permission> needed) {
         List<Permission> missing = new ArrayList<>();
         for (Permission permission : needed) {
             if (!guild.getSelfMember().hasPermission(channel, permission)) {
@@ -454,7 +534,7 @@ public final class DashboardService implements DashboardBackend {
         return Objects.requireNonNullElse(PERMISSION_NAMES.get(permission), permission.getName());
     }
 
-    private static String names(List<Permission> permissions) {
+    static String names(List<Permission> permissions) {
         return String.join(", ", permissions.stream().map(DashboardService::permissionName).toList());
     }
 }

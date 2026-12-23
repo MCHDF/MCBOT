@@ -1,7 +1,6 @@
 package me.mchdf.mcbot;
 
 import me.mchdf.mcbot.context.ContextMenuBot;
-import me.mchdf.mcbot.ticket.SkinSupport;
 import me.mchdf.mcbot.utils.Config;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
@@ -111,25 +110,18 @@ public class SlashCommandBot {
                                 .addChoice("카드", "xp_card")
                                 .addChoice("카드 수정", "xp_card_edit")
                                 .setRequired(true)),
-                Commands.slash("rps", "미니게임 - 가위바위보")
+                Commands.slash("rps", "미니게임 - 가위바위보"),
+                Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
+                        .setContexts(InteractionContextType.GUILD),
+                Commands.slash("ticket-start", "이 채널에 티켓 안내문을 올립니다.")
+                        .setContexts(InteractionContextType.GUILD)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
         );
     }
 
+    /** 지금은 ZBC 전용 명령어가 없다. 빈 목록이라도 등록해야 전에 길드에 등록한 /ticket 등이 지워져 글로벌과 겹쳐 보이지 않는다. */
     private static List<CommandData> zbcSlashCommands() {
-        OptionData ticketType = new OptionData(OptionType.STRING, "type", "원하시는 문의 유형을 선택하여주세요!")
-                .addChoice("일반", "slash:type:ticket:normal")
-                .addChoice("이용 정지 소명", "slash:type:ticket:hansei")
-                .addChoice("채팅 정지", "slash:type:ticket:chat")
-                .setRequired(true);
-        if (SkinSupport.isAvailableIn(Config.ZBC_GUILD_ID)) {
-            ticketType.addChoice("스킨 지원", "slash:type:ticket:serve");
-        }
-        return List.of(
-                Commands.slash("ticket", "문의를 위한 티켓을 생성합니다.")
-                        .addOptions(ticketType),
-                Commands.slash("ticket-start", "티켓")
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-        );
+        return List.of();
     }
 
     /** Discord는 같은 범위 안에서 (타입, 이름) 조합이 유일해야 합니다. */

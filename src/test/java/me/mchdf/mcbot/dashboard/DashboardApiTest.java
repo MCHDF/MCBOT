@@ -77,6 +77,28 @@ class DashboardApiTest {
         }
 
         @Override
+        public JsonObject ticket(long guildId, long userId) {
+            JsonObject json = record("ticket:" + guildId + ":" + userId);
+            json.addProperty("notice", (String) null);
+            return json;
+        }
+
+        @Override
+        public JsonObject updateTicket(long guildId, long userId, JsonObject body) {
+            return record("ticket-save:" + guildId + ":" + userId + ":" + body);
+        }
+
+        @Override
+        public JsonObject postTicketPanel(long guildId, long userId, JsonObject body) {
+            return record("ticket-panel:" + guildId + ":" + userId + ":" + body);
+        }
+
+        @Override
+        public JsonObject createRole(long guildId, long userId, JsonObject body) {
+            return record("role:" + guildId + ":" + userId + ":" + body);
+        }
+
+        @Override
         public JsonObject access(long guildId, long userId) {
             return record("access:" + guildId + ":" + userId);
         }
@@ -172,6 +194,30 @@ class DashboardApiTest {
         assertEquals(400, send("GET", "/api/guilds/1/access", TOKEN, null, null).statusCode());
         assertEquals(400, send("GET", "/api/guilds/1/members?q=a", TOKEN, null, null).statusCode());
         assertEquals(List.of("access:1:2", "access-save:1:2:{\"roleIds\":[]}", "members:1:2:별"), backend.calls);
+    }
+
+    @Test
+    void routesTicketRequests() throws Exception {
+        assertEquals(200, send("GET", "/api/guilds/1/ticket", TOKEN, "2", null).statusCode());
+        assertEquals(200, send("PUT", "/api/guilds/1/ticket", TOKEN, "2", "{\"a\":1}").statusCode());
+        assertEquals(200, send("POST", "/api/guilds/1/ticket/panel", TOKEN, "2", "{\"channelId\":\"3\"}").statusCode());
+        assertEquals(200, send("POST", "/api/guilds/1/roles", TOKEN, "2", "{\"name\":\"문의\"}").statusCode());
+        assertEquals(405, send("POST", "/api/guilds/1/ticket", TOKEN, "2", "{}").statusCode());
+        assertEquals(405, send("PUT", "/api/guilds/1/ticket/panel", TOKEN, "2", "{}").statusCode());
+        assertEquals(405, send("GET", "/api/guilds/1/roles", TOKEN, "2", null).statusCode());
+        for (String path : List.of("/api/guilds/1/ticket/panel", "/api/guilds/1/roles")) {
+            assertEquals(400, send("POST", path, TOKEN, null, "{}").statusCode());
+            assertEquals(400, send("POST", path, TOKEN, "2", "not json").statusCode());
+        }
+        assertEquals(400, send("GET", "/api/guilds/1/ticket", TOKEN, null, null).statusCode());
+        assertEquals(List.of("ticket:1:2", "ticket-save:1:2:{\"a\":1}", "ticket-panel:1:2:{\"channelId\":\"3\"}",
+                "role:1:2:{\"name\":\"문의\"}"), backend.calls);
+    }
+
+    @Test
+    void keepsNullValuesInResponses() throws Exception {
+        // 웹은 null과 없는 값을 구분하므로 빠지면 안 된다.
+        assertEquals("{\"ok\":true,\"notice\":null}", send("GET", "/api/guilds/1/ticket", TOKEN, "2", null).body());
     }
 
     @Test
