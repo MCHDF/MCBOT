@@ -53,6 +53,11 @@ public class GuildDataManualSave extends ListenerAdapter {
             for (String id : guildManager.getGuildList()) {
                 GuildData data = guildManager.fromGuild(id);
                 Guild guild = guildManager.getGuild(id);
+                // 봇이 이미 나간 길드
+                if (data == null || guild == null) {
+                    LOGGER.warn("봇이 들어가 있지 않은 길드라 저장하지 않음 (guild {})", id);
+                    continue;
+                }
                 User gOwner = Main.bot.retrieveUserById(guild.getOwnerId()).complete();
                 guild_config.setBoolean(1, data.isAllowedCollectMessage());
                 guild_config.setString(2, data.getID());

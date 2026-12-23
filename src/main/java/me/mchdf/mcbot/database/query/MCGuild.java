@@ -14,6 +14,7 @@ import me.mchdf.mcbot.guild.GuildData;
 import me.mchdf.mcbot.guild.GuildDataManager;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,15 +62,19 @@ public class MCGuild {
                 guildManager.addGuild(guild_id, guildData);
             }
             while (gRs.next()) {
-                GuildData data = GuildDataManager.getData().fromGuild(gRs.getString("id"));
+                GuildData data = guildManager.fromGuild(gRs.getString("id"));
+                if (data == null) {
+                    LOGGER.warn("guilds에만 있고 guild_config에는 없는 길드 (guild {})", gRs.getString("id"));
+                    continue;
+                }
                 data.setMemberCount(gRs.getInt("member_count"));
                 data.setFun_count(gRs.getInt("fun_count"));
             }
             while (countCh.next()) {
-                GuildData data = GuildDataManager.getData().fromGuild(countCh.getString("id"));
-                data.setCountChannel(countCh.getString("channel_id"));
-                data.setCountChannelTitle(countCh.getString("channel_title"));
-                data.setMemberCountActivate(countCh.getBoolean("activation"));
+                if (!applyCountChannel(guildManager.fromGuild(countCh.getString("id")), countCh.getString("channel_id"),
+                        countCh.getString("channel_title"), countCh.getBoolean("activation"))) {
+                    LOGGER.warn("봇이 나간 길드의 카운트 채널 설정이 남아 있어 건너뜀 (guild {})", countCh.getString("id"));
+                }
             }
             LogConfigs.loadAll().forEach((guildId, config) -> {
                 GuildData data = guildManager.fromGuild(guildId);
@@ -153,7 +158,24 @@ public class MCGuild {
         return member;
     }
 
+    /**
+     * @param data 봇이 이미 나간 길드의 설정이면 null. 여기서 멈추면 그 뒤의 시작 과정(로그 설정, 유저 데이터, 주기 저장, 대시보드)이
+     *             모든 길드에서 실행되지 않으므로 건너뛴다.
+     * @return 반영했는지
+     */
+    static boolean applyCountChannel(@Nullable GuildData data, @Nullable String channelId, @Nullable String title, boolean activation) {
+        if (data == null) {
+            return false;
+        }
+        data.setCountChannel(channelId);
+        data.setCountChannelTitle(title);
+        data.setMemberCountActivate(activation);
+        return true;
+    }
+
     public static void cacheGuild(Guild guild) {
+        // 봇이 꺼진 사이에 나갔던 길드는 예전 설정이 남아 있고, 남아 있으면 카운트 채널을 다시 켤 때 행이 중복돼 저장에 실패한다.
+        deleteCountChannel(guild);
         try (
                 final Connection connection = SQLDataSource.getConnection();
                 PreparedStatement st1 = connection.prepareStatement("INSERT INTO guilds VALUES (?,?,?,?,0,0)");
@@ -204,8 +226,21 @@ public class MCGuild {
         } catch (SQLException e) {
             e.printStackTrace();
         }
+        deleteCountChannel(guild);
         LogConfigs.removeGuild(guild.getIdLong());
         DashboardGrants.removeGuild(guild.getIdLong());
         TicketConfigs.removeGuild(guild.getIdLong());
+    }
+
+    private static void deleteCountChannel(Guild guild) {
+        try (
+                final Connection connection = SQLDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("DELETE FROM guild_count_member WHERE id = ?;")
+        ) {
+            statement.setString(1, guild.getId());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            LOGGER.error("카운트 채널 설정을 지우지 못함 (guild {})", guild.getId(), e);
+        }
     }
 }

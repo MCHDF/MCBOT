@@ -42,7 +42,12 @@ public class Ready extends ListenerAdapter {
             GuildData guildData = GuildDataManager.getData().fromGuild(id);
             Guild guild = event.getJDA().getGuildById(id);
             if (guildData != null && guild != null) {
-                guildData.updateCountChannelName(guild.getMemberCount());
+                try {
+                    guildData.updateCountChannelName(guild.getMemberCount());
+                } catch (RuntimeException e) {
+                    // 한 길드 때문에 아래의 주기 저장이 시작되지 않으면 안 된다.
+                    LOGGER.error("카운트 채널 이름을 바꾸지 못함 (guild {})", id, e);
+                }
             }
         });
 
