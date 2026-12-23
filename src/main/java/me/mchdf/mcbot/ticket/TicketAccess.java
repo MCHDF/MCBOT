@@ -2,12 +2,17 @@ package me.mchdf.mcbot.ticket;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.ISnowflake;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.Role;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -59,22 +64,44 @@ public final class TicketAccess {
     }
 
     /**
-     * @param config  읽지 못했으면 null
-     * @param guildId 모든 멤버가 가진 @everyone 역할의 ID이기도 하다
+     * @param config 읽지 못했으면 null
      * @return 티켓을 만들 수 없는 이유. 만들 수 있으면 null
      */
-    public static @Nullable String denial(@Nullable TicketConfig config, long guildId, @NotNull Collection<Long> memberRoleIds) {
+    public static @Nullable String denial(@Nullable TicketConfig config, @NotNull Member member) {
+        return denial(config, member.getGuild().getIdLong(), roleIds(member), config != null && outranksCreators(config, member));
+    }
+
+    /**
+     * @param guildId  모든 멤버가 가진 @everyone 역할의 ID이기도 하다
+     * @param outranks {@link #outranksCreators}
+     */
+    static @Nullable String denial(@Nullable TicketConfig config, long guildId, @NotNull Collection<Long> memberRoleIds, boolean outranks) {
         if (config == null) {
             return "티켓 설정을 읽지 못했습니다. 잠시 후에 다시 시도해 주세요.";
         }
         if (!config.enabled()) {
             return "이 서버는 지금 티켓을 받지 않습니다.";
         }
-        if (!config.canCreate(memberRoleIds) && !config.canCreate(List.of(guildId))) {
+        if (!outranks && !config.canCreate(memberRoleIds) && !config.canCreate(List.of(guildId))) {
             return "티켓을 만들 수 있는 역할이 아닙니다. 필요한 역할: " + config.creatorRoleIds().stream().sorted()
-                    .map(roleId -> "<@&" + roleId + ">").collect(Collectors.joining(", "));
+                    .map(roleId -> "<@&" + roleId + ">").collect(Collectors.joining(", ")) + " (또는 그보다 높은 역할)";
         }
         return null;
+    }
+
+    /**
+     * 만들 수 있는 역할로 고른 것은 최소한의 역할이다. 서버의 역할 순서에서 그중 가장 낮은 것보다 위에 있는 역할을 가졌거나,
+     * 서버 소유자 · 관리자이면 그 역할이 없어도 티켓을 만들 수 있다.
+     */
+    static boolean outranksCreators(@NotNull TicketConfig config, @NotNull Member member) {
+        // 소유자는 모든 권한을 가진 것으로 나온다.
+        if (member.hasPermission(Permission.ADMINISTRATOR)) {
+            return true;
+        }
+        // 삭제된 역할은 순서를 알 수 없으므로 기준이 되지 않는다.
+        Optional<Role> lowest = config.creatorRoleIds().stream()
+                .map(member.getGuild()::getRoleById).filter(Objects::nonNull).min(Comparator.naturalOrder());
+        return lowest.isPresent() && member.getRoles().stream().anyMatch(role -> role.compareTo(lowest.get()) > 0);
     }
 
     /**

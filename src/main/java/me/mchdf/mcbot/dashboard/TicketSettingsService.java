@@ -97,8 +97,8 @@ final class TicketSettingsService {
         List<Role> selectable = guild.getRoles().stream().filter(DashboardAccess::isSelectable).toList();
         List<Long> roleIds = selectable.stream().map(ISnowflake::getIdLong).toList();
         if (notice == null && !config.creatorRoleIds().isEmpty() && roleIds.stream().noneMatch(config.creatorRoleIds()::contains)) {
-            // 화면에는 "고른 역할 없음(누구나)"으로 보이지만 실제로는 아무도 만들 수 없는 상태
-            notice = "티켓을 만들 수 있게 고른 역할이 모두 삭제돼서 지금은 티켓을 만들 수 없어요. "
+            // 화면에는 "고른 역할 없음(누구나)"으로 보이지만 실제로는 관리자만 만들 수 있는 상태
+            notice = "티켓을 만들 수 있게 고른 역할이 모두 삭제돼서 지금은 관리자만 티켓을 만들 수 있어요. "
                     + "역할을 다시 골라 저장해 주세요. 고르지 않고 저장하면 누구나 만들 수 있어요.";
         }
 
