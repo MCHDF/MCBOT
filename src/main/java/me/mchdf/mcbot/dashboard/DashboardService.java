@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -129,6 +130,8 @@ public final class DashboardService implements DashboardBackend {
         json.add("logCategories", logCategories());
         JsonObject viewerJson = new JsonObject();
         viewerJson.addProperty("owner", DashboardAccess.isOwner(guild, userId));
+        // 로그 설정과, 비공개 티켓을 볼 사람을 바꿀 수 있는지
+        viewerJson.addProperty("administrator", viewer.isAdministrator());
         json.add("viewer", viewerJson);
         return json;
     }
@@ -263,6 +266,7 @@ public final class DashboardService implements DashboardBackend {
     @Override
     public JsonObject updateLog(long guildId, long userId, JsonObject body) throws ApiException {
         Viewer viewer = access.viewer(guildId, userId);
+        requireLogAccess(viewer);
         Guild guild = viewer.guild();
         GuildData data = data(guild);
 
@@ -278,6 +282,13 @@ public final class DashboardService implements DashboardBackend {
         data.setLogConfig(config);
         LOGGER.info("로그 설정 저장 (guild {}, by {}, 대시보드) - {}", guild.getId(), Long.toUnsignedString(userId), config);
         return settings(guild, data);
+    }
+
+    /** 로그는 볼 수 없는 채널의 내용까지 옮겨 적고 감사 기록이 되기도 하므로, /log setup처럼 관리자만 바꿀 수 있습니다. */
+    static void requireLogAccess(Viewer viewer) throws ApiException {
+        if (!viewer.isAdministrator()) {
+            throw ApiException.invalid(List.of("로그 설정은 서버 소유자나 관리자 권한이 있는 사람만 바꿀 수 있어요."));
+        }
     }
 
     /** 저장 전 확인. /log setup 패널의 확인과 같은 기준에, 새로 고른 채널을 볼 수 있는지까지 확인 */
@@ -366,6 +377,8 @@ public final class DashboardService implements DashboardBackend {
         }
         Long channelId = LogConfigJson.readId(body.get("channelId"), "channelId");
 
+        checkCountChannelAccess(viewer, data.getCountChannelID(), channelId);
+
         if (channelId == null) {
             if (data.hasCountChannel()) {
                 // 채널 설정(행)은 지우지만 제목은 기억해 둠. 저장에 실패해도 끄는 것은 그대로 진행
@@ -380,9 +393,6 @@ public final class DashboardService implements DashboardBackend {
         }
 
         String title = readTitle(body.get("title"));
-        if (!Long.toUnsignedString(channelId).equals(data.getCountChannelID()) && !viewer.canPick(channelId)) {
-            throw ApiException.invalid(List.of(DashboardAccess.HIDDEN_CHANNEL));
-        }
         VoiceChannel channel = guild.getVoiceChannelById(channelId);
         if (channel == null) {
             throw ApiException.invalid(List.of("음성 채널을 찾을 수 없어요. 다시 골라 주세요."));
@@ -415,6 +425,27 @@ public final class DashboardService implements DashboardBackend {
         data.updateCountChannelName(guild.getMemberCount());
         LOGGER.info("카운트 채널 저장 (guild {}, channel {}, by {}, 대시보드)", guild.getId(), channel.getId(), Long.toUnsignedString(userId));
         return settings(guild, data);
+    }
+
+    /**
+     * 봇이 대신 채널 이름을 바꾸므로, 이 사용자도 Discord에서 그 채널을 관리할 수 있어야 합니다.
+     * 끄거나 다른 채널로 옮길 때는 지금 쓰는 채널도 확인합니다. 지워진 채널은 확인하지 않습니다.
+     */
+    static void checkCountChannelAccess(Viewer viewer, @Nullable String currentId, @Nullable Long wantedId) throws ApiException {
+        if (wantedId != null && !Long.toUnsignedString(wantedId).equals(currentId) && !viewer.canPick(wantedId)) {
+            throw ApiException.invalid(List.of(DashboardAccess.HIDDEN_CHANNEL));
+        }
+        List<String> problems = new ArrayList<>();
+        for (Long id : Arrays.asList(currentId == null ? null : (Long) Long.parseUnsignedLong(currentId), wantedId)) {
+            GuildChannel channel = id == null ? null : viewer.guild().getGuildChannelById(id);
+            if (channel != null && !viewer.can(channel, Permission.MANAGE_CHANNEL)) {
+                problems.add("회원님에게 " + viewer.nameOf(channel) + "의 " + names(List.of(Permission.VOICE_CONNECT, Permission.MANAGE_CHANNEL))
+                        + " 권한이 모두 있어야 바꿀 수 있어요.");
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw ApiException.invalid(problems.stream().distinct().toList());
+        }
     }
 
     /** 채널 제목을 읽습니다. 비어 있으면 기본 제목 */
