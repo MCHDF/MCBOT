@@ -16,8 +16,8 @@ public interface DashboardBackend {
     /** 봇 이름 · 프로필 사진 · 초대 주소 · 서버 수 (로그인 없이도 보여 주는 정보) */
     JsonObject meta() throws ApiException;
 
-    /** 봇이 들어가 있는 길드 중 이 사용자가 소유한 길드 */
-    JsonArray ownedGuilds(long userId) throws ApiException;
+    /** 봇이 들어가 있는 길드 중 이 사용자가 소유했거나 접근을 허락받은 길드 */
+    JsonArray managedGuilds(long userId) throws ApiException;
 
     /** 길드 개요 · 채널 목록 · 현재 설정 */
     JsonObject guild(long guildId, long userId) throws ApiException;
@@ -30,6 +30,15 @@ public interface DashboardBackend {
 
     /** /info 타인 조회 허용 여부를 저장하고 바뀐 설정을 돌려줍니다. */
     JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) throws ApiException;
+
+    /** 대시보드 접근을 허락한 역할 · 유저와 고를 수 있는 역할 (소유자만) */
+    JsonObject access(long guildId, long userId) throws ApiException;
+
+    /** 대시보드 접근을 허락할 역할 · 유저를 저장하고 바뀐 값을 돌려줍니다. (소유자만) */
+    JsonObject updateAccess(long guildId, long userId, JsonObject body) throws ApiException;
+
+    /** 접근을 허락할 멤버 검색 (소유자만) */
+    JsonArray searchMembers(long guildId, long userId, @Nullable String query) throws ApiException;
 
     /** 이 사용자의 XP 카드 설정 · 레벨 · 고를 수 있는 테마 */
     JsonObject card(long userId) throws ApiException;

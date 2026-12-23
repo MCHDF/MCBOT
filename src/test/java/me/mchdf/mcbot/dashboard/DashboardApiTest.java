@@ -42,7 +42,7 @@ class DashboardApiTest {
         }
 
         @Override
-        public JsonArray ownedGuilds(long userId) {
+        public JsonArray managedGuilds(long userId) {
             calls.add("guilds:" + userId);
             return new JsonArray();
         }
@@ -74,6 +74,22 @@ class DashboardApiTest {
         @Override
         public JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) {
             return record("info:" + guildId + ":" + userId);
+        }
+
+        @Override
+        public JsonObject access(long guildId, long userId) {
+            return record("access:" + guildId + ":" + userId);
+        }
+
+        @Override
+        public JsonObject updateAccess(long guildId, long userId, JsonObject body) {
+            return record("access-save:" + guildId + ":" + userId + ":" + body);
+        }
+
+        @Override
+        public JsonArray searchMembers(long guildId, long userId, String query) {
+            calls.add("members:" + guildId + ":" + userId + ":" + query);
+            return new JsonArray();
         }
 
         @Override
@@ -144,6 +160,18 @@ class DashboardApiTest {
         assertEquals(200, send("PUT", "/api/guilds/1/count-channel", TOKEN, "2", "{}").statusCode());
         assertEquals(200, send("PUT", "/api/guilds/1/info-others", TOKEN, "2", "{}").statusCode());
         assertEquals(List.of("meta", "guilds:7", "guild:1:2", "log:1:2:{\"a\":1}", "count:1:2", "info:1:2"), backend.calls);
+    }
+
+    @Test
+    void routesAccessRequests() throws Exception {
+        assertEquals(200, send("GET", "/api/guilds/1/access", TOKEN, "2", null).statusCode());
+        assertEquals(200, send("PUT", "/api/guilds/1/access", TOKEN, "2", "{\"roleIds\":[]}").statusCode());
+        assertEquals(200, send("GET", "/api/guilds/1/members?q=%EB%B3%84", TOKEN, "2", null).statusCode());
+        assertEquals(405, send("POST", "/api/guilds/1/access", TOKEN, "2", "{}").statusCode());
+        assertEquals(405, send("PUT", "/api/guilds/1/members", TOKEN, "2", "{}").statusCode());
+        assertEquals(400, send("GET", "/api/guilds/1/access", TOKEN, null, null).statusCode());
+        assertEquals(400, send("GET", "/api/guilds/1/members?q=a", TOKEN, null, null).statusCode());
+        assertEquals(List.of("access:1:2", "access-save:1:2:{\"roleIds\":[]}", "members:1:2:별"), backend.calls);
     }
 
     @Test

@@ -37,11 +37,14 @@ import com.sun.net.httpserver.HttpServer;
  *
  * <pre>
  * GET /api/meta                           봇 이름 · 초대 주소
- * GET /api/users/{userId}/guilds          소유한 길드 목록
+ * GET /api/users/{userId}/guilds          소유했거나 접근을 허락받은 길드 목록
  * GET /api/guilds/{guildId}               개요 · 채널 · 설정
  * PUT /api/guilds/{guildId}/log           로그 설정 저장
  * PUT /api/guilds/{guildId}/count-channel 멤버 카운트 채널 저장
  * PUT /api/guilds/{guildId}/info-others   /info 타인 조회 저장
+ * GET /api/guilds/{guildId}/access        대시보드 접근을 허락한 역할 · 유저 (소유자만)
+ * PUT /api/guilds/{guildId}/access        접근 권한 저장 (소유자만)
+ * GET /api/guilds/{guildId}/members       멤버 검색 ?q= (소유자만)
  * GET /api/users/{userId}/card            XP 카드 설정 · 고를 수 있는 테마
  * PUT /api/users/{userId}/card            XP 카드 설정 저장
  * GET /api/users/{userId}/card/preview    고른 모양의 XP 카드 (PNG). ?theme=&amp;accent=&amp;banner=
@@ -60,6 +63,8 @@ public final class DashboardApi {
     private static final Pattern USER_CARD = Pattern.compile("/api/users/([0-9]{1,20})/card");
     private static final Pattern USER_CARD_PREVIEW = Pattern.compile("/api/users/([0-9]{1,20})/card/preview");
     private static final Pattern GUILD = Pattern.compile("/api/guilds/([0-9]{1,20})");
+    private static final Pattern GUILD_ACCESS = Pattern.compile("/api/guilds/([0-9]{1,20})/access");
+    private static final Pattern GUILD_MEMBERS = Pattern.compile("/api/guilds/([0-9]{1,20})/members");
     private static final Pattern GUILD_SETTING = Pattern.compile("/api/guilds/([0-9]{1,20})/(log|count-channel|info-others)");
 
     private static final Gson GSON = new Gson();
@@ -160,7 +165,7 @@ public final class DashboardApi {
         Matcher matcher = USER_GUILDS.matcher(path);
         if (matcher.matches()) {
             requireMethod(method, "GET");
-            return Reply.json(backend.ownedGuilds(parseId(matcher.group(1))));
+            return Reply.json(backend.managedGuilds(parseId(matcher.group(1))));
         }
 
         matcher = USER_CARD.matcher(path);
@@ -185,6 +190,23 @@ public final class DashboardApi {
         if (matcher.matches()) {
             requireMethod(method, "GET");
             return Reply.json(backend.guild(parseId(matcher.group(1)), userId(exchange)));
+        }
+
+        matcher = GUILD_ACCESS.matcher(path);
+        if (matcher.matches()) {
+            long guildId = parseId(matcher.group(1));
+            return switch (method) {
+                case "GET" -> Reply.json(backend.access(guildId, userId(exchange)));
+                case "PUT" -> Reply.json(backend.updateAccess(guildId, userId(exchange), readBody(exchange)));
+                default -> throw new ApiException(405, "method_not_allowed", "지원하지 않는 요청 방식이에요.");
+            };
+        }
+
+        matcher = GUILD_MEMBERS.matcher(path);
+        if (matcher.matches()) {
+            requireMethod(method, "GET");
+            return Reply.json(backend.searchMembers(parseId(matcher.group(1)), userId(exchange),
+                    query(exchange.getRequestURI().getRawQuery()).get("q")));
         }
 
         matcher = GUILD_SETTING.matcher(path);

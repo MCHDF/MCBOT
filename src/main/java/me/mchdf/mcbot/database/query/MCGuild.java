@@ -205,5 +205,6 @@ public class MCGuild {
             e.printStackTrace();
         }
         LogConfigs.removeGuild(guild.getIdLong());
+        DashboardGrants.removeGuild(guild.getIdLong());
     }
 }
