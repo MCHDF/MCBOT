@@ -56,8 +56,20 @@ public final class TicketAccess {
         return TicketButton.NEW;
     }
 
-    /** {@link #find}가 null일 때의 안내 */
-    public static @NotNull String missingButton(@NotNull String componentId) {
+    /**
+     * 꺼진 버튼은 눌리지 않지만, 봇이 고치지 못하는 예전 안내문이나 미리 띄워 둔 확인 창에서는 누를 수 있다.
+     *
+     * @param button {@link #find}의 결과
+     * @return 그 버튼으로 티켓을 만들 수 없는 이유. 만들 수 있으면 null
+     */
+    public static @Nullable String buttonDenial(@Nullable TicketButton button, @NotNull String componentId) {
+        if (button == null) {
+            return missingButton(componentId);
+        }
+        return button.enabled() ? null : "지금은 받지 않는 티켓입니다.";
+    }
+
+    static @NotNull String missingButton(@NotNull String componentId) {
         return LEGACY_TYPES.containsKey(componentId)
                 ? "더 이상 쓰지 않는 버튼입니다. 새로 올라온 티켓 안내문을 이용해 주세요."
                 : "없어진 버튼입니다. 새로 올라온 티켓 안내문을 이용해 주세요.";

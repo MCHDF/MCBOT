@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
 
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -46,6 +48,30 @@ class TicketAccessTest {
         assertNotEquals(TicketAccess.missingButton("btn:manage:ticket-chat"), TicketAccess.missingButton("ticket:open:9"));
         // 닫기 버튼은 이름이 비슷하지만 안내문의 버튼이 아니다.
         assertFalse(TicketAccess.isOpenButton("btn:manage:ticket-close"));
+    }
+
+    @Test
+    void disabledOrDeletedButtonsCannotOpenTickets() {
+        TicketButton disabled = new TicketButton(7, false, "버튼", null, "제목", "내용", Set.of(), "SUPPORT");
+        assertNull(TicketAccess.buttonDenial(SUPPORT, "ticket:open:7"));
+        // 봇이 고치지 못하는 예전 안내문의 버튼도 막는다.
+        for (String id : List.of("ticket:open:7", "ticket:confirm:7", "btn:manage:ticket-support")) {
+            assertNotNull(TicketAccess.buttonDenial(disabled, id), id);
+        }
+        assertEquals(TicketAccess.missingButton("ticket:open:9"), TicketAccess.buttonDenial(null, "ticket:open:9"));
+    }
+
+    @Test
+    void panelGraysOutDisabledButtons() {
+        TicketButton disabled = new TicketButton(9, false, "꺼짐", null, "제목", "내용", Set.of(), null);
+        TicketConfig on = new TicketConfig(true, "제목", "내용", List.of(SUPPORT, disabled), null, null, Set.of(), Set.of(), null);
+        TicketConfig off = new TicketConfig(false, "제목", "내용", List.of(SUPPORT, disabled), null, null, Set.of(), Set.of(), null);
+        assertEquals(List.of(false, true), disabledStates(on));
+        assertEquals(List.of(true, true), disabledStates(off));
+    }
+
+    private static List<Boolean> disabledStates(TicketConfig config) {
+        return TicketPanels.buttons(config).get(0).getButtons().stream().map(Button::isDisabled).toList();
     }
 
     @Test
@@ -134,7 +160,7 @@ class TicketAccessTest {
     }
 
     private static TicketButton button(long id, String legacyType, Set<Long> mentionRoleIds) {
-        return new TicketButton(id, "버튼", null, "제목", "내용", mentionRoleIds, legacyType);
+        return new TicketButton(id, true, "버튼", null, "제목", "내용", mentionRoleIds, legacyType);
     }
 
     private static Member member(boolean administrator, long... roleIds) {

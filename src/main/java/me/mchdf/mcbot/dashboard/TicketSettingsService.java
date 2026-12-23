@@ -227,7 +227,7 @@ final class TicketSettingsService {
             }
             Set<Long> mentions = checkRoles(guild, button.mentionRoleIds(), storedRoles,
                     TicketConfig.MAX_MENTION_ROLES, name + "멘션할 역할", problems);
-            buttons.add(new TicketButton(button.id(), button.label(), emoji, button.ticketTitle(), button.ticketMessage(),
+            buttons.add(new TicketButton(button.id(), button.enabled(), button.label(), emoji, button.ticketTitle(), button.ticketMessage(),
                     mentions, button.legacyType()));
         }
 
@@ -287,7 +287,7 @@ final class TicketSettingsService {
         return roleIds.stream().filter(id -> guild.getRoleById(id) != null).collect(Collectors.toSet());
     }
 
-    /** 올려 둔 안내문에 보이는 글이나 버튼이 달라지는지. 켜고 끄는 것은 보지 않습니다. */
+    /** 올려 둔 안내문에 보이는 글이나 버튼이 달라지는지. 티켓이나 버튼을 켜고 끄는 것은 보지 않습니다. */
     private static boolean changesPanel(TicketConfig current, TicketConfig wanted) {
         return !wanted.panelTitle().equals(current.panelTitle())
                 || !wanted.panelDescription().equals(current.panelDescription())

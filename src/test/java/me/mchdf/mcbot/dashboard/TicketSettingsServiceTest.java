@@ -37,7 +37,7 @@ class TicketSettingsServiceTest {
             .voice(120, "음성").thread(130, "스레드").hide(110, 111);
 
     private static TicketButton button(long id, String label, String emoji, Set<Long> mentions) {
-        return new TicketButton(id, label, emoji, "열렸어요", "안내", mentions, null);
+        return new TicketButton(id, true, label, emoji, "열렸어요", "안내", mentions, null);
     }
 
     private static TicketConfig config(boolean enabled, List<TicketButton> buttons, Long categoryId, Long logChannelId,
@@ -105,7 +105,7 @@ class TicketSettingsServiceTest {
     @Test
     void collectsAllProblemsAtOnce() {
         TicketConfig wanted = new TicketConfig(true, "", "가".repeat(TicketConfig.MAX_TEXT_LENGTH + 1),
-                List.of(button(0, "좋음", null, Set.of()), new TicketButton(0, "신고", "글자", "", "안내", Set.of(12L, 77L), null)),
+                List.of(button(0, "좋음", null, Set.of()), new TicketButton(0, true, "신고", "글자", "", "안내", Set.of(12L, 77L), null)),
                 null, null, Set.of(1L), Set.of(), null);
         List<String> problems = problems(fake.owner(), NONE, wanted);
         assertEquals(7, problems.size(), problems.toString());
@@ -241,9 +241,9 @@ class TicketSettingsServiceTest {
     void unchangedSettingsCanBeSavedWithoutPermissions() throws Exception {
         // 삭제된 역할(77, 78)이 빠지는 것은 바꾼 것으로 보지 않는다.
         validate(fake.viewer(), STORED.withPanel(new TicketConfig.Panel(111, 1)), STORED);
-        // 끄기, 만들 수 있는 역할, 열린 티켓의 문구
+        // 티켓이나 버튼 끄기, 만들 수 있는 역할, 열린 티켓의 문구
         validate(fake.viewer(), STORED.withPanel(new TicketConfig.Panel(111, 1)), config(false,
-                List.of(new TicketButton(5, "문의", "📩", "새 제목", "새 안내", Set.of(10L), null), button(6, "신고", null, Set.of())),
+                List.of(new TicketButton(5, false, "문의", "📩", "새 제목", "새 안내", Set.of(10L), null), button(6, "신고", null, Set.of())),
                 110L, 111L, Set.of(), Set.of(11L)));
     }
 
