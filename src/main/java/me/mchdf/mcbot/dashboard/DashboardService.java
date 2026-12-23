@@ -63,10 +63,12 @@ public final class DashboardService implements DashboardBackend {
 
     private final JDA jda;
     private final UserCardService cards;
+    private final DashboardAccess access;
 
     public DashboardService(JDA jda) {
         this.jda = jda;
         this.cards = new UserCardService(jda);
+        this.access = new DashboardAccess(jda);
     }
 
     // ------------------------------------------------------------------ 조회
@@ -82,10 +84,10 @@ public final class DashboardService implements DashboardBackend {
     }
 
     @Override
-    public JsonArray ownedGuilds(long userId) {
+    public JsonArray managedGuilds(long userId) {
         JsonArray guilds = new JsonArray();
-        for (Guild guild : jda.getGuilds()) {
-            if (guild.getOwnerIdLong() != userId || GuildDataManager.getData().fromGuild(guild) == null) {
+        for (Guild guild : access.managedGuilds(userId)) {
+            if (GuildDataManager.getData().fromGuild(guild) == null) {
                 continue;
             }
             JsonObject item = new JsonObject();
@@ -93,6 +95,7 @@ public final class DashboardService implements DashboardBackend {
             item.addProperty("name", guild.getName());
             item.addProperty("iconUrl", guild.getIconUrl());
             item.addProperty("memberCount", guild.getMemberCount());
+            item.addProperty("owner", DashboardAccess.isOwner(guild, userId));
             guilds.add(item);
         }
         return guilds;
@@ -100,7 +103,7 @@ public final class DashboardService implements DashboardBackend {
 
     @Override
     public JsonObject guild(long guildId, long userId) throws ApiException {
-        Guild guild = ownedGuild(guildId, userId);
+        Guild guild = access.managed(guildId, userId);
         GuildData data = data(guild);
 
         JsonObject json = new JsonObject();
@@ -108,6 +111,9 @@ public final class DashboardService implements DashboardBackend {
         json.add("channels", channels(guild));
         json.add("settings", settings(guild, data));
         json.add("logCategories", logCategories());
+        JsonObject viewer = new JsonObject();
+        viewer.addProperty("owner", DashboardAccess.isOwner(guild, userId));
+        json.add("viewer", viewer);
         return json;
     }
 
@@ -235,7 +241,7 @@ public final class DashboardService implements DashboardBackend {
 
     @Override
     public JsonObject updateLog(long guildId, long userId, JsonObject body) throws ApiException {
-        Guild guild = ownedGuild(guildId, userId);
+        Guild guild = access.managed(guildId, userId);
         GuildData data = data(guild);
 
         LogConfig config = LogConfigJson.fromJson(body, data.getLogConfig());
@@ -297,7 +303,7 @@ public final class DashboardService implements DashboardBackend {
 
     @Override
     public JsonObject updateCountChannel(long guildId, long userId, JsonObject body) throws ApiException {
-        Guild guild = ownedGuild(guildId, userId);
+        Guild guild = access.managed(guildId, userId);
         GuildData data = data(guild);
 
         if (!body.has("channelId")) {
@@ -375,7 +381,7 @@ public final class DashboardService implements DashboardBackend {
 
     @Override
     public JsonObject updateInfoOthers(long guildId, long userId, JsonObject body) throws ApiException {
-        Guild guild = ownedGuild(guildId, userId);
+        Guild guild = access.managed(guildId, userId);
         GuildData data = data(guild);
 
         JsonElement allowed = body.get("allowed");
@@ -388,6 +394,23 @@ public final class DashboardService implements DashboardBackend {
         data.setInfoOthersAllowed(allowed.getAsBoolean());
         LOGGER.info("/info 타인 조회 저장 (guild {}, {}, by {}, 대시보드)", guild.getId(), allowed.getAsBoolean(), Long.toUnsignedString(userId));
         return settings(guild, data);
+    }
+
+    // ------------------------------------------------------------------ 접근 권한
+
+    @Override
+    public JsonObject access(long guildId, long userId) throws ApiException {
+        return access.access(guildId, userId);
+    }
+
+    @Override
+    public JsonObject updateAccess(long guildId, long userId, JsonObject body) throws ApiException {
+        return access.update(guildId, userId, body);
+    }
+
+    @Override
+    public JsonArray searchMembers(long guildId, long userId, @Nullable String query) throws ApiException {
+        return access.searchMembers(guildId, userId, query);
     }
 
     // ------------------------------------------------------------------ XP 카드 (개인 설정)
@@ -408,18 +431,6 @@ public final class DashboardService implements DashboardBackend {
     }
 
     // ------------------------------------------------------------------ helpers
-
-    /** 봇이 들어가 있고 이 사용자가 소유한 길드만 돌려줍니다. */
-    private Guild ownedGuild(long guildId, long userId) throws ApiException {
-        Guild guild = jda.getGuildById(guildId);
-        if (guild == null) {
-            throw new ApiException(404, "guild_not_found", "봇이 이 서버에 없어요.");
-        }
-        if (guild.getOwnerIdLong() != userId) {
-            throw new ApiException(403, "not_owner", "서버 소유자만 설정을 바꿀 수 있어요.");
-        }
-        return guild;
-    }
 
     private static GuildData data(Guild guild) throws ApiException {
         GuildData data = GuildDataManager.getData().fromGuild(guild);
