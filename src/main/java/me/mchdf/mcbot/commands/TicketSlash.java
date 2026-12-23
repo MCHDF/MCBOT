@@ -21,6 +21,7 @@ import me.mchdf.mcbot.ticket.TicketConfig;
 import me.mchdf.mcbot.ticket.TicketManagement;
 import me.mchdf.mcbot.ticket.TicketPanels;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
@@ -64,6 +65,11 @@ public class TicketSlash extends ListenerAdapter {
         switch (event.getName()) {
             case "ticket" -> lookup(event, () -> showButtons(event, guild, member));
             case "ticket-start" -> {
+                // 명령어의 기본 권한은 서버의 연동 설정에서 풀 수 있으므로 여기서도 확인한다 (관리자는 모든 권한을 가진 것으로 계산된다)
+                if (!member.hasPermission(Permission.MANAGE_SERVER)) {
+                    event.reply("티켓 안내문을 올리려면 서버 관리 권한이 필요합니다.").setEphemeral(true).queue();
+                    return;
+                }
                 if (event.getChannelType() != ChannelType.TEXT) {
                     event.reply("티켓 안내문은 일반 텍스트 채널에만 올릴 수 있습니다.").setEphemeral(true).queue();
                     return;
