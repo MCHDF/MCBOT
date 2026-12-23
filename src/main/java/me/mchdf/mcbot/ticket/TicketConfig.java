@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * @param buttons        안내문에 붙는 버튼 (화면 순서대로, 최대 {@link #MAX_BUTTONS}개)
  * @param categoryId     티켓 채널을 만들 카테고리. null이면 카테고리 없이 만듦
  * @param logChannelId   대화 기록 스레드를 만들 채널. null이면 기록하지 않음
- * @param creatorRoleIds 티켓을 만들 수 있는 역할. 비어 있으면 모두 만들 수 있음
+ * @param creatorRoleIds 티켓을 만들 수 있는 최소한의 역할. 이보다 높은 역할도 만들 수 있고({@link TicketAccess#outranksCreators}), 비어 있으면 모두 만들 수 있음
  * @param staffRoleIds   모든 티켓을 보고 닫을 수 있는 담당 역할
  * @param panel          올려 둔 안내문. 올린 적이 없으면 null
  */
@@ -58,7 +58,7 @@ public record TicketConfig(boolean enabled, String panelTitle, String panelDescr
         return buttons.stream().filter(button -> type.equals(button.legacyType())).findFirst().orElse(null);
     }
 
-    /** @param memberRoleIds 티켓을 만들려는 멤버의 역할 */
+    /** 고른 역할을 직접 가졌는지만 본다. 더 높은 역할까지 보는 것은 {@link TicketAccess#denial} */
     public boolean canCreate(Collection<Long> memberRoleIds) {
         return creatorRoleIds.isEmpty() || !Collections.disjoint(creatorRoleIds, memberRoleIds);
     }

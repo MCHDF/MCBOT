@@ -1,8 +1,14 @@
 package me.mchdf.mcbot.ticket;
 
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiFunction;
 
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.Role;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,9 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TicketAccessTest {
 
     private static final long GUILD = 1;
+    /** 역할의 ID가 클수록 서버의 역할 순서에서 위에 있다. */
+    private static final long LOWER = 5;
     private static final long CREATOR = 10;
     private static final long STAFF = 20;
     private static final long MENTION = 30;
+    private static final long DELETED = 40;
     private static final TicketButton SUPPORT = button(7, "SUPPORT", Set.of(MENTION));
     private static final TicketButton CUSTOM = button(8, null, Set.of());
 
@@ -50,25 +59,52 @@ class TicketAccessTest {
 
     @Test
     void anyoneCanCreateWithoutCreatorRoles() {
-        assertNull(TicketAccess.denial(config(true, Set.of()), GUILD, List.of()));
+        assertNull(TicketAccess.denial(config(true, Set.of()), GUILD, List.of(), false));
     }
 
     @Test
     void creatorRoleIsRequiredWhenConfigured() {
         TicketConfig config = config(true, Set.of(CREATOR));
-        assertNull(TicketAccess.denial(config, GUILD, List.of(5L, CREATOR)));
-        assertTrue(TicketAccess.denial(config, GUILD, List.of(5L)).contains("<@&10>"));
+        assertNull(TicketAccess.denial(config, GUILD, List.of(5L, CREATOR), false));
+        assertTrue(TicketAccess.denial(config, GUILD, List.of(5L), false).contains("<@&10>"));
+    }
+
+    @Test
+    void creatorRoleIsTheMinimum() {
+        // 고른 역할(CREATOR) 없이 더 높은 역할만 가진 멤버
+        TicketConfig config = config(true, Set.of(CREATOR));
+        assertNull(TicketAccess.denial(config, member(false, STAFF)));
+        assertNull(TicketAccess.denial(config, member(false, CREATOR)));
+        assertTrue(TicketAccess.denial(config, member(false, LOWER)).contains("<@&10>"));
+        assertTrue(TicketAccess.denial(config, member(false)).contains("<@&10>"));
+    }
+
+    @Test
+    void lowestCreatorRoleIsTheMinimum() {
+        TicketConfig config = config(true, Set.of(CREATOR, MENTION));
+        assertNull(TicketAccess.denial(config, member(false, STAFF)));
+        assertTrue(TicketAccess.denial(config, member(false, LOWER)) != null);
+    }
+
+    @Test
+    void administratorCanAlwaysCreateWhileEnabled() {
+        assertNull(TicketAccess.denial(config(true, Set.of(CREATOR)), member(true)));
+        // 고른 역할이 모두 삭제돼도 관리자는 막히지 않고, 다른 멤버에게 열리지도 않는다.
+        assertNull(TicketAccess.denial(config(true, Set.of(DELETED)), member(true)));
+        assertTrue(TicketAccess.denial(config(true, Set.of(DELETED)), member(false, MENTION)) != null);
+        assertTrue(TicketAccess.denial(config(false, Set.of()), member(true)) != null);
+        assertTrue(TicketAccess.denial(null, member(true)) != null);
     }
 
     @Test
     void everyoneAsCreatorRoleMeansAnyone() {
-        assertNull(TicketAccess.denial(config(true, Set.of(GUILD)), GUILD, List.of()));
+        assertNull(TicketAccess.denial(config(true, Set.of(GUILD)), GUILD, List.of(), false));
     }
 
     @Test
     void unreadableOrDisabledConfigIsDenied() {
-        String unreadable = TicketAccess.denial(null, GUILD, List.of());
-        String disabled = TicketAccess.denial(config(false, Set.of()), GUILD, List.of());
+        String unreadable = TicketAccess.denial(null, GUILD, List.of(), false);
+        String disabled = TicketAccess.denial(config(false, Set.of()), GUILD, List.of(), false);
         assertTrue(unreadable != null && disabled != null && !unreadable.equals(disabled));
     }
 
@@ -99,5 +135,32 @@ class TicketAccessTest {
 
     private static TicketButton button(long id, String legacyType, Set<Long> mentionRoleIds) {
         return new TicketButton(id, "버튼", null, "제목", "내용", mentionRoleIds, legacyType);
+    }
+
+    private static Member member(boolean administrator, long... roleIds) {
+        Guild guild = stub(Guild.class, (method, args) -> switch (method) {
+            case "getIdLong" -> GUILD;
+            case "getRoleById" -> (long) args[0] == DELETED ? null : role((long) args[0]);
+            default -> throw new UnsupportedOperationException(method);
+        });
+        return stub(Member.class, (method, args) -> switch (method) {
+            case "getGuild" -> guild;
+            case "getRoles" -> Arrays.stream(roleIds).mapToObj(TicketAccessTest::role).toList();
+            case "hasPermission" -> administrator;
+            default -> throw new UnsupportedOperationException(method);
+        });
+    }
+
+    private static Role role(long id) {
+        return stub(Role.class, (method, args) -> switch (method) {
+            case "getIdLong" -> id;
+            case "compareTo" -> Long.compare(id, ((Role) args[0]).getIdLong());
+            default -> throw new UnsupportedOperationException(method);
+        });
+    }
+
+    private static <T> T stub(Class<T> type, BiFunction<String, Object[], Object> handler) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (proxy, method, args) -> handler.apply(method.getName(), args)));
     }
 }

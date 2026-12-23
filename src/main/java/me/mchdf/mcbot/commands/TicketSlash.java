@@ -129,7 +129,7 @@ public class TicketSlash extends ListenerAdapter {
 
     private static void showButtons(SlashCommandInteractionEvent event, Guild guild, Member member) {
         TicketConfig config = TicketConfigs.load(guild.getIdLong());
-        String denial = TicketAccess.denial(config, guild.getIdLong(), TicketAccess.roleIds(member));
+        String denial = TicketAccess.denial(config, member);
         if (denial != null) {
             answer(event, denial);
             return;
@@ -169,7 +169,7 @@ public class TicketSlash extends ListenerAdapter {
 
     private static void askToCreate(ButtonInteractionEvent event, Guild guild, Member member) {
         TicketConfig config = TicketConfigs.load(guild.getIdLong());
-        String denial = TicketAccess.denial(config, guild.getIdLong(), TicketAccess.roleIds(member));
+        String denial = TicketAccess.denial(config, member);
         if (denial != null) {
             answer(event, denial);
             return;
@@ -234,7 +234,7 @@ public class TicketSlash extends ListenerAdapter {
         try {
             // 확인 창을 띄워 둔 사이에 설정이 바뀌었을 수 있으므로 처음부터 다시 확인한다.
             TicketConfig config = TicketConfigs.load(guild.getIdLong());
-            String denial = TicketAccess.denial(config, guild.getIdLong(), TicketAccess.roleIds(member));
+            String denial = TicketAccess.denial(config, member);
             TicketButton button = denial == null ? TicketAccess.find(config, event.getComponentId()) : null;
             if (button == null) {
                 result.setTitle("티켓을 만들 수 없어요")
